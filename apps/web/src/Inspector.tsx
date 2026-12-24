@@ -1,7 +1,15 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
-import { type Change, MATERIALS, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
+import {
+  type Change,
+  changeKind,
+  KINDS,
+  MATERIALS,
+  RULER_END_MM,
+  RULER_ZERO_MM,
+  type Settings,
+} from './settings';
 import { format, formatLength } from './text';
 import type { Design } from './useDesign';
 
@@ -12,6 +20,7 @@ interface InspectorProps {
   connected: boolean;
   /** On the ruler of the machine. */
   clamps: number[];
+  onArrange: (isFull: boolean) => void;
 }
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
@@ -19,13 +28,21 @@ const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 const CUSTOM = 'Ukuran sendiri';
 const list = new Intl.ListFormat('id-ID');
 
-export function Inspector({ settings: s, onSettings: set, design, connected, clamps }: InspectorProps) {
+export function Inspector({
+  settings: s,
+  onSettings: set,
+  design,
+  connected,
+  clamps,
+  onArrange,
+}: InspectorProps) {
   const p = design.selected;
   const id = p?.id ?? 0;
   const known = MATERIALS.find(
     ([, width, length]) =>
       s.materialWidth === width && (s.isSheet ? s.materialLength === length : length === undefined),
   );
+  const kind = KINDS.find(([id]) => id === s.kind)?.[1].toLowerCase();
   const size = (mm: number) => formatLength(mm, s.displayUnit);
   return (
     <>
@@ -131,6 +148,12 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
           </Info>
         </div>
         <SelectField
+          label="Jenis bahan"
+          value={s.kind}
+          options={KINDS}
+          onChange={(kind) => set(changeKind(s, kind))}
+        />
+        <SelectField
           label="Ukuran bahan"
           value={known?.[0] ?? CUSTOM}
           onChange={(name) => {
@@ -203,6 +226,12 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
               lebar bahan tidak cukup.
             </p>
             <p>
+              Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai paling
+              pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.
+            </p>
+            <p>Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.</p>
+            <p>Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.</p>
+            <p>
               Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi
               belakang.
             </p>
@@ -226,8 +255,24 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
             onChange={(gap) => set({ gap })}
           />
         </div>
+        <div className="pair">
+          <button type="button" disabled={!design.objects.length} onClick={() => onArrange(false)}>
+            Susun hemat
+          </button>
+          <button
+            type="button"
+            disabled={!design.objects.length || !s.isSheet}
+            title={s.isSheet ? undefined : 'Hanya untuk bahan lembaran'}
+            onClick={() => onArrange(true)}
+          >
+            Penuhi lembar
+          </button>
+        </div>
         <CheckField checked={design.mirror} onChange={design.toggleMirror}>
           Cermin seluruh desain (wajib untuk polyflex)
+        </CheckField>
+        <CheckField checked={s.weedBox} onChange={(weedBox) => set({ weedBox })}>
+          Kotak weeding di sekeliling desain
         </CheckField>
       </section>
 
@@ -241,8 +286,35 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
             </p>
             <p>Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.</p>
             <p>Untuk pulpen, isi keduanya 0.</p>
+            <p>
+              Kecepatan dan tekanan panel hanya catatan, tidak dikirim ke mesin. Kecepatannya juga dipakai
+              untuk memperkirakan waktu. Semua angka di bagian ini diingat untuk tiap jenis bahan.
+            </p>
           </Info>
         </div>
+        <div className="grid">
+          <NumberField
+            label="Kecepatan di panel"
+            unit="mm/s"
+            value={s.panelSpeed}
+            min={5}
+            max={800}
+            onChange={(panelSpeed) => set({ panelSpeed })}
+          />
+          <NumberField
+            label="Tekanan di panel"
+            unit="gram"
+            value={s.panelForce}
+            min={0}
+            max={1000}
+            onChange={(panelForce) => set({ panelForce })}
+          />
+        </div>
+        <p className="hint">
+          {s.panelForce
+            ? `Samakan panel mesin dengan angka ini sebelum memotong ${kind}.`
+            : `Belum ada catatan tekanan untuk ${kind}. Isi setelah tes potongnya berhasil.`}
+        </p>
         <div className="grid">
           <NumberField
             label="Offset pisau"
@@ -365,14 +437,6 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
             {connected && <p className="hint">Putuskan mesin untuk mengubah pengaturan di atas.</p>}
           </fieldset>
           <div className="grid">
-            <NumberField
-              label="Kecepatan di panel"
-              unit="mm/s"
-              value={s.panelSpeed}
-              min={5}
-              max={800}
-              onChange={(panelSpeed) => set({ panelSpeed })}
-            />
             <NumberField
               label="Batas data di mesin"
               unit="byte"

@@ -34,8 +34,29 @@ export const MATERIALS: readonly (readonly [name: string, width: number, length?
   ]),
 ];
 
+export const KINDS = [
+  ['vinyl', 'Vinyl'],
+  ['print', 'Stiker hasil print'],
+  ['polyflex', 'Polyflex'],
+] as const;
+export type Kind = (typeof KINDS)[number][0];
+/** What is set again for another kind of material. No values are suggested: they come from test cuts. */
+interface Preset {
+  panelSpeed: number;
+  panelForce: number;
+  offset: number;
+  overcut: number;
+  controlOn: boolean;
+  speed: number;
+  force: number;
+}
+
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {
+  kind: 'vinyl' as Kind,
+  /** What was last used for the other kinds. */
+  presets: {} as Partial<Record<Kind, Preset>>,
+  weedBox: false,
   gap: 3,
   margin: 5,
   offset: 0.25,
@@ -62,6 +83,8 @@ export const DEFAULT_SETTINGS = {
   flowControl: 'hardware' as FlowControlType,
   serialSignal: false,
   panelSpeed: 100,
+  /** Only a note for the user. 0 while it is not known. */
+  panelForce: 0,
   maxAhead: 1024,
   pacing: true,
   unitX: 40,
@@ -74,13 +97,34 @@ export type Change<T> = (change: Partial<T>) => void;
 
 const KEY = 'jinka-studio';
 
+/** The defaults, with every saved value that has the right type. */
+function known<T extends object>(defaults: T, saved: Record<string, unknown>): T {
+  const valid = Object.entries(defaults).filter(([key, value]) => typeof saved[key] === typeof value);
+  return { ...defaults, ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])) };
+}
+
+const presetOf = (s: Preset): Preset => {
+  const { panelSpeed, panelForce, offset, overcut, controlOn, speed, force } = s;
+  return { panelSpeed, panelForce, offset, overcut, controlOn, speed, force };
+};
+
+/** Remembers what was used for the current kind, and brings back what was used for the other one. */
+export const changeKind = (s: Settings, kind: Kind): Partial<Settings> => ({
+  kind,
+  presets: { ...s.presets, [s.kind]: presetOf(s) },
+  // The force of another material would be a guess, so it is asked again.
+  ...(s.presets[kind] ?? { panelForce: 0 }),
+});
+
 export function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    const valid = Object.entries(DEFAULT_SETTINGS).filter(
-      ([key, value]) => typeof saved[key] === typeof value,
-    );
-    return { ...DEFAULT_SETTINGS, ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])) };
+    const settings = known(DEFAULT_SETTINGS, saved);
+    const presets = KINDS.flatMap(([kind]) => {
+      const preset = saved.presets?.[kind];
+      return preset ? [[kind, known(presetOf(DEFAULT_SETTINGS), preset)]] : [];
+    });
+    return { ...settings, presets: Object.fromEntries(presets) };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -93,6 +137,17 @@ export function saveSettings(settings: Settings) {
     // Private mode or full storage: settings then last until the page closes.
   }
 }
+
+/** The part of a sheet that the rollers hold while it is cut. */
+export const heldLengthOf = (s: Settings) => s.materialLength - ROLLER_BEHIND_MM;
+
+/** Room for objects between the margins, for `pack`. */
+export const roomToPack = (s: Settings, origin: Point) => ({
+  gap: s.gap,
+  width: Math.min(s.materialWidth, reachOf(s) - origin[0]) - 2 * s.margin,
+  /** The blade offset and the weeding box come on top of the objects. */
+  length: heldLengthOf(s) - s.margin - Math.max(s.margin, s.offset + (s.weedBox ? s.gap : 0)),
+});
 
 /** The machine origin on the ruler of the machine. */
 export const originOnRuler = (s: Settings) => Math.max(RULER_ZERO_MM, s.originRuler);
@@ -125,6 +180,7 @@ export const toJobOptions = (
   margin: s.margin,
   offset: s.offset,
   overcut: s.overcut,
+  weedBox: s.weedBox,
   origin,
   // The head may move beside the material, but cutting must stay on it.
   machine: {

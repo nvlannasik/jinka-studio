@@ -4,7 +4,10 @@ import type { Settings } from './settings';
 import type { Content, DesignObject, ImageSpec, TextSpec } from './useDesign';
 
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
-export type Material = Pick<Settings, 'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap'>;
+export type Material = Pick<
+  Settings,
+  'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap' | 'weedBox'
+>;
 export interface Project extends Content {
   material: Material;
   /** Fonts that are used and do not come with the app. */
@@ -55,6 +58,8 @@ export function parseProject(raw: unknown): Project {
       materialLength: number(m.materialLength, 10, 5000),
       margin: number(m.margin, 0, 500),
       gap: number(m.gap, 0, 500),
+      // Not in projects from before this existed.
+      weedBox: boolean(m.weedBox ?? false),
     },
     fonts,
   };

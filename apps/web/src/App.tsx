@@ -33,10 +33,12 @@ import { Preview } from './Preview';
 import { type Project, readProject, writeProject } from './project';
 import {
   clampsFor,
+  heldLengthOf,
   loadSettings,
   originOnRuler,
   ROLLER_BEHIND_MM,
   reachOf,
+  roomToPack,
   type Settings,
   saveSettings,
   toJobOptions,
@@ -61,6 +63,8 @@ export function App() {
   });
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('material');
   const [progress, setProgress] = useState(0);
+  /** Length of the design that was just cut, until the next one starts behind it. */
+  const [cutLength, setCutLength] = useState(0);
   const [details, setDetails] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -136,7 +140,7 @@ export function App() {
     return () => controller.abort();
   }, [undo, redo]);
 
-  const { materialWidth, isSheet, materialLength, margin, gap } = settings;
+  const { materialWidth, isSheet, materialLength, margin, gap, weedBox } = settings;
   const snapshot = useMemo(
     () => async (): Promise<Project> => {
       const used = new Set(objects.map((o) => o.text?.spec.fontId));
@@ -145,11 +149,11 @@ export function App() {
         objects,
         mirror,
         copies,
-        material: { materialWidth, isSheet, materialLength, margin, gap },
+        material: { materialWidth, isSheet, materialLength, margin, gap, weedBox },
         fonts: await Promise.all(own.map(async ({ id, name, load }) => ({ id, name, data: await load() }))),
       };
     },
-    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap],
+    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap, weedBox],
   );
   function openProject(project: Project, isRestore = false) {
     design.addFonts(project.fonts.map((f) => ({ ...f, group: 'Unggahan', load: async () => f.data })));
@@ -217,7 +221,7 @@ export function App() {
     origin: machine.origin,
     head: machine.connected ? machine.head : null,
   };
-  const heldLength = settings.materialLength - ROLLER_BEHIND_MM;
+  const heldLength = heldLengthOf(settings);
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
@@ -254,6 +258,18 @@ export function App() {
     } catch (e) {
       say(messageOf(e), true);
     }
+  }
+
+  /** `isFull` fills the sheet with copies. */
+  function arrange(isFull: boolean) {
+    const { length, ...room } = roomToPack(settings, machine.origin);
+    if (design.pack({ ...room, ...(isFull && { fillLength: length }) }))
+      say(
+        isFull
+          ? 'Lembar dipenuhi. Bagian yang lepas dari roller dibiarkan kosong.'
+          : 'Susunan paling hemat dipakai.',
+      );
+    else say('Tidak muat di bahan ini. Kecilkan objek atau jarak dari tepi bahan.', true);
   }
 
   async function connect() {
@@ -304,15 +320,27 @@ export function App() {
     say('Koneksi diputus.');
   }
 
-  async function send(commands: Command[], done: string) {
+  async function send(commands: Command[], done: string, length = 0) {
     setProgress(0);
+    setCutLength(0);
     say('Mengirim ke mesin.');
     const result = await session.send(commands, pacing);
-    if (result === 'sent') say(done);
+    if (result === 'sent') {
+      say(done);
+      setCutLength(length);
+    }
     if (result === 'stopped' && device.current !== null)
       say('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.');
     if (result === 'stopped' && settings.link === 'simulator')
       say('Simulasi dihentikan. Di mesin asli, Reset mesin sebelum menghubungkan lagi.');
+  }
+  function continueAfterCut() {
+    session.advanceOrigin(cutLength);
+    setCutLength(0);
+    if (!isSheet) return say('Awal potong dipindah ke belakang potongan tadi.');
+    const left = Math.max(10, materialLength - cutLength);
+    changeSettings({ materialLength: left });
+    say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
   function sendShape(shape: Point[], done: string, penUp = false) {
@@ -501,10 +529,12 @@ export function App() {
             onJog={(to) => session.jog(to, toMachine(settings))}
             onSetOrigin={() => {
               session.setOrigin();
+              setCutLength(0);
               say('Awal potong diset ke posisi pisau sekarang.');
             }}
             onResync={() => {
               session.resync();
+              setCutLength(0);
               say('Posisi di app disamakan dengan Origin mesin.');
             }}
             onTest={() => sendShape(toolpath(testShape(), settings.offset, settings.overcut), sent)}
@@ -539,6 +569,7 @@ export function App() {
             design={design}
             connected={machine.connected}
             clamps={clamps}
+            onArrange={arrange}
           />
         </div>
         <footer>
@@ -576,6 +607,17 @@ export function App() {
               lebih panjang.
             </p>
           )}
+          {settings.kind === 'polyflex' && job && !mirror && (
+            <div className="problem">
+              <p>Polyflex dipotong dari sisi belakang, jadi desainnya harus dicerminkan.</p>
+              <button type="button" onClick={design.toggleMirror}>
+                Cerminkan desain
+              </button>
+            </div>
+          )}
+          {settings.kind !== 'polyflex' && job && mirror && (
+            <p className="note">Desain sedang dicerminkan, padahal bahannya bukan polyflex.</p>
+          )}
           {notes.map(({ key, text }) => (
             <p key={key} className="note">
               {text}
@@ -598,10 +640,15 @@ export function App() {
                 type="button"
                 className="cut"
                 disabled={!ready || !machine.connected || machine.moving}
-                onClick={() => ready && send(job.commands, sent)}
+                onClick={() => ready && send(job.commands, sent, job.feedLength)}
               >
                 Potong sekarang
               </button>
+              {machine.connected && cutLength > 0 && (
+                <button type="button" disabled={machine.moving} onClick={continueAfterCut}>
+                  Lanjut di sisa bahan
+                </button>
+              )}
               <div className="pair">
                 <button
                   type="button"

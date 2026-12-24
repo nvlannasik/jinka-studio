@@ -519,6 +519,10 @@ footer {
   background: var(--bad-bg);
   color: var(--bad);
 }
+.problem button {
+  margin: 8px 0 2px;
+  color: var(--ink);
+}
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

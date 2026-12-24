@@ -32,9 +32,9 @@ export const Preview = memo(function Preview(props: PreviewProps) {
   const canvas = useObjectCanvas<View>(props, {
     fit: (w, h) => fit(props, w, h),
     draw: (pen, view) => draw(pen, props, view),
-    toMaterial([x, y], { s }, w, h) {
+    toMaterial([x, y], { s, from }, w, h) {
       const px = props.frontView ? [w - x, h - y] : [x, y];
-      return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s - props.origin[1]];
+      return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s + from - props.origin[1]];
     },
     mmPerPixel: ({ s }) => 1 / s,
     handleAt([x, y], view, w, h) {
@@ -53,7 +53,7 @@ export const Preview = memo(function Preview(props: PreviewProps) {
 const TURN_RADIUS = 11;
 
 /** The selected object on the screen, a little larger so its lines stay visible. */
-function frameOf(p: PreviewProps, { s }: Pick<View, 's'>, w: number, h: number) {
+function frameOf(p: PreviewProps, { s, from }: Pick<View, 's' | 'from'>, w: number, h: number) {
   const selected = p.objects.find((o) => o.id === p.selectedId);
   if (!selected) return;
   const b = boxOf(selected, p.margin);
@@ -64,7 +64,7 @@ function frameOf(p: PreviewProps, { s }: Pick<View, 's'>, w: number, h: number) 
   const corners = ([0, 1] as const).flatMap((x) =>
     ([0, 1] as const).map((y) => ({
       corner: { x, y },
-      at: [side(p.origin[0] + b.x + x * b.w, x, w), side(p.origin[1] + b.y + y * b.h, y, h)] as Point,
+      at: [side(p.origin[0] + b.x + x * b.w, x, w), side(p.origin[1] - from + b.y + y * b.h, y, h)] as Point,
     })),
   );
   const [xs, ys] = [corners.map((c) => c.at[0]), corners.map((c) => c.at[1])];
@@ -77,6 +77,8 @@ const turnButton = ({ left, top, width }: Frame): Point => [left + width / 2, to
 interface View {
   /** Pixels per mm. */
   s: number;
+  /** Along the material at the front of the picture, in mm. Not zero once much of a roll has been cut. */
+  from: number;
   materialEnd: number;
 }
 function fit(p: PreviewProps, w: number, h: number): View {
@@ -84,6 +86,7 @@ function fit(p: PreviewProps, w: number, h: number): View {
   const usableH = h - RULER - TOP;
   const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
   let [viewW, viewH] = [p.reach, 0];
+  const from = Math.max(0, Math.min(p.origin[1], p.head?.[1] ?? 0) - 20);
   if (p.job) {
     const b = bounds(p.job.paths);
     // Material narrower than the machine is shown whole; a full roll would make the design tiny.
@@ -96,12 +99,16 @@ function fit(p: PreviewProps, w: number, h: number): View {
       (p.head?.[1] ?? 0) + 10,
     );
   }
-  return { s: viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW, materialEnd };
+  return {
+    s: viewH ? Math.min(usableW / viewW, usableH / (viewH - from)) : usableW / viewW,
+    from,
+    materialEnd,
+  };
 }
 
-function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, materialEnd }: View) {
+function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from, materialEnd }: View) {
   const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
-  const toY = (along: number) => (p.frontView ? h - RULER - along * s : RULER + along * s);
+  const toY = (along: number) => (p.frontView ? h - RULER - (along - from) * s : RULER + (along - from) * s);
   const farY = p.frontView ? 0 : h;
 
   // The grid covers what the head can reach, the white part is the material.
@@ -165,14 +172,14 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, mater
   g.fillStyle = color('--mute');
   g.beginPath();
   for (let u = 0; u <= edge; u += step) {
-    line(toX(u), toY(0), toX(u), farY);
+    line(toX(u), toY(from), toX(u), farY);
     g.textAlign = 'center';
     g.fillText(formatLength(u, p.unit), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
   }
-  for (let v = 0; RULER + v * s <= h; v += step) {
+  for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step) {
     line(toX(0), toY(v), toX(edge), toY(v));
     g.textAlign = 'center';
-    if (v) g.fillText(formatLength(v, p.unit), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
+    if (v > from) g.fillText(formatLength(v, p.unit), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
   }
   g.fillText(
     p.unit,
@@ -183,7 +190,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, mater
   if (edge === p.reach) {
     g.strokeStyle = color('--mute');
     g.beginPath();
-    line(toX(edge), toY(0), toX(edge), farY);
+    line(toX(edge), toY(from), toX(edge), farY);
     g.stroke();
   }
 
@@ -219,7 +226,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, mater
   }
   g.stroke();
 
-  const frame = frameOf(p, { s }, w, h);
+  const frame = frameOf(p, { s, from }, w, h);
   if (frame) {
     g.lineWidth = 1.5;
     g.strokeRect(frame.left, frame.top, frame.width, frame.height);
@@ -259,7 +266,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, mater
     line(x - 13, y, x + 13, y);
     line(x, y - 13, x, y + 13);
     g.stroke();
-    g.fillRect(x - 9, toY(0) - (p.frontView ? 0 : 4), 18, 4);
+    g.fillRect(x - 9, toY(from) - (p.frontView ? 0 : 4), 18, 4);
     g.fillRect(toX(0) - (p.frontView ? 0 : 4), y - 9, 4, 18);
   }
 }

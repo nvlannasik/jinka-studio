@@ -6,7 +6,9 @@ import {
   footprint,
   type LayoutItem,
   mirrorItems,
+  type PackOptions,
   type Path,
+  pack,
   type TraceMode,
   type TraceOptions,
 } from '@jinka/core';
@@ -246,6 +248,24 @@ export function useDesign(onError: (e: unknown) => void) {
     /** A font with the same id is replaced. */
     addFonts: (added: FontChoice[]) =>
       setFonts((all) => [...all.filter((f) => !added.some((a) => a.id === f.id)), ...added]),
+    /** Uses less material, or fills it. False when something does not fit. */
+    pack(options: Omit<PackOptions, 'copies'>) {
+      const packed = pack(
+        objects.filter((o) => o.paths.length),
+        { ...options, copies },
+      );
+      if (!packed) return false;
+      const places = new Map(packed.items.map((o) => [o.id, o]));
+      step((c) => ({
+        ...c,
+        copies: packed.copies,
+        objects: c.objects.map((o) => {
+          const { across, along, rotate } = places.get(o.id) ?? o;
+          return { ...o, across, along, rotate };
+        }),
+      }));
+      return true;
+    },
     toggleMirror: () => step((c) => ({ ...c, mirror: !c.mirror, objects: mirrorItems(c.objects) })),
     /** Replaces the design. As a step, so opening a project by mistake can be undone. */
     load: (content: Content, isRestore = false) => {

@@ -26,6 +26,7 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 - Posisi sebelum titik nol, melewati lebar area, atau lebih dari 5 m di arah gulungan ditolak encoder. v1 menjepit posisi negatif ke nol, sehingga bentuknya berubah, dan tidak memeriksa tes huruf F.
 - "Lebar area potong" v1 dipecah dua: lebar bahan, dihitung dari awal potong, dan jangkauan kepala, 69 cm dikurangi posisi Origin di penggaris mesin. Desain harus muat di keduanya. Bahan lembaran juga membatasi panjang (`areaLength`). Geser pisau hanya dibatasi jangkauan.
 - Jumlah kolom salinan dihitung dari lebar yang tersisa setelah awal potong digeser. v1 memakai lebar penuh, lalu memblokir hasilnya.
+- Salinan juga menyisakan margin di tepi kiri bahan. v1 mengisi sampai tepat di tepi, sehingga kompensasi pisau bisa keluar bahan. Hanya berpengaruh kalau salinan terakhir lebih dekat ke tepi kiri daripada margin.
 - "Perintah awal" hanya boleh berisi perintah yang tidak menggerakkan kepala.
 - Pengaturan koneksi terkunci selama mesin terhubung.
 - Sanitasi SVG juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
@@ -65,6 +66,13 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Jarak garis tepi dalam mm asli. Mengubah ukuran objek mengubah skala gambar, bukan jarak garis tepinya.
 - Garis tepi dibuat dari paling banyak 8000 titik, karena Clipper2 menjadi sangat lambat di atas itu. Untuk foto berbintik, bentuknya disederhanakan dulu.
 - Trace berjalan di thread utama. Pindahkan ke Web Worker kalau terasa menghambat.
+
+## Produksi (Fase 3)
+- `core/pack.ts` menyusun kotak objek (skyline, beberapa urutan, boleh putar 90 derajat) supaya semua salinan memakai bahan sependek mungkin, atau supaya lembaran terisi penuh. Objek yang bertumpuk dianggap satu gambar. Hasilnya posisi objek biasa, jadi bisa diurungkan dan digeser lagi.
+- Salinan tetap berupa kisi dari seluruh desain. Mencampur salinan tegak dan rebah, atau menyelipkan bentuk ke lekukan bentuk lain, belum didukung.
+- Kotak weeding ditambahkan di `buildJob` dan dipotong terakhir. Jaraknya sama dengan jarak antar-stiker, tetapi mendekat kalau tidak ada ruang di bahan.
+- "Lanjut di sisa bahan" hanya memindahkan awal potong di app (`advanceOrigin`) dan memendekkan panjang lembaran. Tidak ada yang dikirim ke mesin.
+- Setelan pisau dan catatan angka panel diingat per jenis bahan (`changeKind`). App tidak menyarankan angka, karena harus berasal dari tes potong.
 
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font

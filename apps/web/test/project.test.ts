@@ -62,12 +62,17 @@ const project: Project = {
   ],
   mirror: true,
   copies: 4,
-  material: { materialWidth: 210, isSheet: true, materialLength: 297, margin: 5, gap: 3 },
+  material: { materialWidth: 210, isSheet: true, materialLength: 297, margin: 5, gap: 3, weedBox: true },
   fonts: [{ id: 'Punyaku', name: 'Punyaku', data: Uint8Array.from({ length: 70_000 }, (_, i) => i % 256) }],
 };
 
 test('a saved project comes back exactly', () => {
   expect(readProject(writeProject(project))).toEqual(project);
+});
+test('a project from before the weeding box still opens', () => {
+  const old = JSON.parse(writeProject(project));
+  delete old.material.weedBox;
+  expect(readProject(JSON.stringify(old)).material.weedBox).toBe(false);
 });
 test('the browser copy is checked in the same way', () => {
   expect(parseProject(structuredClone(project))).toEqual(project);

@@ -772,6 +772,98 @@ test('the theme can be switched and is remembered', async ({ page }) => {
   await expect.poll(material).toBe(light);
 });
 
+test('objects and copies are arranged to use less material, and it can be undone', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar bahan').fill('12');
+  await page.getByLabel('Jumlah').fill('4');
+  const used = page.locator('.stats dd').first();
+  // One beside the margin per row of 4.5 cm, or two turned ones per row of 9.22 cm.
+  const before = Number.parseFloat((await used.innerText()).replace(',', '.'));
+  expect(before).toBeGreaterThan(19);
+  await button(page, 'Susun hemat').click();
+  await expect(page.getByRole('radio', { name: '90°' })).toBeChecked();
+  const after = Number.parseFloat((await used.innerText()).replace(',', '.'));
+  expect(after).toBeLessThan(before);
+  await button(page, 'Urungkan').click();
+  await expect(page.getByRole('radio', { name: '0°', exact: true })).toBeChecked();
+});
+
+test('a sheet is filled with as many copies as fit, held by the rollers', async ({ page }) => {
+  await openSample(page);
+  await expect(button(page, 'Penuhi lembar')).toBeDisabled();
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await page.getByLabel('Kotak weeding').check();
+  await button(page, 'Penuhi lembar').click();
+  await expect(page.getByLabel('Jumlah')).toHaveValue('10');
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await expect(page.getByText('2 cm terakhir lembaran')).toBeHidden();
+  await page.getByLabel('Lebar', { exact: true }).fill('30');
+  await button(page, 'Penuhi lembar').click();
+  await expect(page.getByRole('status')).toContainText('Tidak muat');
+});
+
+test('a weeding box goes around the design and is kept in the project', async ({ page }) => {
+  await openSample(page);
+  const before = cuts(await plt(page));
+  await page.getByLabel('Kotak weeding').check();
+  expect(cuts(await plt(page))).toBe(before + 1);
+  const download = page.waitForEvent('download');
+  await button(page, 'Simpan').click();
+  const saved = readFileSync(await (await download).path());
+  await page.getByLabel('Kotak weeding').uncheck();
+  await page.getByTestId('project-file').setInputFiles({ name: 'a.jinka', mimeType: '', buffer: saved });
+  await expect(page.getByLabel('Kotak weeding')).toBeChecked();
+});
+
+test('the next job starts behind the last one', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await disablePacing(page);
+  await connect(page);
+  const next = button(page, 'Lanjut di sisa bahan');
+  await expect(next).toHaveCount(0);
+  await button(page, 'Potong sekarang').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  const first = await received(page);
+  const alongOf = (text: string) => [...text.matchAll(/PD(\d+),/g)].map((m) => Number(m[1]) / 40);
+  const end = Math.max(...alongOf(first));
+  await next.click();
+  await expect(next).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Sisa lembaran 24,68 cm');
+  // Only the plan changed, the machine did not move.
+  expect(await received(page)).toBe(first);
+  await button(page, 'Potong sekarang').click();
+  await expect(next).toBeVisible();
+  const second = (await received(page)).slice(first.length);
+  // The margin lies between both.
+  expect(Math.min(...alongOf(second))).toBeGreaterThan(end + 4);
+  expect(Math.min(...alongOf(second))).toBeLessThan(end + 6);
+});
+
+test('every kind of material has its own panel values, and polyflex asks for a mirror', async ({ page }) => {
+  await openSample(page);
+  const kind = page.getByLabel('Jenis bahan');
+  const force = page.getByLabel('Tekanan di panel');
+  await expect(page.getByText('Belum ada catatan tekanan untuk vinyl')).toBeVisible();
+  await force.fill('85');
+  await page.getByLabel('Kecepatan di panel').fill('57');
+  await kind.selectOption('Polyflex');
+  await expect(force).toHaveValue('0');
+  await expect(page.getByText('harus dicerminkan')).toBeVisible();
+  await button(page, 'Cerminkan desain').click();
+  await expect(page.getByText('harus dicerminkan')).toBeHidden();
+  await expect(page.getByLabel('Cermin seluruh desain')).toBeChecked();
+  await force.fill('120');
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(kind).toHaveValue('polyflex');
+  await expect(force).toHaveValue('120');
+  await kind.selectOption('Vinyl');
+  await expect(force).toHaveValue('85');
+  await expect(page.getByLabel('Kecepatan di panel')).toHaveValue('57');
+  await expect(page.getByText('bahannya bukan polyflex')).toBeVisible();
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);
