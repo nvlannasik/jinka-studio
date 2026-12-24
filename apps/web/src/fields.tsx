@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from 'react';
 import type { LengthUnit } from './settings';
-import { mmPer } from './text';
+import { format, mmPer } from './text';
 
 interface NumberFieldProps {
   label: string;
@@ -44,6 +44,7 @@ export function NumberField({
           min={min}
           max={max}
           step={step}
+          title={`Klik panah, atau tekan tombol ↑ ↓, untuk mengubah ${format(step, 2)} ${unit ?? ''}`.trim()}
           disabled={disabled}
           value={draft ?? value}
           aria-invalid={draft !== null && !isValid(draft)}
@@ -80,7 +81,8 @@ export function LengthField(props: Omit<NumberFieldProps, 'unit' | 'step'> & { u
 interface SelectFieldProps<T extends string | number> {
   label: string;
   value: T;
-  options: readonly (readonly [T, string])[];
+  /** Options with a group are listed below its name. */
+  options: readonly (readonly [value: T, text: string, group?: string])[];
   onChange: (value: T) => void;
 }
 
@@ -91,6 +93,15 @@ export function SelectField<T extends string | number>({
   onChange,
 }: SelectFieldProps<T>) {
   const id = useId();
+  const optionsIn = (group?: string) =>
+    options
+      .filter(([, , g]) => g === group)
+      .map(([v, text]) => (
+        <option key={v} value={v}>
+          {text}
+        </option>
+      ));
+  const groups = [...new Set(options.flatMap(([, , group]) => group ?? []))];
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -99,10 +110,11 @@ export function SelectField<T extends string | number>({
         value={value}
         onChange={(e) => onChange(options.find(([v]) => String(v) === e.target.value)![0])}
       >
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
+        {optionsIn()}
+        {groups.map((group) => (
+          <optgroup key={group} label={group}>
+            {optionsIn(group)}
+          </optgroup>
         ))}
       </select>
     </div>

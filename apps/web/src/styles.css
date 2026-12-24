@@ -406,11 +406,16 @@ select {
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
+/* The arrows of the browser, always visible and larger. They repeat while held and respect the limits. */
 input[type="number"] {
-  appearance: textfield;
+  padding-right: 4px;
 }
 input::-webkit-inner-spin-button {
-  display: none;
+  width: 18px;
+  height: 28px;
+  margin-top: -3px;
+  opacity: 1;
+  cursor: pointer;
 }
 input[aria-invalid="true"] {
   border-color: var(--bad);
@@ -418,7 +423,7 @@ input[aria-invalid="true"] {
 }
 .unit {
   position: absolute;
-  right: 10px;
+  right: 28px;
   top: 10px;
   font-size: 13px;
   color: var(--mute);

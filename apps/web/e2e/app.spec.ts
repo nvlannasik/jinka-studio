@@ -484,6 +484,44 @@ test('fonts on the computer can be used after permission', async ({ page }) => {
   await expect(width).not.toHaveValue(before);
 });
 
+test('the material can be chosen from common sheets and rolls', async ({ page }) => {
+  const size = page.getByLabel('Ukuran bahan');
+  await expect(size.getByRole('option', { name: 'A3+ tegak (32,9 x 48,3 cm)' })).toBeAttached();
+  await size.selectOption('Gulungan 50 cm');
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('50');
+  await expect(page.getByLabel('Panjang bahan')).toHaveCount(0);
+  await expect(size).toHaveValue('Gulungan 50 cm');
+  await size.selectOption('F4 tegak');
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('21.5');
+  await expect(page.getByLabel('Panjang bahan')).toHaveValue('33');
+  await page.reload();
+  await expect(size).toHaveValue('F4 tegak');
+  await page.getByLabel('Satuan', { exact: true }).selectOption('mm');
+  await expect(size.getByRole('option', { name: 'F4 tegak (215 x 330 mm)' })).toBeAttached();
+});
+
+test('every size has arrows to make it a little larger or smaller', async ({ page }) => {
+  await openSample(page);
+  const click = async (label: string, isUp: boolean) => {
+    await page.getByLabel(label, { exact: true }).scrollIntoViewIfNeeded();
+    const box = (await page.getByLabel(label, { exact: true }).boundingBox())!;
+    await page.mouse.click(box.x + box.width - 12, box.y + box.height * (isUp ? 0.3 : 0.7));
+  };
+  await page.getByLabel('Lebar bahan').fill('20');
+  await click('Lebar bahan', true);
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('20.1');
+  await click('Lebar bahan', false);
+  await click('Lebar bahan', false);
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('19.9');
+  await expect(page.getByLabel('Lebar bahan')).toHaveAttribute('title', /0,1 cm/);
+  // Not below the smallest value.
+  await page.getByLabel('Jarak antar-stiker').fill('0');
+  await click('Jarak antar-stiker', false);
+  await expect(page.getByLabel('Jarak antar-stiker')).toHaveValue('0');
+  await click('Offset pisau', true);
+  await expect(page.getByLabel('Offset pisau')).toHaveValue('0.3');
+});
+
 test('a sheet size is chosen by name, with advice for the clamps', async ({ page }) => {
   await openSample(page);
   const size = page.getByLabel('Ukuran bahan');

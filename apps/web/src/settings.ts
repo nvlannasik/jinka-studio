@@ -12,13 +12,27 @@ export const CLAMP_WIDTH_MM = 30;
 /** From the blade back to the rollers, about 2 cm. The end of a sheet is no longer held once it is past them. */
 export const ROLLER_BEHIND_MM = 20;
 
-/** Width across the machine, length along the feed. */
-export const SHEETS = [
-  ['A4 tegak', 210, 297],
-  ['A4 rebah', 297, 210],
-  ['A3 tegak', 297, 420],
-  ['A3 rebah', 420, 297],
-] as const;
+/** Name, width across the machine and length along the feed. Rolls have no length. */
+export const MATERIALS: readonly (readonly [name: string, width: number, length?: number])[] = [
+  ['Gulungan selebar mesin', RULER_END_MM - RULER_ZERO_MM],
+  ['Gulungan 50 cm', 500],
+  ['Gulungan 45 cm', 450],
+  ['Gulungan 30 cm', 300],
+  ...(
+    [
+      ['A6', 105, 148],
+      ['A5', 148, 210],
+      ['A4', 210, 297],
+      ['F4', 215, 330],
+      ['A3', 297, 420],
+      ['A3+', 329, 483],
+      ['A2', 420, 594],
+    ] as const
+  ).flatMap(([name, short, long]) => [
+    [`${name} tegak`, short, long] as const,
+    [`${name} rebah`, long, short] as const,
+  ]),
+];
 
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {

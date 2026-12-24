@@ -1,8 +1,8 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
-import { type Change, RULER_END_MM, RULER_ZERO_MM, type Settings, SHEETS } from './settings';
-import { format } from './text';
+import { type Change, MATERIALS, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
+import { format, formatLength } from './text';
 import type { Design } from './useDesign';
 
 interface InspectorProps {
@@ -16,16 +16,17 @@ interface InspectorProps {
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-const ROLL = 'Gulungan selebar mesin';
 const CUSTOM = 'Ukuran sendiri';
 const list = new Intl.ListFormat('id-ID');
 
 export function Inspector({ settings: s, onSettings: set, design, connected, clamps }: InspectorProps) {
   const p = design.selected;
   const id = p?.id ?? 0;
-  const known = SHEETS.find(([, width, length]) => s.materialWidth === width && s.materialLength === length);
-  const isFullRoll = !s.isSheet && s.materialWidth === RULER_END_MM - RULER_ZERO_MM;
-  const sheet: string = isFullRoll ? ROLL : s.isSheet && known ? known[0] : CUSTOM;
+  const known = MATERIALS.find(
+    ([, width, length]) =>
+      s.materialWidth === width && (s.isSheet ? s.materialLength === length : length === undefined),
+  );
+  const size = (mm: number) => formatLength(mm, s.displayUnit);
   return (
     <>
       <section>
@@ -131,16 +132,21 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
         </div>
         <SelectField
           label="Ukuran bahan"
-          value={sheet}
+          value={known?.[0] ?? CUSTOM}
           onChange={(name) => {
-            const size = SHEETS.find(([n]) => n === name);
-            if (size) set({ isSheet: true, materialWidth: size[1], materialLength: size[2] });
-            else if (name === ROLL) set({ isSheet: false, materialWidth: RULER_END_MM - RULER_ZERO_MM });
+            const chosen = MATERIALS.find(([n]) => n === name);
+            if (!chosen) return;
+            const [, materialWidth, materialLength] = chosen;
+            set({ materialWidth, isSheet: !!materialLength, ...(materialLength && { materialLength }) });
           }}
-          options={[ROLL, ...SHEETS.map(([n]) => n), ...(sheet === CUSTOM ? [CUSTOM] : [])].map((n) => [
-            n,
-            n,
-          ])}
+          options={[
+            ...(known ? [] : [[CUSTOM, CUSTOM] as const]),
+            ...MATERIALS.map(([name, width, length]) =>
+              length
+                ? ([name, `${name} (${size(width)} x ${size(length)} ${s.displayUnit})`, 'Lembaran'] as const)
+                : ([name, name, 'Gulungan'] as const),
+            ),
+          ]}
         />
         <div className="grid">
           <LengthField
