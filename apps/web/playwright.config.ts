@@ -10,10 +10,16 @@ const server = (command: string, port: number) => ({
 // Both servers are tested, because the build rewrites CSS that the dev server passes on unchanged.
 export default defineConfig({
   testDir: 'e2e',
-  use: { channel: process.env.CI ? undefined : 'chrome', viewport: { width: 1440, height: 900 } },
+  use: {
+    channel: process.env.CI ? undefined : 'chrome',
+    viewport: { width: 1440, height: 900 },
+    // Only install.spec.ts needs the copy for use without a server.
+    serviceWorkers: 'block',
+  },
   projects: [
     { name: 'build', use: { baseURL: 'http://localhost:4173' } },
-    { name: 'dev', use: { baseURL: 'http://localhost:4174' } },
+    // Only the build can be installed.
+    { name: 'dev', testIgnore: 'install.spec.ts', use: { baseURL: 'http://localhost:4174' } },
   ],
   webServer: [server('pnpm build && pnpm preview', 4173), server('pnpm dev --bypass-lock', 4174)],
 });

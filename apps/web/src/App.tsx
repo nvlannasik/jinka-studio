@@ -70,6 +70,7 @@ import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 import { type DesignObject, nameOf, useDesign } from './useDesign';
+import { useUpdate } from './useUpdate';
 
 /** Loaded when it is first opened: three.js is as large as the rest of the app. */
 const MachineView = lazy(() => import('./MachineView').then((m) => ({ default: m.MachineView })));
@@ -122,6 +123,14 @@ export function App() {
   latestOnEvent.current = onEvent;
   const [session] = useState(() => new MachineSession((e) => latestOnEvent.current(e)));
   const [machine, setMachine] = useState(session.state);
+  const hasUpdate = useUpdate();
+  // Closing the window would stop the cut halfway.
+  useEffect(() => {
+    if (!machine.busy) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', ask);
+    return () => removeEventListener('beforeunload', ask);
+  }, [machine.busy]);
 
   const changeSettings = (change: Partial<Settings>) => setSettings((s) => ({ ...s, ...change }));
   useEffect(() => saveSettings(settings), [settings]);
@@ -132,7 +141,11 @@ export function App() {
   // Before the pictures are drawn, which read their colors from the page.
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    // The title bar of the installed app.
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = isDark
+      ? '#17191e'
+      : '#ffffff';
+  }, [theme, isDark]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -520,6 +533,11 @@ export function App() {
   return (
     <div className="app">
       <TopBar
+        onUpdate={
+          hasUpdate
+            ? () => say('Versi baru siap. Tutup semua jendela Jinka Studio, lalu buka lagi.')
+            : undefined
+        }
         view={view}
         onView={setView}
         isEmpty={!objects.length}

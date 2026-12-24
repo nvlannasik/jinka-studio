@@ -1,6 +1,6 @@
 # Arsitektur
 
-Dipakai sejak Fase 0 (24 Des 2026). PWA, undo/redo, dan IndexedDB belum dibuat.
+Dipakai sejak Fase 0 (24 Des 2026). PWA sejak 25 Des 2026.
 
 - Monorepo pnpm, TypeScript strict
 - `packages/core`: geometri dan HPGL, tanpa DOM, Vitest
@@ -43,6 +43,7 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font lain yang dipakai ikut disimpan di proyek.
 
 ## Proyek dan undo (Fase 1)
+- `sw.js` menyimpan semua berkas hasil build di browser, jadi app terpasang jalan tanpa server. Daftarnya ditulis plugin `offline` di `vite.config.ts`. Versi baru menunggu sampai semua jendela ditutup, supaya app tidak berganti saat memotong. Port 4721 harus tetap: desain, setelan, dan izin USB menempel pada alamatnya.
 - `history.ts`: undo/redo atas seluruh isi desain. Perubahan beruntun pada hal yang sama menjadi satu langkah. Garis huruf yang selesai belakangan dimasukkan ke semua langkah (`amend`), supaya undo tidak memunculkan teks dengan garis milik teks lain.
 - File `.jinka` adalah JSON: objek, cermin, jumlah, ukuran bahan, dan font. Setelan mesin tidak ikut. `parseProject` memeriksa semua isinya, karena file bisa datang dari mana saja.
 - Desain terakhir disimpan otomatis di IndexedDB (`autosave.ts`) dan diperiksa dengan cara yang sama saat dimuat.

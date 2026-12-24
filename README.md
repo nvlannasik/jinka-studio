@@ -9,6 +9,18 @@ pnpm install
 pnpm dev              # buka http://localhost:5173 di Chrome atau Edge
 ```
 
+## Pasang sebagai aplikasi
+```bash
+pnpm app              # membuka http://localhost:4721 di browser bawaan
+```
+1. Kalau yang terbuka bukan Chrome atau Edge, salin alamatnya ke sana.
+2. Klik ikon pasang di ujung kanan kolom alamat.
+3. Hentikan `pnpm app` dengan Ctrl+C. Aplikasinya tetap bisa dibuka seperti aplikasi lain, juga tanpa internet.
+
+Setelah kode berubah, jalankan `pnpm app` lagi dan buka aplikasinya. Kalau ikon "Versi baru siap" muncul, tutup semua jendela Jinka Studio, lalu buka lagi.
+
+Desain dan setelan di alamat 5173 tidak ikut pindah. Simpan desainnya sebagai berkas `.jinka`, lalu buka di aplikasi.
+
 Tanpa mesin: pilih Pengaturan mesin, Koneksi, Simulasi.
 
 ## Isi

@@ -1,4 +1,5 @@
 import {
+  ArrowUpCircle,
   Box,
   FilePlus2,
   FolderOpen,
@@ -35,6 +36,8 @@ interface TopBarProps {
   onRedo: (() => void) | undefined;
   onTheme: () => void;
   onConnect: () => void;
+  /** Absent when this is the newest version. */
+  onUpdate: (() => void) | undefined;
 }
 
 const nothing = () => {};
@@ -90,6 +93,7 @@ export function TopBar(p: TopBarProps) {
         ))}
       </fieldset>
       <div className="tools end">
+        {p.onUpdate && <IconButton icon={ArrowUpCircle} label="Versi baru siap" onClick={p.onUpdate} />}
         <IconButton
           icon={p.isDark ? Sun : Moon}
           label={p.isDark ? 'Tema terang' : 'Tema gelap'}

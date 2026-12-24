@@ -1565,6 +1565,22 @@ test('stop works while the machine is not reading', async ({ page }) => {
   await expect(button(page, 'Hubungkan mesin')).toBeVisible();
 });
 
+test('the window asks before it closes during a cut', async ({ page }) => {
+  await openSample(page);
+  await connect(page);
+  await page.evaluate(() => {
+    (window as unknown as Mock).stall = true;
+  });
+  await button(page, 'Potong sekarang').click();
+  await expect(button(page, 'Stop kirim')).toBeVisible();
+  const asked = page.waitForEvent('dialog');
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await expect(button(page, 'Stop kirim')).toBeVisible();
+});
+
 test('settings and the design survive a reload', async ({ page }) => {
   await tab(page, 'Mesin');
   await page.getByLabel('Offset pisau').fill('0.4');
