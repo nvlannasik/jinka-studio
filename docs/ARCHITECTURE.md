@@ -58,8 +58,16 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Cermin dan jumlah berlaku untuk seluruh desain. Menyalakan cermin juga menukar posisi dan arah putar tiap objek (`mirrorItems`).
 - Garis antarobjek belum digabung. Kalau bersilangan, keduanya tetap dipotong.
 
+## Gambar (Fase 2)
+- `core/trace.ts`: `imageField` (transparansi, gelap, atau beda dari warna latar), `smoothField`, `traceField` (marching squares), lalu `finishTrace` (skala ke mm, buang bintik, isi lubang, garis tepi dengan Clipper2). Semuanya fungsi murni.
+- `apps/web/src/pictures.ts` membaca berkas gambar di browser dan mengecilkannya sampai sisi terpanjang 1200 piksel. Gambar kecil diperbesar paling banyak 4 kali.
+- Berkas aslinya disimpan di objek dan di proyek `.jinka`, jadi setelan trace selalu bisa diubah lagi.
+- Jarak garis tepi dalam mm asli. Mengubah ukuran objek mengubah skala gambar, bukan jarak garis tepinya.
+- Garis tepi dibuat dari paling banyak 8000 titik, karena Clipper2 menjadi sangat lambat di atas itu. Untuk foto berbintik, bentuknya disederhanakan dulu.
+- Trace berjalan di thread utama. Pindahkan ke Web Worker kalau terasa menghambat.
+
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font
 - Gabung huruf (weld) dan garis tepi: clipper-lib atau port Clipper2
-- Trace: marching squares di Web Worker
+- Trace: ditulis sendiri di `core/trace.ts`. Paket Potrace di npm berlisensi GPL-2.0
 Periksa lisensi dan status pemeliharaannya saat memilih.

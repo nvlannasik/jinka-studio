@@ -1,7 +1,7 @@
 import type { Path, Point } from '@jinka/core';
 import { BUILT_IN_FONTS } from './fonts';
 import type { Settings } from './settings';
-import type { Content, DesignObject, TextSpec } from './useDesign';
+import type { Content, DesignObject, ImageSpec, TextSpec } from './useDesign';
 
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
 export type Material = Pick<Settings, 'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap'>;
@@ -15,7 +15,10 @@ const VERSION = 1;
 
 export function writeProject(project: Project): string {
   const fonts = project.fonts.map((font) => ({ ...font, data: toBase64(font.data) }));
-  return JSON.stringify({ app: 'jinka-studio', version: VERSION, ...project, fonts });
+  const objects = project.objects.map((o) =>
+    o.image ? { ...o, image: { ...o.image, data: toBase64(o.image.data) } } : o,
+  );
+  return JSON.stringify({ app: 'jinka-studio', version: VERSION, ...project, objects, fonts });
 }
 
 export function readProject(text: string): Project {
@@ -38,8 +41,7 @@ export function parseProject(raw: unknown): Project {
   const p = object(raw);
   const fonts = list(p.fonts).map((value) => {
     const f = object(value);
-    const data = f.data instanceof Uint8Array ? f.data : fromBase64(string(f.data));
-    return { id: string(f.id), name: string(f.name), data };
+    return { id: string(f.id), name: string(f.name), data: bytes(f.data) };
   });
   const fontIds = new Set([...BUILT_IN_FONTS, ...fonts].map((f) => f.id));
   const m = object(p.material);
@@ -72,6 +74,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     across: number(o.across, 0),
     along: number(o.along, 0),
     ...(o.text !== undefined && { text: parseText(object(o.text), fontIds) }),
+    ...(o.image !== undefined && { image: parseImage(object(o.image)) }),
   };
 }
 
@@ -89,6 +92,16 @@ function parseText(text: Raw, fontIds: Set<string>): { spec: TextSpec; scale: nu
     },
   };
 }
+
+const parseImage = (image: Raw): ImageSpec => ({
+  data: bytes(image.data),
+  mode: oneOf(image.mode, ['alpha', 'dark', 'background']),
+  sensitivity: number(image.sensitivity, 0.01, 0.99),
+  scale: check(number(image.scale, 0), (n) => n > 0),
+  distance: number(image.distance, 0, 50),
+  speck: number(image.speck, 0, 50),
+  fillHoles: boolean(image.fillHoles),
+});
 
 function parsePath(value: unknown): Path {
   const path = object(value);
@@ -111,6 +124,9 @@ const list = (value: unknown) => check(value as unknown[], Array.isArray);
 const object = (value: unknown) =>
   check(value as Raw, (o) => typeof o === 'object' && o !== null && !Array.isArray(o));
 const oneOf = <T>(value: unknown, options: T[]) => check(value as T, (v) => options.includes(v));
+
+/** Bytes in the browser copy, text in a file. */
+const bytes = (value: unknown) => (value instanceof Uint8Array ? value : fromBase64(string(value)));
 
 function toBase64(data: Uint8Array): string {
   let binary = '';

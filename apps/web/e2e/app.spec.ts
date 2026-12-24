@@ -306,7 +306,7 @@ test('an object can be removed', async ({ page }) => {
   await expect(objects(page)).toHaveText([/contoh\.svg/]);
   await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
   await button(page, 'Hapus contoh.svg').click();
-  await expect(page.getByText('Jatuhkan file SVG di sini')).toBeVisible();
+  await expect(page.getByText('Jatuhkan SVG, PNG, atau JPG di sini')).toBeVisible();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
 });
 
@@ -562,6 +562,178 @@ test('objects can be moved in the 3D view of the machine', async ({ page }) => {
   await expect.poll(async () => Math.abs((await middle())[0] - mx)).toBeLessThan(1);
 });
 
+/** A 400 x 400 PNG: a disc of 200 pixels wide with a hole of 60, and a speck. */
+async function discPng(page: Page, background: string | null, color: string) {
+  const base64 = await page.evaluate(
+    ([back, fill]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 400;
+      const g = canvas.getContext('2d')!;
+      if (back) {
+        g.fillStyle = back;
+        g.fillRect(0, 0, 400, 400);
+      }
+      g.fillStyle = fill!;
+      g.beginPath();
+      g.arc(200, 200, 100, 0, 7);
+      g.arc(200, 200, 30, 0, 7, true);
+      g.fill();
+      g.fillRect(20, 20, 2, 2);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    },
+    [background, color] as const,
+  );
+  return { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+test('a transparent PNG becomes a sticker with an outline of 2 mm', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles(await discPng(page, null, '#f80'));
+  const width = page.getByLabel('Lebar', { exact: true });
+  const outline = page.getByLabel('Garis tepi');
+  // 400 pixels are 10 cm, so the disc is 5 cm wide, and 0.2 cm on both sides.
+  await expect(width).toHaveValue('5.4');
+  await expect(page.getByLabel('Tinggi', { exact: true })).toHaveValue('5.4');
+  await expect(outline).toHaveValue('0.2');
+  expect(cuts(await plt(page))).toBe(1);
+
+  await outline.fill('0');
+  await expect(width).toHaveValue('5');
+  await page.getByLabel('Isi lubang').uncheck();
+  await expect.poll(async () => cuts(await plt(page))).toBe(2);
+  await page.getByLabel('Buang bintik di bawah').fill('0');
+  await expect.poll(async () => cuts(await plt(page))).toBe(3);
+  await page.getByLabel('Buang bintik di bawah').fill('0.1');
+  await page.getByLabel('Isi lubang').check();
+
+  // Twice as large with the outline still at 5 mm.
+  await outline.fill('0.5');
+  await expect(width).toHaveValue('6');
+  await width.fill('11');
+  await expect.poll(async () => cuts(await plt(page))).toBe(1);
+  const across = [...(await plt(page)).matchAll(/PD\d+,(\d+)/g)].map((m) => Number(m[1]) / 40);
+  // The overcut and the blade offset add a little.
+  expect(Math.abs(Math.max(...across) - Math.min(...across) - 110)).toBeLessThan(0.6);
+  await outline.fill('0');
+  await expect(width).toHaveValue('10');
+});
+
+test('an opaque image is cut out of its background', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles(await discPng(page, '#fff', '#fd0'));
+  await expect(page.getByLabel('Yang dipotong')).toHaveValue('background');
+  // A soft edge is still a little off the background, so the line lies just outside it.
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue(/^5(\.0[1-3])?$/);
+  // Yellow is not dark.
+  await page.getByLabel('Yang dipotong').selectOption('Bagian yang gelap');
+  await expect(page.getByText('Tidak ada bentuk yang terbaca')).toBeVisible();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+  await page.getByLabel('Kepekaan').fill('90');
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+});
+
+test('an image is kept in a project and can still be adjusted', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles(await discPng(page, null, '#08f'));
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('5.4');
+  const before = await plt(page);
+  const download = page.waitForEvent('download');
+  await button(page, 'Simpan').click();
+  const saved = readFileSync(await (await download).path());
+  await button(page, 'Baru').click();
+  await page.getByTestId('project-file').setInputFiles({ name: 'a.jinka', mimeType: '', buffer: saved });
+  await expect.poll(() => plt(page)).toBe(before);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('5.4');
+  await page.getByLabel('Garis tepi').fill('0.3');
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('5.6');
+  await expect.poll(() => plt(page)).not.toBe(before);
+});
+
+test('the image lies under its cut lines, however it is turned or mirrored', async ({ page }) => {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 300;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#0f0';
+    g.fillRect(20, 20, 60, 260);
+    g.fillRect(20, 220, 200, 60);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page
+    .getByTestId('file')
+    .setInputFiles({ name: 'L.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') });
+  await page.getByLabel('Garis tepi').fill('0');
+  /** Bounds and mean of the green image and of the magenta lines, in canvas pixels. */
+  const drawn = () =>
+    page.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+      const { data, width } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      const measure = (is: (r: number, g: number, b: number) => boolean) => {
+        const [xs, ys]: [number[], number[]] = [[], []];
+        for (let i = 0; i < data.length; i += 4)
+          if (is(data[i]!, data[i + 1]!, data[i + 2]!)) {
+            xs.push((i / 4) % width);
+            ys.push(Math.floor(i / 4 / width));
+          }
+        return [xs, ys].flatMap((all) => [
+          all.reduce((a, b) => Math.min(a, b), 1e9),
+          all.reduce((a, b) => Math.max(a, b), 0),
+          all.reduce((a, b) => a + b, 0) / all.length,
+        ]);
+      };
+      return {
+        image: measure((r, g, b) => g > r + 60 && g > b + 60),
+        lines: measure((r, g, b) => r > g + 120 && b > g + 50),
+      };
+    });
+  const matches = async () => {
+    const { image, lines } = await drawn();
+    const [x0, x1, x, y0, y1, y] = image as [number, number, number, number, number, number];
+    const [lx0, lx1, lx, ly0, ly1, ly] = lines as [number, number, number, number, number, number];
+    const isSamePlace = [x0 - lx0, x1 - lx1, y0 - ly0, y1 - ly1].every((d) => Math.abs(d) <= 5);
+    // The heavy corner of the L is on the same side.
+    const isSameWay =
+      Math.sign(x - (x0 + x1) / 2) === Math.sign(lx - (lx0 + lx1) / 2) &&
+      Math.sign(y - (y0 + y1) / 2) === Math.sign(ly - (ly0 + ly1) / 2);
+    return isSamePlace && isSameWay;
+  };
+  for (const isMirrored of [false, true]) {
+    await page.getByLabel('Cermin').setChecked(isMirrored);
+    for (const angle of ['0°', '90°', '180°', '270°']) {
+      await page.getByRole('radio', { name: angle, exact: true }).check();
+      await expect.poll(matches, `${angle}, cermin ${isMirrored}`).toBe(true);
+    }
+  }
+});
+
+test('images that cannot be used are explained', async ({ page }) => {
+  await page
+    .getByTestId('file')
+    .setInputFiles({ name: 'rusak.png', mimeType: 'image/png', buffer: Buffer.from('bukan gambar') });
+  await expect(page.getByRole('status')).toContainText('tidak bisa dibaca');
+  await page.getByTestId('file').setInputFiles(await discPng(page, '#fff', '#fff'));
+  await expect(page.getByRole('status')).toContainText('Tidak ada bentuk yang terbaca');
+});
+
+test('the theme can be switched and is remembered', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openSample(page);
+  // The buttons fit on one line.
+  expect((await page.locator('header').boundingBox())!.height).toBeLessThan(70);
+  const material = () =>
+    page.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(c.width - 60, 60 * devicePixelRatio, 1, 1);
+      return data.slice(0, 3).join();
+    });
+  const light = await material();
+  await button(page, 'Tema gelap').click();
+  await expect.poll(material).not.toBe(light);
+  await page.reload();
+  await expect(button(page, 'Tema terang')).toBeVisible();
+  await expect.poll(material).not.toBe(light);
+  await button(page, 'Tema terang').click();
+  await expect.poll(material).toBe(light);
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);
@@ -608,7 +780,7 @@ test('a project is saved to a file and opened again', async ({ page }) => {
   const path = await saved.path();
 
   await button(page, 'Baru').click();
-  await expect(page.getByText('Jatuhkan file SVG di sini')).toBeVisible();
+  await expect(page.getByText('Jatuhkan SVG, PNG, atau JPG di sini')).toBeVisible();
   await page.getByLabel('Ukuran bahan').selectOption('Gulungan selebar mesin');
   await page
     .getByTestId('project-file')

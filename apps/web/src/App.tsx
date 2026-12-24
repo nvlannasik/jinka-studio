@@ -21,8 +21,9 @@ import {
   type SessionEvent,
   SLOWDOWN,
 } from '@jinka/transport';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadCurrent, saveCurrent } from './autosave';
+import { ImagePanel } from './ImagePanel';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
@@ -55,7 +56,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
   const [status, setStatus] = useState({
-    text: 'Tambah SVG atau teks, atau hubungkan mesin lalu tes huruf F.',
+    text: 'Tambah gambar atau teks, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
   });
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('material');
@@ -93,6 +94,14 @@ export function App() {
 
   const changeSettings = (change: Partial<Settings>) => setSettings((s) => ({ ...s, ...change }));
   useEffect(() => saveSettings(settings), [settings]);
+
+  const { theme } = settings;
+  const isDark =
+    theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  // Before the pictures are drawn, which read their colors from the page.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -204,6 +213,7 @@ export function App() {
     margin: settings.margin,
     gap: settings.gap,
     snapLines,
+    theme,
     origin: machine.origin,
     head: machine.connected ? machine.head : null,
   };
@@ -230,6 +240,10 @@ export function App() {
         openProject(project);
         changeSettings(project.material);
         return say('Proyek dibuka. Klik Urungkan untuk kembali ke desain sebelumnya.');
+      }
+      if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+        await design.addImage(file.name, new Uint8Array(await file.arrayBuffer()), settings.gap, room);
+        return say('Gambar ditambahkan. Periksa garis potong dan ukurannya sebelum memotong.');
       }
       const { paths, notes } = importSvg(await file.text());
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
@@ -315,7 +329,7 @@ export function App() {
   function download(content: BlobPart, type: string, extension: string) {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const name = (objects[0] ? nameOf(objects[0]) : 'desain')
-      .replace(/\.svg$/i, '')
+      .replace(/\.(svg|png|jpe?g|webp|gif|bmp)$/i, '')
       .replace(/[^\p{L}\p{N} _-]/gu, '');
     Object.assign(document.createElement('a'), {
       href: url,
@@ -374,7 +388,7 @@ export function App() {
           }}
         />
         <button type="button" disabled={machine.busy} onClick={() => fileInput.current?.click()}>
-          Tambah SVG
+          Tambah gambar
         </button>
         <button type="button" disabled={machine.busy} onClick={addText}>
           Tambah teks
@@ -391,16 +405,23 @@ export function App() {
           ref={fileInput}
           data-testid="file"
           type="file"
-          accept=".svg,image/svg+xml"
+          accept=".svg,.png,.jpg,.jpeg,.webp"
           hidden
           onChange={(e) => {
             openFile(e.target.files?.[0]);
             e.target.value = '';
           }}
         />
+        <button
+          type="button"
+          className="theme"
+          onClick={() => changeSettings({ theme: isDark ? 'light' : 'dark' })}
+        >
+          {isDark ? 'Tema terang' : 'Tema gelap'}
+        </button>
         <span className="connection" data-on={machine.connected}>
           {!machine.connected
-            ? 'Mesin belum terhubung'
+            ? 'Belum terhubung'
             : settings.link === 'simulator'
               ? 'Simulasi'
               : 'Mesin terhubung'}
@@ -440,6 +461,7 @@ export function App() {
               materialWidth={settings.materialWidth}
               materialLength={settings.isSheet ? settings.materialLength : null}
               frontView={settings.frontView}
+              mirror={mirror}
             />
           )}
           <fieldset className="segments views">
@@ -453,7 +475,7 @@ export function App() {
           </fieldset>
           {!objects.length && view === 'material' && (
             <div className="empty">
-              <p>Jatuhkan file SVG di sini</p>
+              <p>Jatuhkan SVG, PNG, atau JPG di sini</p>
               <div className="pair">
                 <button type="button" onClick={() => fileInput.current?.click()}>
                   Pilih file
@@ -493,6 +515,15 @@ export function App() {
       <aside>
         <div className="settings">
           {objects.length > 0 && <ObjectList design={design} />}
+          {selected?.image && (
+            <ImagePanel
+              key={selected.id}
+              id={selected.id}
+              spec={selected.image}
+              design={design}
+              unit={unit}
+            />
+          )}
           {selected?.text && (
             <TextPanel
               key={selected.id}

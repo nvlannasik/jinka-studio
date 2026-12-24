@@ -22,6 +22,8 @@ export interface ObjectViewProps {
   onMove: Design['place'];
   onResize: Design['resizeCorner'];
   margin: number;
+  /** Not read here: a new theme only has to draw the picture again. */
+  theme: string;
   /** Kept between objects when snapping. */
   gap: number;
   /** Of the material, counted from the margin. */

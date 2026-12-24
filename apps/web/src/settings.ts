@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
   /** Only for display. Every stored length is in mm. */
   displayUnit: 'cm' as LengthUnit,
   frontView: true,
+  theme: 'auto' as 'auto' | 'light' | 'dark',
   link: 'usb' as 'usb' | 'serial' | 'simulator',
   language: 'hpgl' as Machine['language'],
   baudRate: 9600,

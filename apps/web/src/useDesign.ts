@@ -7,27 +7,38 @@ import {
   type LayoutItem,
   mirrorItems,
   type Path,
+  type TraceMode,
+  type TraceOptions,
 } from '@jinka/core';
 import type { TextFont, TextOptions } from '@jinka/text';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_FONTS, type FontChoice } from './fonts';
 import { amend, commit, redo, start, undo } from './history';
+import { outlineImage, readImage } from './pictures';
 
 export interface TextSpec extends TextOptions {
   fontId: string;
+}
+/** `scale` and all lengths are in real mm, so the outline keeps its distance when the object is resized. */
+export interface ImageSpec extends TraceOptions {
+  /** The image file as it was opened. */
+  data: Uint8Array;
+  mode: TraceMode;
+  sensitivity: number;
 }
 interface Outlines {
   paths: Path[];
   notes: string[];
 }
-/** An SVG file or a text. Without paths (an empty text) it is not cut. */
+/** An SVG file, an image or a text. Without paths (an empty text) it is not cut. */
 export interface DesignObject extends LayoutItem, Outlines {
   id: number;
-  /** File name of an SVG. */
+  /** File name of an SVG or an image. */
   file: string;
   box: Box;
   /** The letter size stays the same while the text is edited, so width and height follow from the scale. */
   text?: { spec: TextSpec; scale: number };
+  image?: ImageSpec;
 }
 
 /** What undo and redo go back and forth through. */
@@ -54,11 +65,27 @@ const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height:
 const tenth = (n: number) => Math.round(n * 10) / 10;
 
 /** One measure is given, the other follows. */
-function resized({ box, text }: DesignObject, side: 'width' | 'height', mm: number): Partial<DesignObject> {
+function resized(
+  { box, text, image }: DesignObject,
+  side: 'width' | 'height',
+  mm: number,
+): Partial<DesignObject> {
   const { w, h } = box;
   if (text) {
     const scale = mm / (side === 'width' ? w : h);
     return { ...sizeOf(box, scale), text: { ...text, scale } };
+  }
+  if (image) {
+    // Only the image grows, not the distance to the cut line. The lines themselves follow a moment later.
+    const around = 2 * image.distance;
+    const k = Math.max(0.01, (mm - around) / ((side === 'width' ? w : h) - around));
+    const grown = (from: number, size: number) => [
+      (from + image.distance) * k - image.distance,
+      (size - around) * k + around,
+    ];
+    const [[x, newW], [y, newH]] = [grown(box.x, w), grown(box.y, h)] as [[number, number], [number, number]];
+    const larger = { x, y, w: newW, h: newH };
+    return { box: larger, ...sizeOf(larger), image: { ...image, scale: image.scale * k } };
   }
   if (w <= 0 || h <= 0) return { [side]: mm };
   return side === 'width'
@@ -86,7 +113,7 @@ export function useDesign(onError: (e: unknown) => void) {
   const [selection, setSelection] = useState({ id: 0, isNew: false });
   const [fonts, setFonts] = useState(BUILT_IN_FONTS);
   const lastId = useRef(0);
-  const outlined = useRef(new WeakSet<TextSpec>());
+  const outlined = useRef(new WeakSet<TextSpec | ImageSpec>());
   const report = useRef(onError);
   report.current = onError;
 
@@ -101,20 +128,22 @@ export function useDesign(onError: (e: unknown) => void) {
       `${what} ${id}`,
     );
 
-  // Redraws a text after its spec changed, in every step that has this spec. Otherwise undo could bring back a text
-  // with the outlines of another one.
+  // Redraws a text or an image after its spec changed, in every step that has this spec. Otherwise undo could bring
+  // back a text with the outlines of another one.
   useEffect(() => {
-    for (const { text } of objects) {
-      if (!text || outlined.current.has(text.spec)) continue;
-      const { spec } = text;
+    for (const { text, image } of objects) {
+      const spec = text?.spec ?? image;
+      if (!spec || outlined.current.has(spec)) continue;
       outlined.current.add(spec);
-      outline(spec, fonts.find((f) => f.id === spec.fontId)!).then(
+      const outlining =
+        'data' in spec ? outlineImage(spec) : outline(spec, fonts.find((f) => f.id === spec.fontId)!);
+      outlining.then(
         (outlines) => {
           const redrawn = (o: DesignObject): DesignObject => {
-            if (o.text?.spec !== spec) return o;
+            if ((o.text?.spec ?? o.image) !== spec) return o;
             if (!outlines.paths.length) return { ...o, ...outlines };
             const box = bounds(outlines.paths);
-            return { ...o, ...outlines, box, ...sizeOf(box, o.text.scale) };
+            return { ...o, ...outlines, box, ...sizeOf(box, o.text?.scale) };
           };
           setHistory((h) => amend(h, (c) => ({ ...c, objects: c.objects.map(redrawn) })));
         },
@@ -125,7 +154,7 @@ export function useDesign(onError: (e: unknown) => void) {
 
   function add(
     outlines: Outlines,
-    content: Pick<DesignObject, 'file' | 'text'>,
+    content: Pick<DesignObject, 'file' | 'text' | 'image'>,
     gap: number,
     availableWidth: number,
   ) {
@@ -157,6 +186,11 @@ export function useDesign(onError: (e: unknown) => void) {
 
     addSvg: (file: string, outlines: Outlines, gap: number, availableWidth: number) =>
       add(outlines, { file }, gap, availableWidth),
+    async addImage(file: string, data: Uint8Array, gap: number, availableWidth: number) {
+      const image = await readImage(data);
+      outlined.current.add(image);
+      add(await outlineImage(image), { file, image }, gap, availableWidth);
+    },
     async addText(gap: number, availableWidth: number) {
       const spec = { ...NEW_TEXT };
       outlined.current.add(spec);
@@ -202,6 +236,13 @@ export function useDesign(onError: (e: unknown) => void) {
     ),
     changeText: (id: number, to: Partial<TextSpec>) =>
       change(id, 'text', ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
+    changeImage: (id: number, to: Partial<Omit<ImageSpec, 'data' | 'scale'>>) =>
+      change(id, 'image', ({ image, box }) => {
+        if (!image) return {};
+        const more = (to.distance ?? image.distance) - image.distance;
+        const larger = { x: box.x - more, y: box.y - more, w: box.w + 2 * more, h: box.h + 2 * more };
+        return { image: { ...image, ...to }, box: larger, ...sizeOf(larger) };
+      }),
     /** A font with the same id is replaced. */
     addFonts: (added: FontChoice[]) =>
       setFonts((all) => [...all.filter((f) => !added.some((a) => a.id === f.id)), ...added]),

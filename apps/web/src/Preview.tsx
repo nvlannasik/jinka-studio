@@ -1,7 +1,9 @@
 import { bounds, dist, type Job, type Point } from '@jinka/core';
 import { memo } from 'react';
+import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
+import type { DesignObject } from './useDesign';
 import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
 interface PreviewProps extends ObjectViewProps {
@@ -16,6 +18,7 @@ interface PreviewProps extends ObjectViewProps {
   /** null while no machine is connected. */
   head: Point | null;
   frontView: boolean;
+  mirror: boolean;
 }
 
 const RULER = 28;
@@ -125,6 +128,29 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, mater
       Math.abs(matTo - matFrom),
       Math.abs(matTop - held),
     );
+  }
+
+  for (const object of p.objects) drawPicture(object);
+  function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject) {
+    const picture = image && pictureOf(image.data);
+    if (!picture) return;
+    const b = boxOf({ box, width, height, rotate, ...object }, p.margin);
+    g.save();
+    g.globalAlpha = 0.45;
+    // Turned around the middle of the object, in the same order as the cut lines: mirrored first.
+    g.translate(toX(p.origin[0] + b.x + b.w / 2), toY(p.origin[1] + b.y + b.h / 2));
+    g.rotate(((rotate + (p.frontView ? 0 : 180)) * Math.PI) / 180);
+    g.scale(((p.mirror ? -1 : 1) * s * width) / box.w, (s * height) / box.h);
+    g.translate(-box.x - box.w / 2, -box.y - box.h / 2);
+    // The lines count from the middle of the first pixel.
+    g.drawImage(
+      picture,
+      -image.scale / 2,
+      -image.scale / 2,
+      picture.width * image.scale,
+      picture.height * image.scale,
+    );
+    g.restore();
   }
 
   const line = (x0: number, y0: number, x1: number, y1: number) => {
