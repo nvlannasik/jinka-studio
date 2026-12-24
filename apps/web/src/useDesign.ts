@@ -2,6 +2,7 @@ import { type Box, bounds, findSpot, type LayoutItem, mirrorItems, type Path } f
 import type { TextFont, TextOptions } from '@jinka/text';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_FONTS, type FontChoice } from './fonts';
+import { amend, commit, redo, start, undo } from './history';
 
 export interface TextSpec extends TextOptions {
   fontId: string;
@@ -20,6 +21,13 @@ export interface DesignObject extends LayoutItem, Outlines {
   text?: { spec: TextSpec; scale: number };
 }
 
+/** What undo and redo go back and forth through. */
+export interface Content {
+  objects: DesignObject[];
+  mirror: boolean;
+  copies: number;
+}
+
 const NEW_TEXT: TextSpec = {
   text: 'Nama',
   fontId: BUILT_IN_FONTS[0]!.id,
@@ -28,6 +36,8 @@ const NEW_TEXT: TextSpec = {
   align: 'center',
   weld: true,
 };
+
+const EMPTY: Content = { objects: [], mirror: false, copies: 1 };
 
 const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
 const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height: round1(box.h * scale) });
@@ -47,35 +57,43 @@ async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
 
 /** Everything that is cut together. */
 export function useDesign(onError: (e: unknown) => void) {
-  const [objects, setObjects] = useState<DesignObject[]>([]);
+  const [history, setHistory] = useState(() => start(EMPTY));
+  const { objects, mirror, copies } = history.present;
   const [selection, setSelection] = useState({ id: 0, isNew: false });
   const [fonts, setFonts] = useState(BUILT_IN_FONTS);
-  const [mirror, setMirror] = useState(false);
-  const [copies, setCopies] = useState(1);
   const lastId = useRef(0);
   const outlined = useRef(new WeakSet<TextSpec>());
   const report = useRef(onError);
   report.current = onError;
 
-  const change = (id: number, update: (o: DesignObject) => Partial<DesignObject>) =>
-    setObjects((all) => all.map((o) => (o.id === id ? { ...o, ...update(o) } : o)));
+  /** Steps with the same key that follow each other quickly are undone together. */
+  const step = useCallback((update: (c: Content) => Content, key?: string) => {
+    const now = Date.now();
+    setHistory((h) => commit(h, update(h.present), key, now));
+  }, []);
+  const change = (id: number, what: string, update: (o: DesignObject) => Partial<DesignObject>) =>
+    step(
+      (c) => ({ ...c, objects: c.objects.map((o) => (o.id === id ? { ...o, ...update(o) } : o)) }),
+      `${what} ${id}`,
+    );
 
-  // Redraws a text after its spec changed. A result that was overtaken by a newer spec is dropped.
+  // Redraws a text after its spec changed, in every step that has this spec. Otherwise undo could bring back a text
+  // with the outlines of another one.
   useEffect(() => {
-    for (const { id, text } of objects) {
+    for (const { text } of objects) {
       if (!text || outlined.current.has(text.spec)) continue;
       const { spec } = text;
       outlined.current.add(spec);
       outline(spec, fonts.find((f) => f.id === spec.fontId)!).then(
-        (outlines) =>
-          setObjects((all) =>
-            all.map((o) => {
-              if (o.id !== id || o.text?.spec !== spec) return o;
-              if (!outlines.paths.length) return { ...o, ...outlines };
-              const box = bounds(outlines.paths);
-              return { ...o, ...outlines, box, ...sizeOf(box, o.text.scale) };
-            }),
-          ),
+        (outlines) => {
+          const redrawn = (o: DesignObject): DesignObject => {
+            if (o.text?.spec !== spec) return o;
+            if (!outlines.paths.length) return { ...o, ...outlines };
+            const box = bounds(outlines.paths);
+            return { ...o, ...outlines, box, ...sizeOf(box, o.text.scale) };
+          };
+          setHistory((h) => amend(h, (c) => ({ ...c, objects: c.objects.map(redrawn) })));
+        },
         (e) => report.current(e),
       );
     }
@@ -90,9 +108,9 @@ export function useDesign(onError: (e: unknown) => void) {
     const id = ++lastId.current;
     const box = bounds(outlines.paths);
     const size = { ...sizeOf(box), rotate: 0 as const };
-    setObjects((all) => {
-      const spot = findSpot(all, size, gap, availableWidth);
-      return [...all, { ...outlines, ...content, ...size, ...spot, id, box }];
+    step((c) => {
+      const spot = findSpot(c.objects, size, gap, availableWidth);
+      return { ...c, objects: [...c.objects, { ...outlines, ...content, ...size, ...spot, id, box }] };
     });
     setSelection({ id, isNew: true });
   }
@@ -106,7 +124,12 @@ export function useDesign(onError: (e: unknown) => void) {
     fonts,
     mirror,
     copies,
-    setCopies,
+    setCopies: (copies: number) => step((c) => ({ ...c, copies }), 'copies'),
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    undo: useCallback(() => setHistory(undo), []),
+    redo: useCallback(() => setHistory(redo), []),
+    clear: () => step(() => EMPTY),
 
     addSvg: (file: string, outlines: Outlines, gap: number, availableWidth: number) =>
       add(outlines, { file }, gap, availableWidth),
@@ -120,16 +143,22 @@ export function useDesign(onError: (e: unknown) => void) {
         availableWidth,
       );
     },
-    remove: (id: number) => setObjects((all) => all.filter((o) => o.id !== id)),
+    remove: (id: number) => step((c) => ({ ...c, objects: c.objects.filter((o) => o.id !== id) })),
     select: useCallback((id: number) => setSelection({ id, isNew: false }), []),
+    /** `key` tells one drag from the next. */
     place: useCallback(
-      (id: number, to: Partial<Pick<LayoutItem, 'across' | 'along' | 'rotate'>>) =>
-        setObjects((all) => all.map((o) => (o.id === id ? { ...o, ...to } : o))),
-      [],
+      (id: number, to: Partial<Pick<LayoutItem, 'across' | 'along' | 'rotate'>>, key = `place ${id}`) =>
+        step((c) => {
+          const o = c.objects.find((one) => one.id === id);
+          if (!o || Object.entries(to).every(([name, value]) => o[name as keyof typeof to] === value))
+            return c;
+          return { ...c, objects: c.objects.map((one) => (one === o ? { ...o, ...to } : one)) };
+        }, key),
+      [step],
     ),
     /** Changes one measure; the other follows, so an object is never stretched. */
     resize: (id: number, side: 'width' | 'height', mm: number) =>
-      change(id, ({ box, text }) => {
+      change(id, 'size', ({ box, text }) => {
         const { w, h } = box;
         if (text) {
           const scale = mm / (side === 'width' ? w : h);
@@ -141,13 +170,18 @@ export function useDesign(onError: (e: unknown) => void) {
           : { height: mm, width: round1((mm * w) / h) };
       }),
     changeText: (id: number, to: Partial<TextSpec>) =>
-      change(id, ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
+      change(id, 'text', ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
     /** A font with the same id is replaced. */
     addFonts: (added: FontChoice[]) =>
       setFonts((all) => [...all.filter((f) => !added.some((a) => a.id === f.id)), ...added]),
-    toggleMirror() {
-      setMirror(!mirror);
-      setObjects(mirrorItems);
+    toggleMirror: () => step((c) => ({ ...c, mirror: !c.mirror, objects: mirrorItems(c.objects) })),
+    /** Replaces the design. As a step, so opening a project by mistake can be undone. */
+    load: (content: Content, isRestore = false) => {
+      // Ids are only unique within a session.
+      const next = { ...content, objects: content.objects.map((o) => ({ ...o, id: ++lastId.current })) };
+      if (isRestore) setHistory((h) => (h.present === EMPTY && !h.past.length ? start(next) : h));
+      else step(() => next);
+      setSelection({ id: 0, isNew: false });
     },
   };
 }

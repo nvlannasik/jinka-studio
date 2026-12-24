@@ -26,6 +26,12 @@ export function NumberField({
 }: NumberFieldProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  // Undo can change the value while the field is in use. What was typed must not hide that.
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    if (draft !== null && Number(draft) !== value) setDraft(null);
+  }
   const isValid = (text: string) => text.trim() !== '' && Number(text) >= min && Number(text) <= max;
   return (
     <div className="field">

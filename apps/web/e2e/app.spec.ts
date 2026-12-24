@@ -327,6 +327,11 @@ test('an object is moved by dragging it, but not off the material', async ({ pag
   expect(Number(await right.inputValue())).toBeCloseTo(2.5, 1);
   expect(Number(await front.inputValue())).toBeCloseTo(1.5, 1);
 
+  // One drag is one step.
+  await button(page, 'Urungkan').click();
+  await expect(right).toHaveValue('0.5');
+  await expect(front).toHaveValue('0.5');
+
   await right.fill('2.5');
   await front.fill('1.5');
   // 40 units per mm: 10 mm along is X, 20 mm across is Y. Only cuts count, the blade still starts at zero.
@@ -486,12 +491,89 @@ test('stop works while the machine is not reading', async ({ page }) => {
   await expect(button(page, 'Hubungkan mesin')).toBeVisible();
 });
 
-test('settings survive a reload, the design and its copies do not', async ({ page }) => {
+test('settings and the design survive a reload', async ({ page }) => {
   await page.getByLabel('Offset pisau').fill('0.4');
-  await page.getByLabel('Jumlah').fill('9');
+  await openSample(page);
+  await page.getByLabel('Jumlah').fill('2');
+  await button(page, 'Tambah teks').click();
+  await page.getByTestId('font-file').setInputFiles(file('apps/web/src/fonts/titanone/TitanOne-Regular.ttf'));
+  await expect(page.getByLabel('Font', { exact: true })).toHaveValue('TitanOne-Regular');
+  await page.getByLabel('Teks', { exact: true }).fill('Budi');
+  await page.waitForTimeout(800);
+  const before = await plt(page);
   await page.reload();
   await expect(page.getByLabel('Offset pisau')).toHaveValue('0.4');
-  await expect(page.getByLabel('Jumlah')).toHaveValue('1');
+  await expect(page.getByLabel('Jumlah')).toHaveValue('2');
+  await expect(page.getByLabel('Font', { exact: true })).toHaveValue('TitanOne-Regular');
+  expect(await plt(page)).toBe(before);
+  // The restored text can still be edited with its own font.
+  await page.getByLabel('Teks', { exact: true }).fill('Budi S');
+  await expect.poll(() => plt(page)).not.toBe(before);
+});
+
+test('a project is saved to a file and opened again', async ({ page }) => {
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await openSample(page);
+  await button(page, 'Tambah teks').click();
+  await page.getByLabel('Teks', { exact: true }).fill('Budi');
+  await page.waitForTimeout(300);
+  const before = await plt(page);
+  const download = page.waitForEvent('download');
+  await button(page, 'Simpan').click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('contoh.jinka');
+  const path = await saved.path();
+
+  await button(page, 'Baru').click();
+  await expect(page.getByText('Jatuhkan file SVG di sini')).toBeVisible();
+  await page.getByLabel('Ukuran bahan').selectOption('Gulungan selebar mesin');
+  await page
+    .getByTestId('project-file')
+    .setInputFiles({ name: 'a.jinka', mimeType: '', buffer: readFileSync(path) });
+  await expect(objects(page)).toHaveText([/contoh\.svg/, /Budi/]);
+  await expect(page.getByLabel('Ukuran bahan')).toHaveValue('A4 tegak');
+  await expect.poll(() => plt(page)).toBe(before);
+
+  // An unusable file changes nothing.
+  await page
+    .getByTestId('project-file')
+    .setInputFiles({ name: 'b.jinka', mimeType: '', buffer: Buffer.from('{}') });
+  await expect(page.getByRole('status')).toContainText('bukan proyek Jinka Studio');
+  await expect(objects(page)).toHaveCount(2);
+});
+
+test('steps can be undone and redone', async ({ page }) => {
+  const [undo, redo] = [button(page, 'Urungkan'), button(page, 'Ulangi')];
+  const width = page.getByLabel('Lebar', { exact: true });
+  await expect(undo).toBeDisabled();
+  await openSample(page);
+  await width.fill('5');
+  await undo.click();
+  await expect(width).toHaveValue('9.22');
+  await redo.click();
+  await expect(width).toHaveValue('5');
+  await expect(redo).toBeDisabled();
+
+  // From the keyboard too, with the field still in use.
+  await width.fill('7');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(width).toHaveValue('5');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(width).toHaveValue('7');
+
+  await button(page, 'Hapus contoh.svg').click();
+  await undo.click();
+  await expect(objects(page)).toHaveCount(1);
+
+  // The outlines go back together with the text.
+  await button(page, 'Tambah teks').click();
+  await expect(objects(page)).toHaveCount(2);
+  const before = await plt(page);
+  await page.getByLabel('Teks', { exact: true }).fill('Budi');
+  await expect.poll(() => plt(page)).not.toBe(before);
+  await undo.click();
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Nama');
+  expect(await plt(page)).toBe(before);
 });
 
 test('a value outside its limits is not used', async ({ page }) => {

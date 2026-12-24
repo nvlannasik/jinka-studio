@@ -1,0 +1,160 @@
+import { describe, expect, test } from 'vitest';
+import { type Project, parseProject, readProject, writeProject } from '../src/project';
+
+// biome-ignore lint/suspicious/noExplicitAny: these tests break the file on purpose.
+type Loose = any;
+const spec = {
+  text: 'Budi',
+  letterSpacing: 0.1,
+  lineHeight: 1.2,
+  align: 'center',
+  weld: true,
+  fontId: 'Punyaku',
+} as const;
+const placed = { height: 5, rotate: 90, across: 1.5, along: 0, notes: [] } as const;
+const project: Project = {
+  objects: [
+    {
+      ...placed,
+      id: 3,
+      file: 'logo.svg',
+      width: 10.1,
+      paths: [
+        {
+          closed: true,
+          pts: [
+            [0, 0],
+            [1 / 3, 0],
+            [0.1, 5],
+          ],
+        },
+      ],
+      box: { x: 0, y: 0, w: 1 / 3, h: 5 },
+      notes: ['catatan'],
+    },
+    {
+      ...placed,
+      id: 4,
+      file: '',
+      width: 2,
+      paths: [],
+      box: { x: 0, y: 0, w: 2, h: 5 },
+      text: { spec, scale: 2 },
+    },
+  ],
+  mirror: true,
+  copies: 4,
+  material: { materialWidth: 210, isSheet: true, materialLength: 297, margin: 5, gap: 3 },
+  fonts: [{ id: 'Punyaku', name: 'Punyaku', data: Uint8Array.from({ length: 70_000 }, (_, i) => i % 256) }],
+};
+
+test('a saved project comes back exactly', () => {
+  expect(readProject(writeProject(project))).toEqual(project);
+});
+test('the browser copy is checked in the same way', () => {
+  expect(parseProject(structuredClone(project))).toEqual(project);
+});
+
+describe('files that cannot be used', () => {
+  const broken = (change: (p: Loose) => void) => () => {
+    const copy = JSON.parse(writeProject(project));
+    change(copy);
+    return readProject(JSON.stringify(copy));
+  };
+  test('something else', () => {
+    expect(() => readProject('bukan json')).toThrow('bukan proyek Jinka Studio');
+    expect(() => readProject('{"a":1}')).toThrow('bukan proyek Jinka Studio');
+    expect(() => readProject('null')).toThrow('bukan proyek Jinka Studio');
+  });
+  test('a newer version', () => {
+    expect(
+      broken((p) => {
+        p.version = 99;
+      }),
+    ).toThrow('versi app yang lebih baru');
+  });
+  test.each<[string, (p: Loose) => void]>([
+    [
+      'missing number',
+      (p) => {
+        p.objects[0].width = null;
+      },
+    ],
+    [
+      'size of zero',
+      (p) => {
+        p.objects[0].width = 0;
+      },
+    ],
+    [
+      'negative place',
+      (p) => {
+        p.objects[0].across = -1;
+      },
+    ],
+    [
+      'odd turn',
+      (p) => {
+        p.objects[0].rotate = 45;
+      },
+    ],
+    [
+      'point that is no number',
+      (p) => {
+        p.objects[0].paths[0].pts[1] = ['1', 2];
+      },
+    ],
+    [
+      'path without points',
+      (p) => {
+        p.objects[0].paths[0].pts = [];
+      },
+    ],
+    [
+      'too many copies',
+      (p) => {
+        p.copies = 1e9;
+      },
+    ],
+    [
+      'half a copy',
+      (p) => {
+        p.copies = 1.5;
+      },
+    ],
+    [
+      'material without width',
+      (p) => {
+        p.material.materialWidth = 0;
+      },
+    ],
+    [
+      'text that is no text',
+      (p) => {
+        p.objects[1].text.spec.text = {};
+      },
+    ],
+    [
+      'unknown alignment',
+      (p) => {
+        p.objects[1].text.spec.align = 'x';
+      },
+    ],
+    [
+      'font that is not in the file',
+      (p) => {
+        p.fonts = [];
+      },
+    ],
+  ])('%s', (_name, change) => {
+    expect(broken(change)).toThrow('rusak');
+  });
+  test('machine settings in the file are ignored', () => {
+    const read = broken((p) => {
+      p.material.init = 'PD9999,9999;';
+      p.init = 'x';
+    })();
+    expect(read.material).toEqual(project.material);
+    expect(read).not.toHaveProperty('init');
+  });
+});

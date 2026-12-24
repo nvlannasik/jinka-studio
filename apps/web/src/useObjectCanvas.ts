@@ -38,7 +38,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   const ref = useRef<HTMLCanvasElement>(null);
   const redraw = useRef(() => {});
   /** The view stays as it was when the drag began, so nothing slides under the pointer. */
-  const drag = useRef<{ object: DesignObject; from: Point; view: V } | null>(null);
+  const drag = useRef<{ object: DesignObject; from: Point; view: V; key: string } | null>(null);
   const turnFrom = useRef<Point | null>(null);
 
   const pointOf = (e: PointerEvent<HTMLCanvasElement>): { at: Point; seen: V } => {
@@ -58,7 +58,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     const { at, seen } = pointOf(e);
     const object = objectAt(at);
     if (object) {
-      drag.current = { object, from: at, view: seen };
+      drag.current = { object, from: at, view: seen, key: `drag ${e.timeStamp}` };
       p.onSelect(object.id);
     } else if (view.onTurn) turnFrom.current = [e.clientX, e.clientY];
     else return;
@@ -76,12 +76,13 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
       e.currentTarget.style.cursor = objectAt(at) ? 'grab' : '';
       return;
     }
-    const { object, from } = drag.current;
+    const { object, from, key } = drag.current;
     const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
-    p.onMove(object.id, {
+    const to = {
       across: place(object.across, at[0] - from[0]),
       along: place(object.along, at[1] - from[1]),
-    });
+    };
+    p.onMove(object.id, to, key);
   }
   function onLostPointerCapture() {
     drag.current = null;

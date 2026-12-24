@@ -39,7 +39,12 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 ## Teks (Fase 1)
 - `packages/text`: huruf menjadi `Path[]` dengan HarfBuzz (harfbuzzjs, MIT). Dipilih daripada opentype.js karena menangani sambungan huruf script seperti Chrome. Baru dimuat saat teks dipakai. CSP perlu `wasm-unsafe-eval`.
 - `weld()` di `core` memakai clipper2-ts (BSL-1.0), yang juga bisa membuat garis tepi untuk Fase 2.
-- Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font unggahan belum disimpan.
+- Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font lain yang dipakai ikut disimpan di proyek.
+
+## Proyek dan undo (Fase 1)
+- `history.ts`: undo/redo atas seluruh isi desain. Perubahan beruntun pada hal yang sama menjadi satu langkah. Garis huruf yang selesai belakangan dimasukkan ke semua langkah (`amend`), supaya undo tidak memunculkan teks dengan garis milik teks lain.
+- File `.jinka` adalah JSON: objek, cermin, jumlah, ukuran bahan, dan font. Setelan mesin tidak ikut. `parseProject` memeriksa semua isinya, karena file bisa datang dari mana saja.
+- Desain terakhir disimpan otomatis di IndexedDB (`autosave.ts`) dan diperiksa dengan cara yang sama saat dimuat.
 
 ## Tampilan (Fase 1)
 - `Preview` (bahan, untuk menyusun) dan `MachineView` (mesin 3D) memakai `useObjectCanvas` untuk memilih dan menggeser objek.

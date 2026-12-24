@@ -22,12 +22,14 @@ import {
   SLOWDOWN,
 } from '@jinka/transport';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { loadCurrent, saveCurrent } from './autosave';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
 import { MachineView } from './MachineView';
 import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
+import { type Project, readProject, writeProject } from './project';
 import {
   clampsFor,
   loadSettings,
@@ -61,6 +63,7 @@ export function App() {
   const [details, setDetails] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const projectInput = useRef<HTMLInputElement>(null);
   const device = useRef<USBDevice | SerialPort | null>(null);
 
   const say = (text: string, bad = false) => setStatus({ text, bad });
@@ -108,7 +111,74 @@ export function App() {
 
   const fail = (e: unknown) => say(messageOf(e), true);
   const design = useDesign(fail);
-  const { objects, selected, mirror, copies } = design;
+  const { objects, selected, mirror, copies, fonts } = design;
+
+  const { undo, redo } = design;
+  useEffect(() => {
+    const controller = new AbortController();
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || (key !== 'z' && key !== 'y')) return;
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener('keydown', onKey, { signal: controller.signal });
+    return () => controller.abort();
+  }, [undo, redo]);
+
+  const { materialWidth, isSheet, materialLength, margin, gap } = settings;
+  const snapshot = useMemo(
+    () => async (): Promise<Project> => {
+      const used = new Set(objects.map((o) => o.text?.spec.fontId));
+      const own = fonts.filter((f) => f.group !== 'Bawaan' && used.has(f.id));
+      return {
+        objects,
+        mirror,
+        copies,
+        material: { materialWidth, isSheet, materialLength, margin, gap },
+        fonts: await Promise.all(own.map(async ({ id, name, load }) => ({ id, name, data: await load() }))),
+      };
+    },
+    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap],
+  );
+  function openProject(project: Project, isRestore = false) {
+    design.addFonts(project.fonts.map((f) => ({ ...f, group: 'Unggahan', load: async () => f.data })));
+    design.load({ objects: project.objects, mirror: project.mirror, copies: project.copies }, isRestore);
+  }
+
+  // Nothing is saved before the last design is back, so an empty start cannot overwrite it.
+  const [isRestored, setIsRestored] = useState(false);
+  const restore = useRef((project: Project | null) => {
+    if (project) openProject(project, true);
+  });
+  useEffect(() => {
+    let isGone = false;
+    loadCurrent()
+      .then((project) => {
+        if (!isGone) restore.current(project);
+      })
+      .catch(() => setStatus({ text: 'Desain terakhir tidak bisa dipulihkan dari browser ini.', bad: true }))
+      .finally(() => {
+        if (!isGone) setIsRestored(true);
+      });
+    return () => {
+      isGone = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!isRestored) return;
+    let isStale = false;
+    const timer = setTimeout(async () => {
+      const project = await snapshot();
+      // Private mode or full storage: the design then lasts until the page closes, and can be saved to a file.
+      if (!isStale) await saveCurrent(project).catch(() => {});
+    }, 300);
+    return () => {
+      isStale = true;
+      clearTimeout(timer);
+    };
+  }, [isRestored, snapshot]);
   const job = useMemo(() => {
     const cut = objects.filter((o) => o.paths.length);
     return cut.length ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin)) : null;
@@ -142,6 +212,12 @@ export function App() {
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
     try {
+      if (file.name.toLowerCase().endsWith('.jinka')) {
+        const project = readProject(await file.text());
+        openProject(project);
+        changeSettings(project.material);
+        return say('Proyek dibuka. Klik Urungkan untuk kembali ke desain sebelumnya.');
+      }
       const { paths, notes } = importSvg(await file.text());
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
       const box = bounds(paths);
@@ -223,14 +299,24 @@ export function App() {
   }
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
 
-  function download() {
-    if (!ready) return;
-    const url = URL.createObjectURL(new Blob([toPlt(job.commands)], { type: 'application/octet-stream' }));
-    const name = `${nameOf(objects[0]!)
+  function download(content: BlobPart, type: string, extension: string) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const name = (objects[0] ? nameOf(objects[0]) : 'desain')
       .replace(/\.svg$/i, '')
-      .replace(/[^\p{L}\p{N} _-]/gu, '')}.plt`;
-    Object.assign(document.createElement('a'), { href: url, download: name }).click();
+      .replace(/[^\p{L}\p{N} _-]/gu, '');
+    Object.assign(document.createElement('a'), {
+      href: url,
+      download: `${name || 'desain'}.${extension}`,
+    }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  async function save() {
+    try {
+      download(writeProject(await snapshot()), 'application/json', 'jinka');
+      say('Proyek disimpan ke folder unduhan.');
+    } catch (e) {
+      fail(e);
+    }
   }
 
   const notes = objects.flatMap((o) =>
@@ -245,12 +331,49 @@ export function App() {
     <div className="app">
       <header>
         <h1>Jinka Studio</h1>
+        <div className="group">
+          <button
+            type="button"
+            disabled={machine.busy || !objects.length}
+            onClick={() => {
+              design.clear();
+              say('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.');
+            }}
+          >
+            Baru
+          </button>
+          <button type="button" disabled={machine.busy} onClick={() => projectInput.current?.click()}>
+            Buka
+          </button>
+          <button type="button" disabled={!objects.length} onClick={save}>
+            Simpan
+          </button>
+        </div>
+        <input
+          ref={projectInput}
+          data-testid="project-file"
+          type="file"
+          accept=".jinka"
+          hidden
+          onChange={(e) => {
+            openFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
         <button type="button" disabled={machine.busy} onClick={() => fileInput.current?.click()}>
           Tambah SVG
         </button>
         <button type="button" disabled={machine.busy} onClick={addText}>
           Tambah teks
         </button>
+        <div className="group">
+          <button type="button" disabled={!design.canUndo} onClick={undo}>
+            Urungkan
+          </button>
+          <button type="button" disabled={!design.canRedo} onClick={redo}>
+            Ulangi
+          </button>
+        </div>
         <input
           ref={fileInput}
           data-testid="file"
@@ -450,7 +573,11 @@ export function App() {
                 >
                   Keliling desain
                 </button>
-                <button type="button" disabled={!ready} onClick={download}>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={() => ready && download(toPlt(job.commands), 'application/octet-stream', 'plt')}
+                >
                   Unduh .plt
                 </button>
               </div>

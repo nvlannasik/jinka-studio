@@ -51,11 +51,25 @@ ul {
 header {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+.group {
+  display: flex;
+}
+.group button:not(:first-child) {
+  margin-left: -1px;
+  border-radius: 0 6px 6px 0;
+}
+.group button:not(:last-child) {
+  border-radius: 0;
+}
+.group button:first-child {
+  border-radius: 6px 0 0 6px;
 }
 h1 {
   margin-right: 12px;
