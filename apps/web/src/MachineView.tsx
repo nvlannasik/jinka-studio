@@ -1,7 +1,7 @@
 import { bounds, type Job, type Point } from '@jinka/core';
 import { memo, useState } from 'react';
 import { type Camera, type Point3, project, unproject } from './camera';
-import { ROLLER_BEHIND_MM, ROLLER_GAP, RULER_END_MM } from './settings';
+import { CLAMP_WIDTH_MM, ROLLER_BEHIND_MM, ROLLER_GAP, RULER_END_MM } from './settings';
 import { format } from './text';
 import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
@@ -29,7 +29,7 @@ const FRONT: Camera = { yaw: -12, pitch: 50 };
 const ABOVE: Camera = { yaw: 0, pitch: 90 };
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-// Only the ruler and the distance to the rollers were measured. The other sizes are drawn by eye.
+// Measured: the ruler, the distance to the rollers and their gap, and the width of a clamp. The other sizes are drawn by eye.
 const RULER_MAX = 720;
 const BODY = { from: -115, to: 835, front: -80, back: 90, bottom: -70, top: 95 };
 /** The blade is at 0. */
@@ -114,8 +114,8 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
           Dari atas
         </button>
         <p className="hint">
-          Tarik latar untuk memutar, tarik objek untuk menggeser. Skala sesuai penggaris; bentuk mesin dan
-          ukuran klip hanya perkiraan.
+          Tarik latar untuk memutar, tarik objek untuk menggeser. Skala sesuai penggaris; bentuk mesin hanya
+          perkiraan.
         </p>
       </div>
     </>
@@ -199,7 +199,8 @@ function draw(
 
   // Body, with the two rollers in it.
   bar(box(BODY.front, BODY.back, BODY.bottom, -1), BODY.from, BODY.to, '--body');
-  const [gapFrom, gapTo] = [ROLLER_GAP.at - 4, ROLLER_GAP.at + 4];
+  const gapFrom = ROLLER_GAP.at - ROLLER_GAP.width / 2;
+  const gapTo = ROLLER_GAP.at + ROLLER_GAP.width / 2;
   g.fillStyle = color('--mute');
   for (const [u0, u1] of [
     [60, gapFrom],
@@ -255,7 +256,7 @@ function draw(
   // Between the rollers a clamp has nothing to press on.
   g.strokeStyle = color('--bad');
   g.setLineDash([4, 3]);
-  flat(ROLLER_GAP.at - ROLLER_GAP.clear, ROLLER_GAP.at + ROLLER_GAP.clear, ROLLER_Y - 16, ROLLER_Y + 16);
+  flat(gapFrom, gapTo, ROLLER_Y - 16, ROLLER_Y + 16);
   g.stroke();
   g.setLineDash([]);
 
@@ -265,7 +266,7 @@ function draw(
   bar(box(BODY.front, BODY.back, BODY.bottom, BODY.top), BODY.to - 75, BODY.to, '--body', 0.85);
 
   for (const u of p.clamps) {
-    bar(circle(ROLLER_Y, 10, 10), u - 8, u + 8, '--clamp');
+    bar(circle(ROLLER_Y, 10, 10), u - CLAMP_WIDTH_MM / 2, u + CLAMP_WIDTH_MM / 2, '--clamp');
     bar(box(ROLLER_Y - 5, ROLLER_Y + 5, 20, 55), u - 5, u + 5, '--clamp');
   }
 

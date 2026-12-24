@@ -18,6 +18,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Angka penggaris = 9,5 cm + posisi melintang dari titik nol paling kanan. Kalau Origin digeser ke kiri, lebar yang tersisa = 69 cm - angka penggaris di posisi Origin.
 - Ada roller penarik bahan dan 3 roda penjepit.
 - Roller penarik terbagi dua dengan pemisah di sekitar angka 37 cm (sekitar 27,5 cm dari titik nol). Roda penjepit di atas celah itu tidak menekan bahan ke roller, jadi letakkan di luar celah.
+- Celah roller lebarnya 1 cm, dan satu klip (roda penjepit) lebarnya 3 cm. Jadi tengah klip harus minimal 2 cm dari tengah celah.
 - Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
@@ -28,8 +29,8 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
 - Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
 - Jarak pisau ke roller secara tepat (baru perkiraan 2 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
-- Posisi dan lebar pasti celah roller di sekitar 37 cm.
-- Lebar klip (roda penjepit) dan ujung kiri-kanan roller. Saran letak klip di app memakai perkiraan: 1,5 cm dari tepi bahan, antarklip minimal 4 cm, dan 2 cm dari angka 37 cm.
+- Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
+- Ujung kiri dan kanan roller. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.

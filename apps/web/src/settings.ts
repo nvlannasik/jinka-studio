@@ -6,8 +6,9 @@ export type LengthUnit = 'mm' | 'cm';
 /** Read on the ruler of this machine (docs/HARDWARE.md): the blade goes from 9.5 cm to 69 cm. */
 export const RULER_ZERO_MM = 95;
 export const RULER_END_MM = 690;
-/** Between the two rollers, read on the ruler. How far clamps must stay away was not measured: 2 cm is a guess. */
-export const ROLLER_GAP = { at: 370, clear: 20 };
+/** Between the two rollers. The place was read on the ruler, about 37 cm. */
+export const ROLLER_GAP = { at: 370, width: 10 };
+export const CLAMP_WIDTH_MM = 30;
 /** From the blade back to the rollers, about 2 cm. The end of a sheet is no longer held once it is past them. */
 export const ROLLER_BEHIND_MM = 20;
 
@@ -86,7 +87,7 @@ export const reachOf = (s: Settings) => RULER_END_MM - originOnRuler(s);
 /** Where the clamps should press the material, in mm on the ruler of the machine. */
 export function clampsFor(s: Settings, origin: Point) {
   const from = originOnRuler(s) + origin[0];
-  return suggestClamps(from, Math.min(from + s.materialWidth, RULER_END_MM), ROLLER_GAP);
+  return suggestClamps(from, Math.min(from + s.materialWidth, RULER_END_MM), ROLLER_GAP, CLAMP_WIDTH_MM);
 }
 
 export const toMachine = (s: Settings): Machine => ({
