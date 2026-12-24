@@ -6,6 +6,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - macOS (Apple Silicon) melihatnya sebagai `STM32 USB DEVICE`, VID `0x0483` (1155), PID `0x5750` (22352). Tidak ada `/dev/cu.*`: ini BUKAN port serial. Driver CH340 tidak relevan.
 - Terhubung dan menerima perintah dari browser di Mac lewat v1 (jalur bawaannya WebUSB, bahasa bawaannya HPGL).
 - Tes huruf F berhasil menurut Noval.
+- Jinka Studio (versi baru, Fase 0) memotong desain SVG lewat WebUSB, dan hasilnya sesuai menurut Noval. Angka ukurannya belum dicatat.
 - Geser pisau dari web berhasil dan arahnya sesuai tampak depan mesin:
   - Panah kiri menambah HPGL **Y** (kepala bergerak melintang, nol di kanan).
   - Panah atas menambah HPGL **X** (arah gulungan bahan).
