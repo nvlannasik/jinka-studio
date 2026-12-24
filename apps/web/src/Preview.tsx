@@ -1,4 +1,4 @@
-import { bounds, type Job, type Point } from '@jinka/core';
+import { bounds, dist, type Job, type Point } from '@jinka/core';
 import { memo } from 'react';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
@@ -20,6 +20,8 @@ interface PreviewProps extends ObjectViewProps {
 
 const RULER = 28;
 const EDGE = 14;
+/** For the message and the buttons above the drawing. */
+const TOP = 64;
 const STEPS = [1, 5, 10, 20, 50, 100, 200];
 
 /** The material as it lies in the machine. From the front, zero is at the bottom right. */
@@ -31,9 +33,43 @@ export const Preview = memo(function Preview(props: PreviewProps) {
       const px = props.frontView ? [w - x, h - y] : [x, y];
       return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s - props.origin[1]];
     },
+    mmPerPixel: ({ s }) => 1 / s,
+    handleAt([x, y], view, w, h) {
+      const frame = frameOf(props, view, w, h);
+      if (!frame) return;
+      if (dist([x, y], turnButton(frame)) <= TURN_RADIUS + 2) return { handle: 'turn', cursor: 'pointer' };
+      const corner = frame.corners.find(({ at }) => dist([x, y], at) <= 10);
+      if (!corner) return;
+      const isFalling = (corner.at[0] === frame.left) === (corner.at[1] === frame.top);
+      return { handle: corner.corner, cursor: isFalling ? 'nwse-resize' : 'nesw-resize' };
+    },
   });
   return <canvas {...canvas} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />;
 });
+
+const TURN_RADIUS = 11;
+
+/** The selected object on the screen, a little larger so its lines stay visible. */
+function frameOf(p: PreviewProps, { s }: Pick<View, 's'>, w: number, h: number) {
+  const selected = p.objects.find((o) => o.id === p.selectedId);
+  if (!selected) return;
+  const b = boxOf(selected, p.margin);
+  const side = (mm: number, far: 0 | 1, size: number) => {
+    const px = RULER + mm * s + (far ? 5 : -5);
+    return p.frontView ? size - px : px;
+  };
+  const corners = ([0, 1] as const).flatMap((x) =>
+    ([0, 1] as const).map((y) => ({
+      corner: { x, y },
+      at: [side(p.origin[0] + b.x + x * b.w, x, w), side(p.origin[1] + b.y + y * b.h, y, h)] as Point,
+    })),
+  );
+  const [xs, ys] = [corners.map((c) => c.at[0]), corners.map((c) => c.at[1])];
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return { corners, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+}
+type Frame = NonNullable<ReturnType<typeof frameOf>>;
+const turnButton = ({ left, top, width }: Frame): Point => [left + width / 2, top - 22];
 
 interface View {
   /** Pixels per mm. */
@@ -42,7 +78,7 @@ interface View {
 }
 function fit(p: PreviewProps, w: number, h: number): View {
   const usableW = w - RULER - EDGE;
-  const usableH = h - RULER - EDGE;
+  const usableH = h - RULER - TOP;
   const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
   let [viewW, viewH] = [p.reach, 0];
   if (p.job) {
@@ -60,7 +96,7 @@ function fit(p: PreviewProps, w: number, h: number): View {
   return { s: viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW, materialEnd };
 }
 
-function draw({ g, w, h, font, color }: Pen, p: PreviewProps, { s, materialEnd }: View) {
+function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, materialEnd }: View) {
   const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
   const toY = (along: number) => (p.frontView ? h - RULER - along * s : RULER + along * s);
   const farY = p.frontView ? 0 : h;
@@ -144,15 +180,46 @@ function draw({ g, w, h, font, color }: Pen, p: PreviewProps, { s, materialEnd }
     for (const path of p.job.paths) stroke(g, path, at);
   }
 
-  // With a single object there is nothing to tell apart.
-  const selected = p.objects.length > 1 && p.objects.find((o) => o.id === p.selectedId);
-  if (selected) {
-    const b = boxOf(selected, p.margin);
-    const [x0, x1] = [toX(b.x + p.origin[0]), toX(b.x + b.w + p.origin[0])];
-    const [y0, y1] = [toY(b.y + p.origin[1]), toY(b.y + b.h + p.origin[1])];
-    g.strokeStyle = color('--focus');
+  g.strokeStyle = color('--focus');
+  g.lineWidth = 1;
+  g.beginPath();
+  if (guides.x !== undefined) {
+    const x = toX(p.origin[0] + p.margin + guides.x);
+    line(x, matBottom, x, matTop);
+  }
+  if (guides.y !== undefined) {
+    const y = toY(p.origin[1] + p.margin + guides.y);
+    line(matFrom, y, matTo, y);
+  }
+  g.stroke();
+
+  const frame = frameOf(p, { s }, w, h);
+  if (frame) {
     g.lineWidth = 1.5;
-    g.strokeRect(Math.min(x0, x1) - 4, Math.min(y0, y1) - 4, Math.abs(x1 - x0) + 8, Math.abs(y1 - y0) + 8);
+    g.strokeRect(frame.left, frame.top, frame.width, frame.height);
+    g.fillStyle = color('--field');
+    for (const { at } of frame.corners) {
+      g.beginPath();
+      g.rect(at[0] - 4.5, at[1] - 4.5, 9, 9);
+      g.fill();
+      g.stroke();
+    }
+    // A round arrow: turns by 90 degrees.
+    const [x, y] = turnButton(frame);
+    g.beginPath();
+    g.arc(x, y, TURN_RADIUS, 0, 7);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.arc(x, y, 5, -2.6, 1.8);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x - 6.5, y + 3);
+    g.lineTo(x + 0.5, y + 1.5);
+    g.lineTo(x - 1, y + 8.5);
+    g.closePath();
+    g.fillStyle = color('--focus');
+    g.fill();
   }
 
   if (p.head) {

@@ -184,13 +184,26 @@ export function App() {
     return cut.length ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin)) : null;
   }, [objects, mirror, copies, settings, machine.origin]);
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
+  /** The middle of the material, and its other edge with the same margin. */
+  const snapLines = useMemo(() => {
+    const width = Math.min(materialWidth, reachOf(settings) - machine.origin[0]);
+    return {
+      x: { end: width - 2 * margin, center: width / 2 - margin },
+      y: isSheet
+        ? { end: materialLength - ROLLER_BEHIND_MM - 2 * margin, center: materialLength / 2 - margin }
+        : null,
+    };
+  }, [settings, machine.origin, materialWidth, isSheet, materialLength, margin]);
   const shown = {
     job,
     objects,
     selectedId: selected?.id,
     onSelect: design.select,
     onMove: design.place,
+    onResize: design.resizeCorner,
     margin: settings.margin,
+    gap: settings.gap,
+    snapLines,
     origin: machine.origin,
     head: machine.connected ? machine.head : null,
   };

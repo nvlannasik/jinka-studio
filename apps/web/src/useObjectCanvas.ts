@@ -1,4 +1,16 @@
-import { type Box, dist, footprint, type Path, type Point } from '@jinka/core';
+import {
+  type Box,
+  type Corner,
+  cornerScale,
+  dist,
+  footprint,
+  type Path,
+  type Point,
+  type Rotation,
+  type SnapLines,
+  type Snapped,
+  snap,
+} from '@jinka/core';
 import { type PointerEvent, useEffect, useRef } from 'react';
 import type { Design, DesignObject } from './useDesign';
 
@@ -8,7 +20,12 @@ export interface ObjectViewProps {
   selectedId: number | undefined;
   onSelect: Design['select'];
   onMove: Design['place'];
+  onResize: Design['resizeCorner'];
   margin: number;
+  /** Kept between objects when snapping. */
+  gap: number;
+  /** Of the material, counted from the margin. */
+  snapLines: { x: SnapLines | null; y: SnapLines | null };
 }
 export interface Pen {
   g: CanvasRenderingContext2D;
@@ -17,15 +34,23 @@ export interface Pen {
   font: string;
   /** Resolves a custom property like `--ink` for the current theme. */
   color: (name: string) => string;
+  /** What the dragged object is aligned to, counted from the margin. */
+  guides: Snapped['guides'];
 }
+/** What can be dragged or clicked around the selected object. */
+export type Handle = Corner | 'turn';
 interface CanvasView<V> {
   fit: (w: number, h: number) => V;
   draw: (pen: Pen, view: V) => void;
   /** From pixels to mm from the start of the cut. */
   toMaterial: (px: Point, view: V, w: number, h: number) => Point;
+  mmPerPixel: (view: V) => number;
+  handleAt?: (px: Point, view: V, w: number, h: number) => { handle: Handle; cursor: string } | undefined;
   /** Dragging beside the objects, in pixels since the last call. */
   onTurn?: (dx: number, dy: number) => void;
 }
+
+const SNAP_PIXELS = 7;
 
 /** What the object covers, in mm from the start of the cut. */
 export function boxOf(object: DesignObject, margin: number): Box {
@@ -38,13 +63,26 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   const ref = useRef<HTMLCanvasElement>(null);
   const redraw = useRef(() => {});
   /** The view stays as it was when the drag began, so nothing slides under the pointer. */
-  const drag = useRef<{ object: DesignObject; from: Point; view: V; key: string } | null>(null);
+  const drag = useRef<{
+    object: DesignObject;
+    /** Only while resizing. */
+    corner?: Corner;
+    from: Point;
+    view: V;
+    key: string;
+  } | null>(null);
+  const guides = useRef<Snapped['guides']>({});
   const turnFrom = useRef<Point | null>(null);
 
-  const pointOf = (e: PointerEvent<HTMLCanvasElement>): { at: Point; seen: V } => {
+  const pointOf = (e: PointerEvent<HTMLCanvasElement>) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
     const seen = drag.current?.view ?? view.fit(width, height);
-    return { at: view.toMaterial([e.clientX - left, e.clientY - top], seen, width, height), seen };
+    const px: Point = [e.clientX - left, e.clientY - top];
+    return {
+      at: view.toMaterial(px, seen, width, height),
+      seen,
+      handle: view.handleAt?.(px, seen, width, height),
+    };
   };
   /** The smallest one, so an object inside another can be picked. */
   const objectAt = ([x, y]: Point) =>
@@ -55,10 +93,18 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
 
   function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
     if (e.button) return;
-    const { at, seen } = pointOf(e);
-    const object = objectAt(at);
+    const { at, seen, handle: over } = pointOf(e);
+    const selected = p.objects.find((o) => o.id === p.selectedId);
+    const key = `drag ${e.timeStamp}`;
+    if (selected && over?.handle === 'turn') {
+      const rotate = ((selected.rotate + 90) % 360) as Rotation;
+      p.onMove(selected.id, { rotate }, key);
+      return;
+    }
+    const object = selected && over ? selected : objectAt(at);
     if (object) {
-      drag.current = { object, from: at, view: seen, key: `drag ${e.timeStamp}` };
+      drag.current = { object, from: at, view: seen, key };
+      if (over && over.handle !== 'turn') drag.current.corner = over.handle;
       p.onSelect(object.id);
     } else if (view.onTurn) turnFrom.current = [e.clientX, e.clientY];
     else return;
@@ -71,21 +117,31 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
       view.onTurn?.(e.clientX - x, e.clientY - y);
       return;
     }
-    const { at } = pointOf(e);
+    const { at, handle } = pointOf(e);
     if (!drag.current) {
-      e.currentTarget.style.cursor = objectAt(at) ? 'grab' : '';
+      e.currentTarget.style.cursor = handle?.cursor ?? (objectAt(at) ? 'grab' : '');
       return;
     }
-    const { object, from, key } = drag.current;
+    const { object, corner, from, key, view: seen } = drag.current;
+    const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
+    const box = footprint(object);
+    if (corner) {
+      const to: Point = [box.x + corner.x * box.w + dx, box.y + corner.y * box.h + dy];
+      p.onResize(object, corner, cornerScale(box, corner, to), key);
+      return;
+    }
     const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
-    const to = {
-      across: place(object.across, at[0] - from[0]),
-      along: place(object.along, at[1] - from[1]),
-    };
-    p.onMove(object.id, to, key);
+    const moved = { ...box, x: place(box.x, dx), y: place(box.y, dy) };
+    const others = p.objects.filter((o) => o.id !== object.id).map(footprint);
+    const to = e.altKey
+      ? { ...moved, guides: {} }
+      : snap(moved, others, p.snapLines, p.gap, SNAP_PIXELS * view.mmPerPixel(seen));
+    guides.current = to.guides;
+    p.onMove(object.id, { across: to.x, along: to.y }, key);
   }
   function onLostPointerCapture() {
     drag.current = null;
+    guides.current = {};
     turnFrom.current = null;
     redraw.current();
   }
@@ -107,7 +163,10 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
         canvas.style.color = `var(${name})`;
         return css.color;
       };
-      view.draw({ g, w, h, font: css.fontFamily, color }, drag.current?.view ?? view.fit(w, h));
+      view.draw(
+        { g, w, h, font: css.fontFamily, color, guides: guides.current },
+        drag.current?.view ?? view.fit(w, h),
+      );
     };
     redraw.current();
   });

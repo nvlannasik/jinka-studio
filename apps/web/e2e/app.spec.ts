@@ -315,7 +315,7 @@ test('an object is moved by dragging it, but not off the material', async ({ pag
   const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
   const before = await plt(page);
   const canvas = (await page.locator('canvas').boundingBox())!;
-  const px = Math.min((canvas.width - 42) / (5 + 92.2 + 5 + 5), (canvas.height - 42) / (5 + 45 + 5 + 5));
+  const px = Math.min((canvas.width - 42) / (5 + 92.2 + 5 + 5), (canvas.height - 92) / (5 + 45 + 5 + 5));
   const x = canvas.x + canvas.width - 28 - (5 + 92.2 / 2) * px;
   const y = canvas.y + canvas.height - 28 - (5 + 45 / 2) * px;
   await page.mouse.move(x, y);
@@ -351,6 +351,89 @@ test('an object is moved by dragging it, but not off the material', async ({ pag
   await page.mouse.up();
   await expect(right).toHaveValue('0.5');
   await expect(front).toHaveValue('0.5');
+});
+
+/** From mm on an A4 sheet, counted from its front right corner, to the screen. */
+async function sheetPoint(page: Page) {
+  const c = (await page.locator('canvas').boundingBox())!;
+  const px = Math.min((c.width - 42) / 215, (c.height - 92) / 302);
+  return (across: number, along: number) =>
+    [c.x + c.width - 28 - across * px, c.y + c.height - 28 - along * px] as const;
+}
+async function drag(page: Page, from: readonly [number, number], to: readonly [number, number]) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+  await page.mouse.move(...to);
+  await page.mouse.up();
+}
+
+test('an object is resized by its corners, and turned with its button', async ({ page }) => {
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await openSample(page);
+  const [width, height] = [
+    page.getByLabel('Lebar', { exact: true }),
+    page.getByLabel('Tinggi', { exact: true }),
+  ];
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  const at = await sheetPoint(page);
+  // The corner is drawn 5 pixels outside the object. Pulled to twice the size, the near corner stays.
+  const [cx, cy] = at(5 + 92.2, 5 + 45);
+  const [tx, ty] = at(5 + 184.4, 5 + 90);
+  await drag(page, [cx - 5, cy - 5], [tx - 5, ty - 5]);
+  expect(Number(await width.inputValue())).toBeCloseTo(18.44, 0);
+  expect(Number(await height.inputValue())).toBeCloseTo(9, 0);
+  await expect(right).toHaveValue('0.5');
+  await expect(front).toHaveValue('0.5');
+
+  // One drag is one step.
+  await button(page, 'Urungkan').click();
+  await expect(width).toHaveValue('9.22');
+
+  // From the near corner the far one stays, and the object cannot leave the material.
+  await right.fill('3');
+  await front.fill('3');
+  const [nx, ny] = at(30, 30);
+  await drag(page, [nx + 5, ny + 5], [nx + 300, ny + 300]);
+  expect(Number(await width.inputValue())).toBeGreaterThan(10);
+  expect(Number(await right.inputValue()) + Number(await width.inputValue())).toBeCloseTo(3 + 9.22, 1);
+  expect(Number(await right.inputValue())).toBeGreaterThanOrEqual(0.5);
+  expect(Number(await front.inputValue())).toBeGreaterThanOrEqual(0.5);
+  await button(page, 'Urungkan').click();
+  await expect(width).toHaveValue('9.22');
+
+  const [mx, my] = at(30 + 92.2 / 2, 30 + 45);
+  await page.mouse.click(mx, my - 5 - 22);
+  await expect(page.getByRole('radio', { name: '90°' })).toBeChecked();
+  await expect(right).toHaveValue('3');
+});
+
+test('a dragged object snaps to the material and to other objects, unless Alt is held', async ({ page }) => {
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await openSample(page);
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  const at = await sheetPoint(page);
+  const middle = at(5 + 92.2 / 2, 5 + 45 / 2);
+  // Almost to the middle of the sheet, which is 105 mm from the edge.
+  const near = at(105 - 1, 120);
+  await drag(page, middle, near);
+  await expect(right).toHaveValue('5.89');
+  await button(page, 'Urungkan').click();
+  await page.keyboard.down('Alt');
+  await drag(page, middle, near);
+  await page.keyboard.up('Alt');
+  await expect(right).not.toHaveValue('5.89');
+  await expect(right).not.toHaveValue('0.5');
+  await button(page, 'Urungkan').click();
+
+  // A second one behind the first keeps the gap of 0.3 cm.
+  await page.getByTestId('file').setInputFiles(file('samples/contoh.svg'));
+  await expect(objects(page)).toHaveCount(2);
+  await front.fill('15');
+  await right.fill('0.5');
+  await drag(page, at(5 + 92.2 / 2, 150 + 45 / 2), at(5 + 92.2 / 2 + 1, 54 + 45 / 2));
+  await expect(front).toHaveValue('5.3');
+  await expect(right).toHaveValue('0.5');
 });
 
 test('mirroring swaps the places of the objects too', async ({ page }) => {

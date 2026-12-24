@@ -48,6 +48,7 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 
 ## Tampilan (Fase 1)
 - `Preview` (bahan, untuk menyusun) dan `MachineView` (mesin 3D) memakai `useObjectCanvas` untuk memilih dan menggeser objek.
+- Ukur lewat sudut dan snap dihitung di `core/arrange.ts` (`cornerScale`, `snap`). Putaran hanya kelipatan 90 derajat, seperti v1. Gagang ukur dan putar hanya ada di `Preview`.
 - 3D digambar di canvas biasa. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, jadi tidak perlu library 3D.
 - Letak klip dihitung `suggestClamps` di `core`, dalam mm pada penggaris mesin.
 

@@ -1,4 +1,13 @@
-import { type Box, bounds, findSpot, type LayoutItem, mirrorItems, type Path } from '@jinka/core';
+import {
+  type Box,
+  bounds,
+  type Corner,
+  findSpot,
+  footprint,
+  type LayoutItem,
+  mirrorItems,
+  type Path,
+} from '@jinka/core';
 import type { TextFont, TextOptions } from '@jinka/text';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_FONTS, type FontChoice } from './fonts';
@@ -41,6 +50,21 @@ const EMPTY: Content = { objects: [], mirror: false, copies: 1 };
 
 const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
 const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height: round1(box.h * scale) });
+
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
+/** One measure is given, the other follows. */
+function resized({ box, text }: DesignObject, side: 'width' | 'height', mm: number): Partial<DesignObject> {
+  const { w, h } = box;
+  if (text) {
+    const scale = mm / (side === 'width' ? w : h);
+    return { ...sizeOf(box, scale), text: { ...text, scale } };
+  }
+  if (w <= 0 || h <= 0) return { [side]: mm };
+  return side === 'width'
+    ? { width: mm, height: round1((mm * h) / w) }
+    : { height: mm, width: round1((mm * w) / h) };
+}
 
 export const nameOf = (o: DesignObject) =>
   o.text ? o.text.spec.text.trim().split('\n')[0] || 'Teks kosong' : o.file;
@@ -158,17 +182,24 @@ export function useDesign(onError: (e: unknown) => void) {
     ),
     /** Changes one measure; the other follows, so an object is never stretched. */
     resize: (id: number, side: 'width' | 'height', mm: number) =>
-      change(id, 'size', ({ box, text }) => {
-        const { w, h } = box;
-        if (text) {
-          const scale = mm / (side === 'width' ? w : h);
-          return { ...sizeOf(box, scale), text: { ...text, scale } };
-        }
-        if (w <= 0 || h <= 0) return { [side]: mm };
-        return side === 'width'
-          ? { width: mm, height: round1((mm * h) / w) }
-          : { height: mm, width: round1((mm * w) / h) };
-      }),
+      change(id, 'size', (o) => resized(o, side, mm)),
+    /** `from` is the object as it was when the drag began, so rounding does not add up. */
+    resizeCorner: useCallback(
+      (from: DesignObject, corner: Corner, scale: number, key: string) =>
+        step((c) => {
+          const side = from.width >= from.height ? 'width' : 'height';
+          const larger = { ...from, ...resized(from, side, round1(from[side] * scale)) };
+          const [old, now] = [footprint(from), footprint(larger)];
+          // The opposite corner stays where it was.
+          const across = corner.x ? old.x : Math.max(0, tenth(old.x + old.w - now.w));
+          const along = corner.y ? old.y : Math.max(0, tenth(old.y + old.h - now.h));
+          return {
+            ...c,
+            objects: c.objects.map((o) => (o.id === from.id ? { ...larger, across, along } : o)),
+          };
+        }, key),
+      [step],
+    ),
     changeText: (id: number, to: Partial<TextSpec>) =>
       change(id, 'text', ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
     /** A font with the same id is replaced. */

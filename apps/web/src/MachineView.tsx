@@ -90,6 +90,7 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
       ]);
       return [u + PIVOT - start, along - front];
     },
+    mmPerPixel: ({ scale }) => 1 / scale,
     draw: (pen, view) => draw(pen, view, props, start, front, end),
     onTurn: (dx, dy) =>
       setCamera(({ yaw, pitch }) => ({
@@ -123,7 +124,7 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
 });
 
 function draw(
-  { g, font, color }: Pen,
+  { g, font, color, guides }: Pen,
   view: View,
   p: MachineViewProps,
   start: number,
@@ -286,6 +287,22 @@ function draw(
   g.lineWidth = 1.5;
   g.lineJoin = 'round';
   for (const path of p.job?.paths ?? []) stroke(g, path, onMaterial);
+
+  g.strokeStyle = color('--focus');
+  g.lineWidth = 1;
+  g.beginPath();
+  if (guides.x !== undefined) {
+    const u = start + p.margin + guides.x;
+    g.moveTo(...at([u, y0, 0]));
+    g.lineTo(...at([u, end, 0]));
+  }
+  if (guides.y !== undefined) {
+    const y = y0 + p.margin + guides.y;
+    g.moveTo(...at([start, y, 0]));
+    g.lineTo(...at([u1, y, 0]));
+  }
+  g.stroke();
+  g.lineWidth = 1.5;
 
   const selected = p.objects.length > 1 && p.objects.find((o) => o.id === p.selectedId);
   if (selected) {

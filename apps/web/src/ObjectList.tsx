@@ -11,6 +11,10 @@ export function ObjectList({ design }: { design: Design }) {
           <p>
             Semua objek dipotong sekaligus. Pilih lewat daftar ini, atau klik dan geser langsung di pratinjau.
           </p>
+          <p>Di tampilan Bahan, tarik sudut untuk mengubah ukuran dan klik tombol bulat untuk memutar 90°.</p>
+          <p>
+            Objek menempel ke tepi dan tengah bahan atau objek lain. Tahan Alt (Option) untuk menggeser bebas.
+          </p>
           <p>
             Jangan sampai garis dua objek bersilangan. Pisau memotong keduanya, dan stiker terpotong di
             persilangan itu.
