@@ -546,9 +546,13 @@ h1 {
   color: var(--mute);
 }
 .objects .icon {
+  width: 28px;
   color: var(--mute);
 }
 .objects .icon:hover {
+  color: var(--ink);
+}
+.objects .icon:last-child:hover {
   color: var(--bad);
 }
 
@@ -645,6 +649,15 @@ main[data-dragging="true"] .stage {
 }
 [role="status"][data-bad="true"] svg {
   color: inherit;
+}
+.zoom {
+  position: absolute;
+  left: 14px;
+  bottom: 42px;
+  display: flex;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--float);
 }
 .camera {
   position: absolute;

@@ -67,7 +67,7 @@ import {
 import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
-import { nameOf, useDesign } from './useDesign';
+import { type DesignObject, nameOf, useDesign } from './useDesign';
 
 /** Loaded when it is first opened: three.js is as large as the rest of the app. */
 const MachineView = lazy(() => import('./MachineView').then((m) => ({ default: m.MachineView })));
@@ -152,18 +152,6 @@ export function App() {
   const { objects, selected, mirror, copies, fonts } = design;
 
   const { undo, redo } = design;
-  useEffect(() => {
-    const controller = new AbortController();
-    const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || (key !== 'z' && key !== 'y')) return;
-      e.preventDefault();
-      if (key === 'y' || e.shiftKey) redo();
-      else undo();
-    };
-    window.addEventListener('keydown', onKey, { signal: controller.signal });
-    return () => controller.abort();
-  }, [undo, redo]);
 
   const { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut } = settings;
   const snapshot = useMemo(
@@ -292,6 +280,52 @@ export function App() {
     setTab('object');
     return design.addText(settings.gap, room).catch(fail);
   };
+
+  const duplicate = (object: DesignObject) => {
+    design.duplicate(object, settings.gap, room);
+    setTab('object');
+  };
+
+  function onKey(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (e.metaKey || e.ctrlKey) {
+      if (key === 'z' && !e.shiftKey) undo();
+      else if (key === 'z' || key === 'y') redo();
+      else if (key === 'd') {
+        if (selected && !e.repeat) duplicate(selected);
+      } else return;
+      e.preventDefault();
+      return;
+    }
+    // Where these keys already have a meaning, or seem to: after a jog button the arrows would be taken for the blade.
+    if (
+      (e.target as Element).closest?.('input, textarea, select, [role="tablist"], [role="dialog"], .machine')
+    )
+      return;
+    if (!selected) return;
+    if (key === 'delete' || key === 'backspace') {
+      if (!e.repeat) design.remove(selected.id);
+    } else {
+      const way = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[key];
+      if (!way) return;
+      // As seen on the screen. From the front, left and up are away from the start of the cut.
+      const mm = (e.shiftKey ? 10 : 1) * (view === 'machine' || settings.frontView ? 1 : -1);
+      const place = (from: number, by: number) => Math.max(0, Math.round((from + by * mm) * 10) / 10);
+      design.place(selected.id, {
+        across: place(selected.across, way[0]!),
+        along: place(selected.along, way[1]!),
+      });
+    }
+    e.preventDefault();
+  }
+  const latestOnKey = useRef(onKey);
+  latestOnKey.current = onKey;
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => latestOnKey.current(e);
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, []);
 
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
@@ -524,6 +558,7 @@ export function App() {
         busy={machine.busy}
         onAddImage={() => fileInput.current?.click()}
         onAddText={addText}
+        onDuplicate={duplicate}
         onSelect={(id) => {
           design.select(id);
           setTab('object');

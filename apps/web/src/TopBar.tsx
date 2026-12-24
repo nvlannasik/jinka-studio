@@ -11,7 +11,7 @@ import {
   Unplug,
   Usb,
 } from 'lucide-react';
-import { IconButton } from './IconButton';
+import { IconButton, shortcut } from './IconButton';
 
 export type View = 'material' | 'machine';
 const VIEWS = [
@@ -37,7 +37,6 @@ interface TopBarProps {
   onConnect: () => void;
 }
 
-const isMac = /Mac/.test(navigator.userAgent);
 const nothing = () => {};
 
 export function TopBar(p: TopBarProps) {
@@ -65,14 +64,14 @@ export function TopBar(p: TopBarProps) {
           <IconButton
             icon={Undo2}
             label="Urungkan"
-            shortcut={isMac ? '⌘Z' : 'Ctrl Z'}
+            shortcut={shortcut('Z')}
             disabled={!p.onUndo}
             onClick={p.onUndo ?? nothing}
           />
           <IconButton
             icon={Redo2}
             label="Ulangi"
-            shortcut={isMac ? '⇧⌘Z' : 'Ctrl Y'}
+            shortcut={shortcut('Y')}
             disabled={!p.onRedo}
             onClick={p.onRedo ?? nothing}
           />

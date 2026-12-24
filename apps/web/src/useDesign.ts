@@ -203,6 +203,15 @@ export function useDesign(onError: (e: unknown) => void) {
         availableWidth,
       );
     },
+    /** Placed beside the design, because objects on top of each other would be cut twice. */
+    duplicate(from: DesignObject, gap: number, availableWidth: number) {
+      const id = ++lastId.current;
+      step((c) => ({
+        ...c,
+        objects: [...c.objects, { ...from, id, ...findSpot(c.objects, from, gap, availableWidth) }],
+      }));
+      setSelection({ id, isNew: false });
+    },
     remove: (id: number) => step((c) => ({ ...c, objects: c.objects.filter((o) => o.id !== id) })),
     select: useCallback((id: number) => setSelection({ id, isNew: false }), []),
     /** `key` tells one drag from the next. */

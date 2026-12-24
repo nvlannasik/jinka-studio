@@ -102,6 +102,18 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
         yaw: clamp(l.yaw - dx * 0.3, -60, 60),
         pitch: clamp(l.pitch + dy * 0.3, 20, 90),
       })),
+    onZoom(factor, at, w, h) {
+      const middle = middleOf(w, h);
+      setLook((l) => {
+        const zoom = clamp(l.zoom * factor, 1, 8);
+        // What is under the pointer stays there.
+        const pan = ([0, 1] as const).map((i) => {
+          const from = at[i] - middle[i];
+          return from - (from - l.pan[i]) * (zoom / l.zoom);
+        }) as Point;
+        return { ...l, zoom, pan: zoom === 1 ? [0, 0] : pan };
+      });
+    },
   });
 
   useEffect(
@@ -111,27 +123,6 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
     },
     [],
   );
-  // Not onWheel: React listens passively, and then the page scrolls too.
-  useEffect(() => {
-    const element = canvas.ref.current!;
-    const zoom = (e: WheelEvent) => {
-      e.preventDefault();
-      const { left, top, width, height } = element.getBoundingClientRect();
-      const [x, y] = middleOf(width, height);
-      const from = [e.clientX - left - x, e.clientY - top - y] as const;
-      setLook((l) => {
-        // Pinching on a trackpad arrives as a wheel with ctrlKey, in smaller steps.
-        const next = clamp(l.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), 1, 8);
-        const k = next / l.zoom;
-        // What is under the pointer stays there.
-        const pan = ([0, 1] as const).map((i) => from[i] - (from[i] - l.pan[i]) * k) as Point;
-        return { ...l, zoom: next, pan: next === 1 ? [0, 0] : pan };
-      });
-    };
-    element.addEventListener('wheel', zoom, { passive: false });
-    return () => element.removeEventListener('wheel', zoom);
-  }, [canvas.ref]);
-
   return (
     <>
       <canvas ref={picture} className="preview" />

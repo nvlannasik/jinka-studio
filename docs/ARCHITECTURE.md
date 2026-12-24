@@ -55,6 +55,8 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Ukur lewat sudut dan snap dihitung di `core/arrange.ts` (`cornerScale`, `snap`). Putaran hanya kelipatan 90 derajat, seperti v1. Gagang ukur dan putar hanya ada di `Preview`.
 - Tampilan mesin memakai Three.js (`machineScene.ts`), dimuat baru saat pertama dibuka. Bentuknya meniru foto mesin Noval; yang terukur hanya penggaris, jarak dan celah roller, dan lebar klip.
 - Desain dan label digambar di canvas 2D di atasnya. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, dan `aim` membuat kamera Three.js melihat titik yang sama persis. Tanpa WebGL, letak desain tetap bisa diatur.
+- Gulir memperbesar di titik penunjuk, menarik latar menggeser (`viewport.ts` untuk `Preview`). Selama tidak diperbesar, `Preview` selalu menampilkan semuanya.
+- Pintasan keyboard ada di `App.tsx`. Tombol panah hanya menggeser objek, tidak pernah pisau, dan diabaikan saat fokus ada di panel mesin.
 - Letak klip dihitung `suggestClamps` di `core`, dalam mm pada penggaris mesin.
 
 ## Objek (Fase 1)

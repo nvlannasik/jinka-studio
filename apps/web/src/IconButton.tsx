@@ -10,6 +10,10 @@ interface IconButtonProps {
   onClick: () => void;
 }
 
+const isMac = /Mac/.test(navigator.userAgent);
+/** As the keyboard of this computer shows it. */
+export const shortcut = (key: string) => (isMac ? `⌘${key}` : `Ctrl ${key}`);
+
 /** A button without text. Its name is read out, and shown on hover. */
 export function IconButton({ icon: Icon, label, shortcut, disabled, onClick }: IconButtonProps) {
   return (

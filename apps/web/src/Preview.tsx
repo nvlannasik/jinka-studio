@@ -1,10 +1,13 @@
 import { bounds, dist, type Job, MARK_ARM_MM, type Point } from '@jinka/core';
-import { memo } from 'react';
+import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { memo, useState } from 'react';
+import { IconButton } from './IconButton';
 import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
 import type { DesignObject } from './useDesign';
 import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
+import { keepInside, type Viewport, zoomAt } from './viewport';
 
 interface PreviewProps extends ObjectViewProps {
   job: Job | null;
@@ -31,12 +34,52 @@ const STEPS = [1, 5, 10, 20, 50, 100, 200];
 
 /** The material as it lies in the machine. From the front, zero is at the bottom right. */
 export const Preview = memo(function Preview(props: PreviewProps) {
+  /** null shows everything, also when the design grows. */
+  const [seen, setSeen] = useState<Viewport | null>(null);
+  const [count, setCount] = useState(props.objects.length);
+  if (count !== props.objects.length) {
+    setCount(props.objects.length);
+    // A new object may be outside the enlarged part.
+    if (count < props.objects.length) setSeen(null);
+  }
+  const sizeOf = (w: number, h: number): Point => [w - RULER - EDGE, h - RULER - TOP];
+  const zoom = (factor: number, [x, y]: Point, w: number, h: number) => {
+    const whole = fit(props, w, h);
+    const at: Point = props.frontView ? [w - RULER - x, h - RULER - y] : [x - RULER, y - RULER];
+    setSeen((now) => {
+      const next = keepInside(zoomAt(now ?? whole, at, factor), sizeOf(w, h), whole.end);
+      return next.s > whole.s * 1.001 ? next : null;
+    });
+  };
+  const zoomMiddle = (factor: number) => {
+    const { width, height } = canvas.ref.current!.getBoundingClientRect();
+    zoom(factor, [width / 2, height / 2], width, height);
+  };
+
   const canvas = useObjectCanvas<View>(props, {
-    fit: (w, h) => fit(props, w, h),
+    fit(w, h) {
+      const whole = fit(props, w, h);
+      return seen ? { ...whole, ...keepInside(seen, sizeOf(w, h), whole.end) } : whole;
+    },
+    onZoom: zoom,
+    onTurn(dx, dy) {
+      const k = props.frontView ? 1 : -1;
+      const { width, height } = canvas.ref.current!.getBoundingClientRect();
+      const { end } = fit(props, width, height);
+      setSeen(
+        (v) =>
+          v &&
+          keepInside(
+            { ...v, start: v.start + (k * dx) / v.s, from: v.from + (k * dy) / v.s },
+            sizeOf(width, height),
+            end,
+          ),
+      );
+    },
     draw: (pen, view) => draw(pen, props, view),
-    toMaterial([x, y], { s, from }, w, h) {
+    toMaterial([x, y], { s, start, from }, w, h) {
       const px = props.frontView ? [w - x, h - y] : [x, y];
-      return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s + from - props.origin[1]];
+      return [(px[0]! - RULER) / s + start - props.origin[0], (px[1]! - RULER) / s + from - props.origin[1]];
     },
     mmPerPixel: ({ s }) => 1 / s,
     handleAt([x, y], view, w, h) {
@@ -49,13 +92,22 @@ export const Preview = memo(function Preview(props: PreviewProps) {
       return { handle: corner.corner, cursor: isFalling ? 'nwse-resize' : 'nesw-resize' };
     },
   });
-  return <canvas {...canvas} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />;
+  return (
+    <>
+      <canvas {...canvas} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />
+      <div className="zoom">
+        <IconButton icon={ZoomOut} label="Perkecil" disabled={!seen} onClick={() => zoomMiddle(1 / 1.5)} />
+        <IconButton icon={ZoomIn} label="Perbesar" onClick={() => zoomMiddle(1.5)} />
+        <IconButton icon={Maximize} label="Paskan ke layar" disabled={!seen} onClick={() => setSeen(null)} />
+      </div>
+    </>
+  );
 });
 
 const TURN_RADIUS = 11;
 
 /** The selected object on the screen, a little larger so its lines stay visible. */
-function frameOf(p: PreviewProps, { s, from }: Pick<View, 's' | 'from'>, w: number, h: number) {
+function frameOf(p: PreviewProps, { s, start, from }: Viewport, w: number, h: number) {
   const selected = p.objects.find((o) => o.id === p.selectedId);
   if (!selected) return;
   const b = boxOf(selected, p.margin);
@@ -66,7 +118,10 @@ function frameOf(p: PreviewProps, { s, from }: Pick<View, 's' | 'from'>, w: numb
   const corners = ([0, 1] as const).flatMap((x) =>
     ([0, 1] as const).map((y) => ({
       corner: { x, y },
-      at: [side(p.origin[0] + b.x + x * b.w, x, w), side(p.origin[1] - from + b.y + y * b.h, y, h)] as Point,
+      at: [
+        side(p.origin[0] - start + b.x + x * b.w, x, w),
+        side(p.origin[1] - from + b.y + y * b.h, y, h),
+      ] as Point,
     })),
   );
   const [xs, ys] = [corners.map((c) => c.at[0]), corners.map((c) => c.at[1])];
@@ -76,13 +131,12 @@ function frameOf(p: PreviewProps, { s, from }: Pick<View, 's' | 'from'>, w: numb
 type Frame = NonNullable<ReturnType<typeof frameOf>>;
 const turnButton = ({ left, top, width }: Frame): Point => [left + width / 2, top - 22];
 
-interface View {
-  /** Pixels per mm. */
-  s: number;
-  /** Along the material at the front of the picture, in mm. Not zero once much of a roll has been cut. */
-  from: number;
+interface View extends Viewport {
   materialEnd: number;
+  /** How far there is something to see. */
+  end: Point;
 }
+/** Shows everything. Does not start at the machine origin once much of a roll has been cut. */
 function fit(p: PreviewProps, w: number, h: number): View {
   const usableW = w - RULER - EDGE;
   const usableH = h - RULER - TOP;
@@ -101,20 +155,25 @@ function fit(p: PreviewProps, w: number, h: number): View {
       (p.head?.[1] ?? 0) + 10,
     );
   }
+  const s = viewH ? Math.min(usableW / viewW, usableH / (viewH - from)) : usableW / viewW;
   return {
-    s: viewH ? Math.min(usableW / viewW, usableH / (viewH - from)) : usableW / viewW,
+    s,
+    start: 0,
     from,
     materialEnd,
+    end: [Math.max(p.reach, viewW), Math.max(viewH, from + usableH / s)],
   };
 }
 
-function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from, materialEnd }: View) {
-  const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
+function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, view: View) {
+  const { s, start, from, materialEnd } = view;
+  const toX = (across: number) =>
+    p.frontView ? w - RULER - (across - start) * s : RULER + (across - start) * s;
   const toY = (along: number) => (p.frontView ? h - RULER - (along - from) * s : RULER + (along - from) * s);
   const farY = p.frontView ? 0 : h;
 
   // The grid covers what the head can reach, the white part is the material.
-  const visible = (w - RULER) / s;
+  const visible = start + (w - RULER) / s;
   const edge = Math.min(p.reach, visible);
   const [matFrom, matTo] = [toX(p.origin[0]), toX(Math.min(materialEnd, visible))];
   const matBottom = toY(p.origin[1]);
@@ -129,11 +188,20 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.lineWidth = 1;
     g.strokeStyle = color(name);
     g.beginPath();
-    for (let u = 0; u <= edge; u += step) line(toX(u), toY(from), toX(u), farY);
+    for (let u = Math.ceil(start / step) * step; u <= edge; u += step) line(toX(u), toY(from), toX(u), farY);
     for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step)
-      line(toX(0), toY(v), toX(edge), toY(v));
+      line(toX(start), toY(v), toX(edge), toY(v));
     g.stroke();
   };
+  /** Keeps what is beyond an enlarged part off the rulers. At zero the handles of an object may stick out. */
+  const clip = () => {
+    const [x, y] = [start > 0 ? RULER : 0, from > 0 ? RULER : 0];
+    g.save();
+    g.beginPath();
+    g.rect(p.frontView ? 0 : x, p.frontView ? 0 : y, w - x, h - y);
+    g.clip();
+  };
+  clip();
   grid('--desk-grid');
   g.fillStyle = color('--mat');
   g.fillRect(
@@ -203,12 +271,14 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     Math.abs(matTop - matBottom),
   );
 
+  g.restore();
+
   g.font = `500 11px ${font}`;
   g.textBaseline = 'middle';
   g.textAlign = 'center';
   g.fillStyle = color('--desk-ink');
-  for (let u = 0; u <= edge; u += step)
-    g.fillText(formatLength(u, p.unit), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
+  for (let u = Math.ceil(start / step) * step; u <= edge; u += step)
+    if (u > start || !u) g.fillText(formatLength(u, p.unit), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
   for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step)
     if (v > from) g.fillText(formatLength(v, p.unit), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
   g.fillText(
@@ -223,6 +293,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.stroke();
   }
 
+  clip();
   if (p.job) {
     const at = ([across, along]: Point): Point => [toX(across + p.origin[0]), toY(along + p.origin[1])];
     g.strokeStyle = color('--travel');
@@ -272,7 +343,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
   }
   g.stroke();
 
-  const frame = frameOf(p, { s, from }, w, h);
+  const frame = frameOf(p, view, w, h);
   if (frame) {
     g.lineWidth = 1.5;
     g.strokeRect(frame.left, frame.top, frame.width, frame.height);
@@ -301,8 +372,8 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.fill();
   }
 
+  // Blade: a crosshair on the material, with a mark on both rulers like the carriage on its rail.
   if (p.head) {
-    // Blade: a crosshair on the material, with a mark on both rulers like the carriage on its rail.
     const x = toX(p.head[0]);
     const y = toY(p.head[1]);
     g.strokeStyle = g.fillStyle = color('--ink');
@@ -312,8 +383,12 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     line(x - 13, y, x + 13, y);
     line(x, y - 13, x, y + 13);
     g.stroke();
+  }
+  g.restore();
+  if (p.head) {
+    const [across, along] = p.head;
     g.fillStyle = color('--desk-ink');
-    g.fillRect(x - 9, toY(from) - (p.frontView ? 0 : 4), 18, 4);
-    g.fillRect(toX(0) - (p.frontView ? 0 : 4), y - 9, 4, 18);
+    if (across >= start) g.fillRect(toX(across) - 9, toY(from) - (p.frontView ? 0 : 4), 18, 4);
+    if (along >= from) g.fillRect(toX(start) - (p.frontView ? 0 : 4), toY(along) - 9, 4, 18);
   }
 }

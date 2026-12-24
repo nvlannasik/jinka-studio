@@ -50,6 +50,8 @@ interface CanvasView<V> {
   handleAt?: (px: Point, view: V, w: number, h: number) => { handle: Handle; cursor: string } | undefined;
   /** Dragging beside the objects, in pixels since the last call. */
   onTurn?: (dx: number, dy: number) => void;
+  /** Scrolling or pinching at a point of the canvas. Above 1 is larger. */
+  onZoom?: (factor: number, at: Point, w: number, h: number) => void;
 }
 
 const SNAP_PIXELS = 7;
@@ -172,6 +174,22 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     };
     redraw.current();
   });
+
+  const onZoom = useRef(view.onZoom);
+  onZoom.current = view.onZoom;
+  // Not onWheel: React listens passively, and then the page scrolls too.
+  useEffect(() => {
+    const canvas = ref.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      // Pinching on a trackpad arrives as a wheel with ctrlKey, in smaller steps.
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+      onZoom.current?.(factor, [e.clientX - left, e.clientY - top], width, height);
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
 
   useEffect(() => {
     const again = () => redraw.current();

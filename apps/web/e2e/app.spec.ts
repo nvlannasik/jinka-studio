@@ -274,6 +274,15 @@ async function plt(page: Page) {
   await button(page, 'Unduh .plt').click();
   return readFileSync(await (await download).path(), 'utf8');
 }
+/** Total length of all cuts, in mm. */
+async function cutLengthOf(page: Page) {
+  let [length, x, y] = [0, 0, 0];
+  for (const [, command, a, b] of (await plt(page)).matchAll(/P([UD])(\d+),(\d+)/g)) {
+    if (command === 'D') length += Math.hypot(Number(a) - x, Number(b) - y) / 40;
+    [x, y] = [Number(a), Number(b)];
+  }
+  return length;
+}
 const objects = (page: Page) => page.getByRole('list', { name: 'Objek' }).getByRole('listitem');
 
 test('text and SVG are cut together in one job', async ({ page }) => {
@@ -326,6 +335,105 @@ test('an object can be removed', async ({ page }) => {
   await button(page, 'Hapus contoh.svg').click();
   await expect(page.getByText('Jatuhkan SVG, PNG, atau JPG di sini')).toBeVisible();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
+});
+
+test('an object is duplicated beside the design, with everything that was set', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar', { exact: true }).fill('5');
+  await page.getByRole('radio', { name: '90°' }).check();
+  const single = await cutLengthOf(page);
+  await button(page, 'Duplikat contoh.svg').click();
+  await expect(objects(page)).toHaveCount(2);
+  // The copy is selected, so it can be changed at once.
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('5');
+  await expect(page.getByRole('radio', { name: '90°' })).toBeChecked();
+  // 0.5 margin, 2.44 wide after the turn, and the gap between stickers.
+  expect(Number(await page.getByLabel('Dari tepi kanan').inputValue())).toBeGreaterThan(2.9);
+  expect(await cutLengthOf(page)).toBeCloseTo(2 * single, 0);
+  // Also from the keyboard, and one step each.
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(objects(page)).toHaveCount(3);
+  await button(page, 'Urungkan').click();
+  await expect(objects(page)).toHaveCount(2);
+});
+
+test('keys move and remove the selected object, but not while typing', async ({ page }) => {
+  await openSample(page);
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  await page.locator('h1').click();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect(right).toHaveValue('0.6');
+  await expect(front).toHaveValue('1.5');
+  // Never off the material.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect(right).toHaveValue('0.5');
+
+  // In a field the same keys edit the text.
+  await button(page, 'Tambah teks').click();
+  const text = page.getByLabel('Teks', { exact: true });
+  await text.fill('Nama');
+  await text.press('Backspace');
+  await text.press('ArrowLeft');
+  await expect(text).toHaveValue('Nam');
+  await expect(objects(page)).toHaveCount(2);
+
+  await page.locator('h1').click();
+  await page.keyboard.press('Delete');
+  await expect(objects(page)).toHaveText([/contoh\.svg/]);
+  await button(page, 'Urungkan').click();
+  await expect(objects(page)).toHaveCount(2);
+});
+
+test('arrow keys do not move the design after a jog button, and never the blade', async ({ page }) => {
+  await openSample(page);
+  await connect(page);
+  await button(page, 'Geser ke kiri').click();
+  await expect.poll(() => received(page)).toBe('IN;PU0,400;');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('0.5');
+  await page.locator('h1').click();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('0.6');
+  expect(await received(page)).toBe('IN;PU0,400;');
+});
+
+test('the material can be enlarged and moved, and objects are still dragged to scale', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await openSample(page);
+  const at = await sheetPoint(page);
+  const px = at(0, 0)[0] - at(1, 0)[0];
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  const fit = button(page, 'Paskan ke layar');
+  await expect(fit).toBeDisabled();
+  const middle = at(5 + 92.2 / 2, 5 + 45 / 2);
+  await page.mouse.move(...middle);
+  await page.mouse.wheel(0, -462.1);
+  await expect(fit).toBeEnabled();
+  // Twice as large around the pointer: 20 mm is now twice as many pixels.
+  await page.keyboard.down('Alt');
+  await drag(page, middle, [middle[0] - 40 * px, middle[1] - 20 * px]);
+  await page.keyboard.up('Alt');
+  expect(Number(await right.inputValue())).toBeCloseTo(2.5, 1);
+  expect(Number(await front.inputValue())).toBeCloseTo(1.5, 1);
+
+  // Beside the objects the picture itself is dragged, and the object goes along.
+  const free = at(150, 150);
+  await drag(page, free, [free[0] + 60, free[1] + 30]);
+  await expect(right).toHaveValue(/^2\.[45]/);
+  await page.keyboard.down('Alt');
+  const moved = [middle[0] - 40 * px + 60, middle[1] - 20 * px + 30] as const;
+  await drag(page, moved, [moved[0] + 20 * px, moved[1]]);
+  await page.keyboard.up('Alt');
+  expect(Number(await right.inputValue())).toBeCloseTo(1.5, 1);
+
+  await fit.click();
+  await expect(fit).toBeDisabled();
+  await button(page, 'Perbesar').click();
+  await expect(fit).toBeEnabled();
+  await button(page, 'Perkecil').click();
+  await expect(fit).toBeDisabled();
 });
 
 test('an object is moved by dragging it, but not off the material', async ({ page }) => {

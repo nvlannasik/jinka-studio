@@ -1,8 +1,8 @@
 import { bounds, simplify } from '@jinka/core';
-import { ImagePlus, Trash2, Type } from 'lucide-react';
+import { Copy, ImagePlus, Trash2, Type } from 'lucide-react';
 import { memo } from 'react';
 import { SelectField } from './fields';
-import { IconButton } from './IconButton';
+import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
 import type { LengthUnit } from './settings';
 import { type Design, type DesignObject, nameOf } from './useDesign';
@@ -15,6 +15,7 @@ interface ObjectListProps {
   onAddImage: () => void;
   onAddText: () => void;
   onSelect: (id: number) => void;
+  onDuplicate: (object: DesignObject) => void;
 }
 
 /** The cut lines, small. Detail that cannot be seen is left out. */
@@ -36,7 +37,16 @@ const Thumbnail = memo(function Thumbnail({ paths }: Pick<DesignObject, 'paths'>
 
 const typeOf = (o: DesignObject) => (o.text ? 'Teks' : o.image ? 'Gambar' : 'SVG');
 
-export function ObjectList({ design, unit, onUnit, busy, onAddImage, onAddText, onSelect }: ObjectListProps) {
+export function ObjectList({
+  design,
+  unit,
+  onUnit,
+  busy,
+  onAddImage,
+  onAddText,
+  onSelect,
+  onDuplicate,
+}: ObjectListProps) {
   const { objects, selected, remove } = design;
   return (
     <nav className="layers" aria-label="Isi desain">
@@ -61,6 +71,10 @@ export function ObjectList({ design, unit, onUnit, busy, onAddImage, onAddText, 
             Objek menempel ke tepi dan tengah bahan atau objek lain. Tahan Alt (Option) untuk menggeser bebas.
           </p>
           <p>
+            Tombol panah menggeser objek terpilih 1 mm, dengan Shift 10 mm. {shortcut('D')} menduplikat,
+            Delete menghapus.
+          </p>
+          <p>
             Jangan sampai garis dua objek bersilangan. Pisau memotong keduanya, dan stiker terpotong di
             persilangan itu.
           </p>
@@ -77,7 +91,18 @@ export function ObjectList({ design, unit, onUnit, busy, onAddImage, onAddText, 
                 {typeOf(o)}
               </span>
             </button>
-            <IconButton icon={Trash2} label={`Hapus ${nameOf(o)}`} onClick={() => remove(o.id)} />
+            <IconButton
+              icon={Copy}
+              label={`Duplikat ${nameOf(o)}`}
+              shortcut={shortcut('D')}
+              onClick={() => onDuplicate(o)}
+            />
+            <IconButton
+              icon={Trash2}
+              label={`Hapus ${nameOf(o)}`}
+              shortcut="Delete"
+              onClick={() => remove(o.id)}
+            />
           </li>
         ))}
       </ul>
