@@ -24,6 +24,10 @@ async function disablePacing(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript({ path: file('reference/webusb-mock.js') });
+  // The golden files come from v1, which used 40 units per mm.
+  await page.addInitScript(() => {
+    localStorage['jinka-studio'] ??= JSON.stringify({ unitX: 40, unitY: 40 });
+  });
   await page.goto('/');
 });
 

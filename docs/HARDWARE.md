@@ -10,7 +10,8 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Geser pisau dari web berhasil dan arahnya sesuai tampak depan mesin:
   - Panah kiri menambah HPGL **Y** (kepala bergerak melintang, nol di kanan).
   - Panah atas menambah HPGL **X** (arah gulungan bahan).
-- Tes kotak 15 cm dengan setelan bawaan 40 unit/mm terukur **15,2 cm** (dibaca Noval, satu angka, arahnya belum disebut). Jadi 40 unit/mm membuat hasil sekitar 1,3% terlalu besar. Hitungannya 40 x 150 / 152 = 39,47 unit/mm, dekat dengan 39,45 (1002 dpi) yang dilaporkan untuk mesin 721 lain.
+- **39,474 unit/mm.** Tes kotak 15 cm dengan 40 unit/mm (bawaan v1) terukur 15,2 cm, jadi 1,3% terlalu besar. Setelah kalibrasi, kotak kedua terukur pas 15 cm menurut Noval. Mesin 721 lain dilaporkan 39,45 (1002 dpi). Bawaan app sekarang 39,474; golden file tetap memakai 40.
+- Kotak itu dipotong dengan setelan app: offset pisau 0,25 mm, overcut 1 mm, kecepatan 100 mm/s, tekanan 80 gram.
 - Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
 
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
@@ -23,7 +24,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
-- Unit per mm yang tepat untuk tiap sumbu. Perlu ukuran kedua sisi kotak, lalu kotak kedua setelah koreksi harus terukur 15,0 cm. Bawaan app tetap 40 seperti v1 sampai itu terbukti.
+- Apakah angka kecepatan 100 mm/s dan tekanan 80 gram dari app benar dipakai mesin, atau mesin tetap mengikuti panelnya. Hasil potong yang baik saja tidak membuktikannya. Angka di panel fisik belum dicatat.
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.

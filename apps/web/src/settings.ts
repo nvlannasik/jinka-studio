@@ -87,8 +87,9 @@ export const DEFAULT_SETTINGS = {
   panelForce: 0,
   maxAhead: 1024,
   pacing: true,
-  unitX: 40,
-  unitY: 40,
+  /** Measured on this machine (docs/HARDWARE.md). v1 used 40, which cut 1.3% too large. */
+  unitX: 39.474,
+  unitY: 39.474,
   feedAxis: 'x' as Machine['feedAxis'],
   init: 'IN;',
 };
