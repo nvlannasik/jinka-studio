@@ -203,6 +203,9 @@ importers:
       '@jinka/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@jinka/text':
+        specifier: workspace:*
+        version: link:../../packages/text
       '@jinka/transport':
         specifier: workspace:*
         version: link:../../packages/transport
@@ -235,7 +238,20 @@ importers:
         specifier: ^8.4.5
         version: 8.4.5
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      clipper2-ts:
+        specifier: ^3.0.1
+        version: 3.0.1
+
+  packages/text:
+    dependencies:
+      '@jinka/core':
+        specifier: workspace:*
+        version: link:../core
+      harfbuzzjs:
+        specifier: ^1.6.4
+        version: 1.6.4
 
   packages/transport:
     dependencies:
@@ -633,6 +649,10 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
+  clipper2-ts@3.0.1:
+    resolution: {integrity: sha512-rNtb8/Qa9UXYM2PYaVrWSvpdwyVC30b0/cDjHv5/TbXtV/gf9L7NAuPELjMjqRgtfTErJGqYCZS1m95qyPh5ew==}
+    engines: {node: '>=14.0.0'}
+
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
@@ -663,6 +683,9 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  harfbuzzjs@1.6.4:
+    resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -1125,6 +1148,8 @@ snapshots:
 
   chai@6.3.0: {}
 
+  clipper2-ts@3.0.1: {}
+
   csstype@3.2.4: {}
 
   detect-libc@2.1.2: {}
@@ -1143,6 +1168,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  harfbuzzjs@1.6.4: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

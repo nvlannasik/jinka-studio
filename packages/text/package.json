@@ -1,0 +1,13 @@
+{
+  "name": "@jinka/text",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@jinka/core": "workspace:*",
+    "harfbuzzjs": "^1.6.4"
+  }
+}

@@ -4,3 +4,4 @@ export * from './job';
 export * from './layout';
 export * from './svgPath';
 export * from './toolpath';
+export * from './weld';
