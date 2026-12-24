@@ -8,6 +8,8 @@ export const RULER_ZERO_MM = 95;
 export const RULER_END_MM = 690;
 /** Between the two rollers, read on the ruler. How far clamps must stay away was not measured: 2 cm is a guess. */
 export const ROLLER_GAP = { at: 370, clear: 20 };
+/** From the blade back to the rollers, about 2 cm. The end of a sheet is no longer held once it is past them. */
+export const ROLLER_BEHIND_MM = 20;
 
 /** Width across the machine, length along the feed. */
 export const SHEETS = [

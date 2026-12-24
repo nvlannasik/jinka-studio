@@ -32,6 +32,7 @@ import {
   clampsFor,
   loadSettings,
   originOnRuler,
+  ROLLER_BEHIND_MM,
   reachOf,
   type Settings,
   saveSettings,
@@ -123,6 +124,7 @@ export function App() {
     origin: machine.origin,
     head: machine.connected ? machine.head : null,
   };
+  const heldLength = settings.materialLength - ROLLER_BEHIND_MM;
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
@@ -383,9 +385,9 @@ export function App() {
               </div>
               {settings.isSheet && !job.problem && (
                 <div>
-                  <dt>Sisa panjang bahan</dt>
+                  <dt>Sisa yang masih terjepit</dt>
                   <dd>
-                    {formatLength(settings.materialLength - job.feedLength, unit)} {unit}
+                    {formatLength(Math.max(0, heldLength - job.feedLength), unit)} {unit}
                   </dd>
                 </div>
               )}
@@ -400,6 +402,13 @@ export function App() {
             </dl>
           )}
           {job?.problem && <p className="problem">{explainProblem(job.problem, unit, limits)}</p>}
+          {settings.isSheet && job && !job.problem && job.feedLength > heldLength && (
+            <p className="note">
+              Desain masuk ke {formatLength(ROLLER_BEHIND_MM, unit)} {unit} terakhir lembaran. Di sana bahan
+              sudah lepas dari roller dan bisa bergeser. Geser desain ke depan, atau tempel bahan di alas yang
+              lebih panjang.
+            </p>
+          )}
           {notes.map(({ key, text }) => (
             <p key={key} className="note">
               {text}

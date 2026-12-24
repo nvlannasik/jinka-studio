@@ -1,6 +1,6 @@
 import { bounds, type Job, type Point } from '@jinka/core';
 import { memo } from 'react';
-import type { LengthUnit } from './settings';
+import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
 import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
@@ -78,6 +78,18 @@ function draw({ g, w, h, font, color }: Pen, p: PreviewProps, { s, materialEnd }
     Math.abs(matTo - matFrom),
     Math.abs(matTop - matBottom),
   );
+
+  if (p.materialLength !== null) {
+    // The end of a sheet that the rollers no longer hold.
+    const held = toY(p.origin[1] + Math.max(0, p.materialLength - ROLLER_BEHIND_MM));
+    g.fillStyle = color('--loose');
+    g.fillRect(
+      Math.min(matFrom, matTo),
+      Math.min(held, matTop),
+      Math.abs(matTo - matFrom),
+      Math.abs(matTop - held),
+    );
+  }
 
   const line = (x0: number, y0: number, x1: number, y1: number) => {
     g.moveTo(x0, y0);

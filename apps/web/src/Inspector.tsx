@@ -123,7 +123,10 @@ export function Inspector({ settings: s, onSettings: set, design, connected, cla
               Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di
               tampilan Mesin 3D.
             </p>
-            <p>Untuk lembaran, sisakan beberapa cm di ujung. Bahan bisa lepas dari penjepit sebelum habis.</p>
+            <p>
+              Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu
+              digelapkan di gambar, jadi biarkan kosong.
+            </p>
           </Info>
         </div>
         <SelectField

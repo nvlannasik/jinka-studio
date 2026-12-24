@@ -18,6 +18,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Angka penggaris = 9,5 cm + posisi melintang dari titik nol paling kanan. Kalau Origin digeser ke kiri, lebar yang tersisa = 69 cm - angka penggaris di posisi Origin.
 - Ada roller penarik bahan dan 3 roda penjepit.
 - Roller penarik terbagi dua dengan pemisah di sekitar angka 37 cm (sekitar 27,5 cm dari titik nol). Roda penjepit di atas celah itu tidak menekan bahan ke roller, jadi letakkan di luar celah.
+- Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
 - Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm).
@@ -26,10 +27,9 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
 - Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
-- Sisa di ujung lembaran yang tidak bisa dipotong karena bahan lepas dari penjepit. Perlu jarak dari pisau ke roller.
+- Jarak pisau ke roller secara tepat (baru perkiraan 2 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
 - Posisi dan lebar pasti celah roller di sekitar 37 cm.
 - Lebar klip (roda penjepit) dan ujung kiri-kanan roller. Saran letak klip di app memakai perkiraan: 1,5 cm dari tepi bahan, antarklip minimal 4 cm, dan 2 cm dari angka 37 cm.
-- Letak roller terhadap pisau. Tampilan Mesin 3D menggambarnya sedikit di belakang pisau, hanya perkiraan.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.

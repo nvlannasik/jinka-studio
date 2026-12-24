@@ -1,7 +1,7 @@
 import { bounds, type Job, type Point } from '@jinka/core';
 import { memo, useState } from 'react';
 import { type Camera, type Point3, project, unproject } from './camera';
-import { ROLLER_GAP, RULER_END_MM } from './settings';
+import { ROLLER_BEHIND_MM, ROLLER_GAP, RULER_END_MM } from './settings';
 import { format } from './text';
 import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
@@ -29,10 +29,11 @@ const FRONT: Camera = { yaw: -12, pitch: 50 };
 const ABOVE: Camera = { yaw: 0, pitch: 90 };
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-// Only what is on the ruler was measured. The other sizes are drawn by eye.
+// Only the ruler and the distance to the rollers were measured. The other sizes are drawn by eye.
 const RULER_MAX = 720;
 const BODY = { from: -115, to: 835, front: -80, back: 90, bottom: -70, top: 95 };
-const ROLLER_Y = 28;
+/** The blade is at 0. */
+const ROLLER_Y = ROLLER_BEHIND_MM;
 /** The camera turns around the middle of the ruler. */
 const PIVOT = RULER_MAX / 2;
 
@@ -55,17 +56,20 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
   const start = props.originRuler + props.origin[0];
   // A roll goes on behind the design; a sheet has its own end.
   const used = props.job ? bounds(props.job.paths) : null;
-  const end = props.origin[1] + (props.materialLength ?? Math.max(320, (used ? used.y + used.h : 0) + 80));
+  // The blade only goes left and right. Along the feed it is the material that moves.
+  const front = props.head ? props.origin[1] - props.head[1] : 0;
+  const end = front + (props.materialLength ?? Math.max(320, (used ? used.y + used.h : 0) + 80));
 
   const canvas = useObjectCanvas<View>(props, {
     fit(w, h) {
-      const { from, to, front, back, bottom, top } = BODY;
+      const { from, to, back, bottom, top } = BODY;
       const corners = [from, to].flatMap((u) =>
         [
-          [front, bottom],
-          [front, top],
+          [BODY.front, bottom],
+          [BODY.front, top],
           [back, bottom],
           [back, top],
+          [front, 0],
           [end, 0],
           [end, props.materialLength === null ? 60 : 0],
         ].map(([y, z]) => project(camera, [u - PIVOT, y!, z!])),
@@ -84,9 +88,9 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
         (x - view.center[0]) / view.scale,
         (y - view.center[1]) / view.scale,
       ]);
-      return [u + PIVOT - start, along - props.origin[1]];
+      return [u + PIVOT - start, along - front];
     },
-    draw: (pen, view) => draw(pen, view, props, start, end),
+    draw: (pen, view) => draw(pen, view, props, start, front, end),
     onTurn: (dx, dy) =>
       setCamera(({ yaw, pitch }) => ({
         yaw: clamp(yaw - dx * 0.3, -60, 60),
@@ -118,7 +122,14 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
   );
 });
 
-function draw({ g, font, color }: Pen, view: View, p: MachineViewProps, start: number, end: number) {
+function draw(
+  { g, font, color }: Pen,
+  view: View,
+  p: MachineViewProps,
+  start: number,
+  y0: number,
+  end: number,
+) {
   const at = ([u, y, z]: Point3): Point => {
     const [sx, sy] = project(view.camera, [u - PIVOT, y, z]);
     return [sx * view.scale + view.center[0], sy * view.scale + view.center[1]];
@@ -214,10 +225,15 @@ function draw({ g, font, color }: Pen, view: View, p: MachineViewProps, start: n
   for (let u = 0; u <= RULER_MAX; u += 100) label(format(u / 10), [u, -47, -1], '--ink');
 
   // Material, with a grid of 1 or 5 cm to judge the free space.
-  const [y0, u1] = [p.origin[1], start + p.materialWidth];
+  const u1 = start + p.materialWidth;
   g.fillStyle = color('--mat');
   flat(start, u1, y0, end);
   g.fill();
+  if (p.materialLength !== null) {
+    g.fillStyle = color('--loose');
+    flat(start, u1, Math.max(y0, end - ROLLER_BEHIND_MM), end);
+    g.fill();
+  }
   const step = view.scale * 10 > 7 ? 10 : 50;
   g.lineWidth = 1;
   g.strokeStyle = color('--mat-grid');
@@ -253,13 +269,13 @@ function draw({ g, font, color }: Pen, view: View, p: MachineViewProps, start: n
     bar(box(ROLLER_Y - 5, ROLLER_Y + 5, 20, 55), u - 5, u + 5, '--clamp');
   }
 
-  const [headU, headY] = p.head ? [p.originRuler + p.head[0], p.head[1]] : [start, y0];
-  bar(box(headY - 8, headY + 14, 12, 60), headU - 12, headU + 12, '--ink', 0.75);
+  const headU = p.head ? p.originRuler + p.head[0] : start;
+  bar(box(-14, 8, 12, 60), headU - 12, headU + 12, '--ink', 0.75);
   g.strokeStyle = color('--ink');
   g.lineWidth = 2;
   trace([
-    [headU, headY, 12],
-    [headU, headY, 0],
+    [headU, 0, 12],
+    [headU, 0, 0],
   ]);
   g.stroke();
 

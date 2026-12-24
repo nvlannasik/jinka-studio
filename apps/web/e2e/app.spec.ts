@@ -405,8 +405,15 @@ test('a sheet size is chosen by name, with advice for the clamps', async ({ page
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('21');
   await expect(page.getByLabel('Panjang bahan')).toHaveValue('29.7');
   await expect(page.getByText('Taruh klip di angka 11 cm, 20 cm, dan 29 cm')).toBeVisible();
-  // 29.7 minus the 0.5 margin and the 4.5 design.
-  await expect(page.getByText(/^24,[67]\d? cm$/)).toBeVisible();
+  // 29.7 minus the 0.5 margin, the 4.5 design, and the last 2 that the rollers cannot hold.
+  await expect(page.getByText(/^22,[67]\d? cm$/)).toBeVisible();
+  const loose = page.getByText('2 cm terakhir lembaran');
+  await expect(loose).toBeHidden();
+  await page.getByLabel('Dari tepi depan').fill('24');
+  await expect(loose).toBeVisible();
+  // Only a warning: a longer carrier sheet can still hold it.
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await page.getByLabel('Dari tepi depan').fill('0.5');
   await page.getByLabel('Lebar bahan').fill('20');
   await expect(size).toHaveValue('Ukuran sendiri');
   // Around the gap between the rollers the clamps move aside.
