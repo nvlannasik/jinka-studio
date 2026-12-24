@@ -1,0 +1,43 @@
+# Mesin: Jinka Pro Series 721
+
+Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offline/Pause, Setup, Test, Origin, MOVE, F+/F-, V+/V-.
+
+## Terbukti di mesin ini (24 Des 2026)
+- macOS (Apple Silicon) melihatnya sebagai `STM32 USB DEVICE`, VID `0x0483` (1155), PID `0x5750` (22352). Tidak ada `/dev/cu.*`: ini BUKAN port serial. Driver CH340 tidak relevan.
+- Terhubung dan menerima perintah dari browser di Mac lewat v1 (jalur bawaannya WebUSB, bahasa bawaannya HPGL).
+- Tes huruf F berhasil menurut Noval.
+- Geser pisau dari web berhasil dan arahnya sesuai tampak depan mesin:
+  - Panah kiri menambah HPGL **Y** (kepala bergerak melintang, nol di kanan).
+  - Panah atas menambah HPGL **X** (arah gulungan bahan).
+- Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
+
+## Belum terbukti (tanyakan atau tes)
+- Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm).
+- Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
+- Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
+- `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
+- Lebar potong 630 mm. Varian XL-721 tercatat 610 mm.
+- Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
+- Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
+- Sensor contour. Tidak terlihat di foto; anggap tidak ada.
+
+## Protokol
+- HPGL absolut: `IN;` `PUx,y;` `PDx,y;` `PU;`. Satu titik per perintah.
+- Jangan pakai `PR` (relatif). SK-720L mengabaikannya dan kepala menabrak ujung.
+- Transport: bulk OUT, lebih disukai kelas antarmuka 7 (printer), lalu 10, lalu 255. Potongan sekitar 64 byte. USB NAK adalah flow control alaminya.
+- Mesin tidak melaporkan posisi atau progres. Posisi di app hanya hitungan.
+- Membatalkan pengiriman tidak menghentikan data yang sudah di buffer. Darurat: tombol Offline/Pause atau sakelar daya.
+- Setelah batal di tengah jalan: tutup koneksi, minta Reset mesin, anggap posisi tidak diketahui.
+- Di Linux, perangkat berkelas printer biasanya muncul sebagai `/dev/usb/lp*`. Belum dicoba dengan mesin ini.
+
+## Kompensasi pisau (drag knife)
+- Offset bawaan 0,25 mm, overcut 1 mm. Untuk pulpen keduanya 0.
+- Poros digeser maju sejauh offset, lalu diberi busur di sudut di atas 20 derajat. Lihat `toolpath()` di v1.
+- Kurva disederhanakan dengan toleransi 0,02 mm supaya data tidak lebih lambat dari pisau.
+- Bentuk kecil dipotong sebelum bentuk yang mengelilinginya.
+
+## Rujukan mesin sejenis
+- https://github.com/CodeBrauer/cutting-plotter-macos (SK-720L, kelas printer, HPGL)
+- https://github.com/mcmartnor/vevor-cutter-macos (VID/PID sama tetapi chip CH554, perilaku bisa berbeda)
+- https://blog.abysm.org/2021/03/vinyl-cutter-driver/ (0483:5750 = printer, 0483:5740 = COM virtual)
+- https://wiki.london.hackspace.org.uk/view/Equipment/OldVinylCutter (Jinka JK721)

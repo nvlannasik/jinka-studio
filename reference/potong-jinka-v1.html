@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Potong Stiker Jinka 721</title>
+<style>
+:root{--bg:#eef0ee;--panel:#fff;--ink:#1d2422;--mute:#5d6864;--line:#d3d9d5;--accent:#0b6b57;--accent-ink:#fff;--bad:#b3261e;--warn:#8a5a00;--field:#fff;--mat:#f8faf8;--grid:#dfe5e1;--cut:#c4320a;--move:#7b8a84}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--panel:#1d2321;--ink:#e8edea;--mute:#9daaa5;--line:#35403b;--accent:#4cc3a5;--accent-ink:#08221b;--bad:#ff8a80;--warn:#f0bd5c;--field:#161b19;--mat:#191f1c;--grid:#2a332f;--cut:#ff8a5c;--move:#6f7f78}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{padding:14px 20px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:0 20px 20px;align-items:start}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.view{position:sticky;top:12px}
+canvas{width:100%;height:min(66vh,640px);display:block;background:var(--mat);border:1px solid var(--line);border-radius:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:var(--mute)}
+label.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:32px}
+input[type=number],input[type=text],select{width:100%;margin-top:3px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+button,.file{font:inherit;font-weight:600;padding:10px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-align:center}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.stop{border-color:var(--bad);color:var(--bad)}
+.file{display:block;color:var(--ink);font-size:15px;border-style:dashed}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row button{flex:1 1 auto}
+.stats{display:flex;flex-wrap:wrap;gap:4px 20px;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.stats span{color:var(--mute)}
+#warn{color:var(--warn);margin:8px 0 0;padding-left:18px}
+#warn:empty{display:none}
+#status{margin:10px 0 0;font-size:14px}
+#status.bad{color:var(--bad)}
+progress{width:100%;margin-top:10px;accent-color:var(--accent)}
+summary{cursor:pointer;font-weight:600}
+details .grid{margin-top:10px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+[hidden]{display:none!important}
+.pad{display:grid;grid-template-columns:repeat(3,56px);grid-auto-rows:48px;gap:6px}
+.pad button{padding:0;font-size:20px}.pad #home{font-size:13px}
+.jog{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.jog>div:last-child{flex:1;min-width:110px}
+#stage{position:fixed;left:0;top:0;width:1000px;height:1000px;visibility:hidden;pointer-events:none;overflow:hidden;z-index:-1}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:0 12px 12px}header{padding:12px}.view{position:static;order:-1}canvas{height:45vh}}
+</style>
+</head>
+<body>
+<header><h1>Potong Stiker Jinka 721</h1><div id="conn">Mesin belum terhubung</div></header>
+<main>
+<div>
+ <section>
+  <h2>1. Desain</h2>
+  <label class="file"><input type="file" id="file" accept=".svg,image/svg+xml"><span id="fname">Pilih atau jatuhkan file SVG</span></label>
+  <div class="grid" style="margin-top:12px">
+   <label>Lebar (mm)<input type="number" id="w" min="1" step="0.1"></label>
+   <label>Tinggi (mm)<input type="number" id="h" min="1" step="0.1"></label>
+   <label>Jumlah<input type="number" id="copies" min="1" max="500" step="1" value="1"></label>
+   <label>Jarak antar-stiker (mm)<input type="number" id="gap" min="0" step="0.5" value="3"></label>
+   <label>Putar<select id="rot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+   <label class="check"><input type="checkbox" id="mirror">Cermin (mirror)</label>
+  </div>
+ </section>
+ <section>
+  <h2>2. Pisau dan bahan</h2>
+  <div class="grid">
+   <label>Offset pisau (mm)<input type="number" id="offset" min="0" max="2" step="0.05" value="0.25"></label>
+   <label>Overcut (mm)<input type="number" id="over" min="0" max="10" step="0.1" value="1"></label>
+   <label>Lebar area potong (mm)<input type="number" id="area" min="50" max="2000" value="630"></label>
+   <label>Jarak dari titik nol (mm)<input type="number" id="margin" min="0" step="1" value="5"></label>
+  </div>
+  <label class="check" style="margin-top:8px"><input type="checkbox" id="ctrl">Atur kecepatan dan tekanan dari web</label>
+  <div class="grid" id="ctrlbox" hidden>
+   <label>Kecepatan (mm/s)<input type="number" id="vs" min="10" max="800" step="10" value="100"></label>
+   <label>Tekanan (gram)<input type="number" id="fs" min="10" max="500" step="5" value="60"></label>
+   <label>Satuan kecepatan mesin<select id="vu"><option value="1">mm/s</option><option value="10">cm/s</option></select></label>
+  </div>
+  <p class="hint" id="ctrlhint"></p>
+ </section>
+ <section>
+  <h2>3. Posisi pisau</h2>
+  <div class="jog">
+   <div class="pad"><span></span><button id="ju" aria-label="Geser ke atas">↑</button><span></span>
+    <button id="jl" aria-label="Geser ke kiri">←</button><button id="home">Ke nol</button><button id="jr" aria-label="Geser ke kanan">→</button>
+    <span></span><button id="jd" aria-label="Geser ke bawah">↓</button><span></span></div>
+   <div><label>Langkah<select id="step"><option value="0.5">0,5 mm</option><option value="1">1 mm</option><option value="10" selected>10 mm</option><option value="50">50 mm</option></select></label>
+    <p class="hint" id="pos"></p></div>
+  </div>
+  <div class="row"><button id="setorg">Mulai potong dari sini</button><button id="frame">Keliling desain</button></div>
+  <div class="row"><button id="resync">Saya sudah tekan Origin di mesin</button></div>
+  <label class="check" style="margin-top:8px"><input type="checkbox" id="front" checked>Tampilkan seperti dilihat dari depan mesin</label>
+  <p class="hint">Pisau selalu terangkat saat digeser dari sini. Geseran dibatasi mulai dari Origin mesin, jadi set Origin di pojok bahan.</p>
+ </section>
+ <section>
+  <details>
+   <summary>Pengaturan mesin</summary>
+   <div class="grid">
+    <label>Koneksi<select id="link"><option value="usb">USB langsung</option><option value="serial">Port serial (COM)</option></select></label>
+    <label>Bahasa perintah<select id="lang"><option value="hpgl">HPGL</option><option value="dmpl">DMPL (cadangan)</option></select></label>
+    <label>Baud rate (serial)<select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label>
+    <label>Flow control (serial)<select id="flow"><option value="hardware">Hardware (RTS/CTS)</option><option value="none">Tidak ada</option></select></label>
+    <label>Kecepatan di panel (mm/s)<input type="number" id="speed" min="5" max="800" value="100"></label>
+    <label>Batas data di mesin (byte)<input type="number" id="lead" min="128" step="128" value="1024"></label>
+    <label>Unit per mm, sumbu X<input type="number" id="ux" min="1" step="0.01" value="40"></label>
+    <label>Unit per mm, sumbu Y<input type="number" id="uy" min="1" step="0.01" value="40"></label>
+    <label>Arah gulungan bahan<select id="axis"><option value="x">Sumbu X</option><option value="y">Sumbu Y</option></select></label>
+    <label>Perintah awal<input type="text" id="init" value="IN;"></label>
+   </div>
+   <label class="check" style="margin-top:8px"><input type="checkbox" id="pace" checked>Kirim bertahap mengikuti kecepatan mesin</label>
+   <label class="check"><input type="checkbox" id="cdc">USB: kirim sinyal aktivasi serial saat terhubung</label>
+   <p class="hint">Isi kecepatan sama dengan panel mesin. Jika hasil terukur meleset: unit baru = unit lama × ukuran seharusnya ÷ ukuran terukur.</p>
+  </details>
+ </section>
+</div>
+<section class="view">
+ <canvas id="cv" role="img" aria-label="Pratinjau jalur potong"></canvas>
+ <div class="stats" id="stats"></div>
+ <ul id="warn"></ul>
+ <progress id="prog" max="1" value="0" hidden></progress>
+ <p id="status" role="status">Pilih SVG, atau hubungkan mesin lalu coba tes potong.</p>
+ <div class="row">
+  <button id="connect">Hubungkan mesin</button>
+  <button id="test" disabled>Tes potong huruf F</button>
+  <button id="save" disabled>Unduh .plt</button>
+ </div>
+ <div class="row">
+  <button id="send" class="primary" disabled>Potong sekarang</button>
+  <button id="stop" class="stop" disabled>Stop kirim</button>
+ </div>
+ <p class="hint">Stop hanya menghentikan pengiriman. Data yang sudah masuk ke mesin tetap terpotong, jadi untuk keadaan darurat tekan Offline/Pause di mesin atau matikan sakelarnya.</p>
+</section>
+</main>
+<div id="stage" aria-hidden="true"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const num=(id,d=0)=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:d};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const fmt=(n,d=1)=>n.toLocaleString('id-ID',{maximumFractionDigits:d});
+
+/* ---------- SVG menjadi polyline ---------- */
+function parsePath(d,tol){
+  // Flag busur boleh ditulis rapat ("a1 1 0 01.5.5"), jadi busur dibaca karakter demi karakter.
+  const out=[];let cur=null,x=0,y=0,sx=0,sy=0,px=0,py=0,prev='';
+  const re=/([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)/g;let m;
+  const nre=/^[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/;
+  const args=(s,n,arc)=>{const a=[];while(true){const r=[];for(let i=0;i<n;i++){let q;
+      if(arc&&(i===3||i===4)){q=/^[\s,]*([01])/.exec(s)}else q=nre.exec(s);
+      if(!q)return a;r.push(+q[1]);s=s.slice(q[0].length)}a.push(r)}};
+  const start=()=>{if(!cur){cur={pts:[[x,y]],closed:false};out.push(cur)}};
+  const line=(X,Y)=>{start();cur.pts.push([X,Y]);x=X;y=Y};
+  const curve=(f,len)=>{start();const n=Math.min(400,Math.max(4,Math.ceil(Math.sqrt(len/tol)*1.2)));for(let i=1;i<=n;i++)cur.pts.push(f(i/n))};
+  const cubic=(a,b,c,e,X,Y)=>{const x0=x,y0=y;
+    curve(t=>{const u=1-t;return[u*u*u*x0+3*u*u*t*a+3*u*t*t*c+t*t*t*X,u*u*u*y0+3*u*u*t*b+3*u*t*t*e+t*t*t*Y]},
+      Math.hypot(a-x0,b-y0)+Math.hypot(c-a,e-b)+Math.hypot(X-c,Y-e));px=c;py=e;x=X;y=Y};
+  const quad=(a,b,X,Y)=>{const x0=x,y0=y;
+    curve(t=>{const u=1-t;return[u*u*x0+2*u*t*a+t*t*X,u*u*y0+2*u*t*b+t*t*Y]},Math.hypot(a-x0,b-y0)+Math.hypot(X-a,Y-b));px=a;py=b;x=X;y=Y};
+  const arc=(rx,ry,ph,la,sw,X,Y)=>{
+    rx=Math.abs(rx);ry=Math.abs(ry);if(!rx||!ry||(x===X&&y===Y)){if(x!==X||y!==Y)line(X,Y);return}
+    const p=ph*Math.PI/180,c=Math.cos(p),s=Math.sin(p),dx=(x-X)/2,dy=(y-Y)/2,x1=c*dx+s*dy,y1=-s*dx+c*dy;
+    const l=x1*x1/(rx*rx)+y1*y1/(ry*ry);if(l>1){rx*=Math.sqrt(l);ry*=Math.sqrt(l)}
+    const den=rx*rx*y1*y1+ry*ry*x1*x1;let k=Math.sqrt(Math.max(0,(rx*rx*ry*ry-den)/den));if(la===sw)k=-k;
+    const cx1=k*rx*y1/ry,cy1=-k*ry*x1/rx,cx=c*cx1-s*cy1+(x+X)/2,cy=s*cx1+c*cy1+(y+Y)/2;
+    const t1=Math.atan2((y1-cy1)/ry,(x1-cx1)/rx);let dt=Math.atan2((-y1-cy1)/ry,(-x1-cx1)/rx)-t1;
+    if(sw&&dt<0)dt+=2*Math.PI;if(!sw&&dt>0)dt-=2*Math.PI;
+    curve(t=>{if(t===1)return[X,Y];const a=t1+dt*t,u=rx*Math.cos(a),v=ry*Math.sin(a);return[c*u-s*v+cx,s*u+c*v+cy]},Math.abs(dt)*Math.max(rx,ry)*Math.max(1,Math.abs(dt)));
+    x=X;y=Y};
+  while((m=re.exec(d))){
+    const C=m[1].toUpperCase(),r=m[1]!==C,s=m[2];
+    if(C==='Z'){if(cur){cur.closed=true;cur=null}x=sx;y=sy;prev='Z';continue}
+    const n={M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7}[C];
+    args(s,n,C==='A').forEach((a,i)=>{
+      const ox=r?x:0,oy=r?y:0;
+      if(C==='M'){if(i===0){cur=null;x=a[0]+ox;y=a[1]+oy;sx=x;sy=y}else line(a[0]+ox,a[1]+oy)}
+      else if(C==='L')line(a[0]+ox,a[1]+oy);
+      else if(C==='H')line(a[0]+ox,y);
+      else if(C==='V')line(x,a[0]+oy);
+      else if(C==='C')cubic(a[0]+ox,a[1]+oy,a[2]+ox,a[3]+oy,a[4]+ox,a[5]+oy);
+      else if(C==='S'){const q='CS'.includes(prev)&&prev;cubic(q?2*x-px:x,q?2*y-py:y,a[0]+ox,a[1]+oy,a[2]+ox,a[3]+oy)}
+      else if(C==='Q')quad(a[0]+ox,a[1]+oy,a[2]+ox,a[3]+oy);
+      else if(C==='T'){const q='QT'.includes(prev)&&prev;quad(q?2*x-px:x,q?2*y-py:y,a[0]+ox,a[1]+oy)}
+      else if(C==='A')arc(a[0],a[1],a[2],a[3],a[4],a[5]+ox,a[6]+oy);
+      prev=C;
+    });
+  }
+  return out;
+}
+function shapeToPath(e){
+  const v=(n)=>{try{return e[n].baseVal.value}catch{return 0}};
+  switch(e.localName){
+    case 'path':return e.getAttribute('d')||'';
+    case 'line':return `M${v('x1')} ${v('y1')}L${v('x2')} ${v('y2')}`;
+    case 'polyline':case 'polygon':{const p=[...e.points].map(q=>q.x+' '+q.y);return p.length?'M'+p.join('L')+(e.localName==='polygon'?'Z':''):''}
+    case 'circle':case 'ellipse':{const cx=v('cx'),cy=v('cy'),rx=e.localName==='circle'?v('r'):v('rx'),ry=e.localName==='circle'?rx:v('ry');
+      return rx&&ry?`M${cx+rx} ${cy}A${rx} ${ry} 0 0 1 ${cx-rx} ${cy}A${rx} ${ry} 0 0 1 ${cx+rx} ${cy}Z`:''}
+    case 'rect':{const x=v('x'),y=v('y'),w=v('width'),h=v('height');if(!w||!h)return'';
+      let rx=e.hasAttribute('rx')?v('rx'):v('ry'),ry=e.hasAttribute('ry')?v('ry'):rx;rx=Math.min(rx,w/2);ry=Math.min(ry,h/2);
+      if(!rx||!ry)return`M${x} ${y}H${x+w}V${y+h}H${x}Z`;
+      const a=`A${rx} ${ry} 0 0 1 `;return`M${x+rx} ${y}H${x+w-rx}${a}${x+w} ${y+ry}V${y+h-ry}${a}${x+w-rx} ${y+h}H${x+rx}${a}${x} ${y+h-ry}V${y+ry}${a}${x+rx} ${y}Z`}
+  }
+  return '';
+}
+const MM={mm:1,cm:10,in:25.4,pt:25.4/72,pc:25.4/6,px:25.4/96,'':25.4/96};
+function importSVG(text){
+  const doc=new DOMParser().parseFromString(text,'image/svg+xml');
+  const src=doc.documentElement;
+  if(doc.querySelector('parsererror')||src.localName!=='svg')throw new Error('File ini bukan SVG yang valid.');
+  const notes=[];
+  if(src.querySelector('text'))notes.push('Ada teks yang belum diubah menjadi kurva, jadi tidak ikut terpotong. Convert to curves/path dulu.');
+  if(src.querySelector('image'))notes.push('Ada gambar bitmap yang diabaikan. Trace menjadi vektor dulu.');
+  // Buang semua yang bisa menjalankan skrip atau memuat sumber luar.
+  src.querySelectorAll('script,foreignObject,image,iframe,a>animate,animate,animateTransform,animateMotion,set').forEach(e=>e.remove());
+  src.querySelectorAll('style').forEach(e=>{if(/@import|url\(/i.test(e.textContent))e.textContent=e.textContent.replace(/@import[^;]*;?/gi,'').replace(/url\([^)]*\)/gi,'none')});
+  [src,...src.querySelectorAll('*')].forEach(e=>[...e.attributes].forEach(a=>{
+    if(/^on/i.test(a.name)||(/href$/i.test(a.name)&&!a.value.startsWith('#'))||(a.name==='style'&&/url\(/i.test(a.value)))e.removeAttribute(a.name)}));
+  const wm=/^\s*([\d.]+)\s*([a-z]*)\s*$/i.exec(src.getAttribute('width')||'');
+  const vb=(src.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+  let k=MM.px;
+  if(wm&&MM[wm[2].toLowerCase()]!==undefined){const phys=wm[1]*MM[wm[2].toLowerCase()];k=vb.length===4&&vb[2]>0?phys/vb[2]:MM.px}
+  // Buka <use> menjadi salinan biasa.
+  for(let pass=0;pass<5;pass++){const uses=[...src.querySelectorAll('use')];if(!uses.length||uses.length>5000)break;
+    uses.forEach(u=>{const id=(u.getAttribute('href')||u.getAttributeNS('http://www.w3.org/1999/xlink','href')||'').slice(1);
+      const t=id&&[...src.querySelectorAll('[id]')].find(e=>e.id===id);
+      if(!t||t.contains(u)){u.remove();return}
+      const g=doc.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('transform',`${u.getAttribute('transform')||''} translate(${parseFloat(u.getAttribute('x'))||0} ${parseFloat(u.getAttribute('y'))||0})`);
+      let c=t.cloneNode(true);c.removeAttribute('id');
+      if(c.localName==='symbol'){const s=doc.createElementNS('http://www.w3.org/2000/svg','g');s.append(...c.childNodes);c=s}
+      g.append(c);u.replaceWith(g)})}
+  src.setAttribute('width','1000');src.setAttribute('height','1000');
+  const stage=$('stage');stage.replaceChildren(document.importNode(src,true));
+  const root=stage.firstElementChild,inv=root.getScreenCTM().inverse(),paths=[];
+  root.querySelectorAll('path,rect,circle,ellipse,line,polyline,polygon').forEach(e=>{
+    if(e.closest('defs,clipPath,mask,symbol,pattern,marker'))return;
+    for(let p=e;p&&p!==stage;p=p.parentElement)if(getComputedStyle(p).display==='none')return;
+    const ctm=e.getScreenCTM();if(!ctm)return;
+    const t=inv.multiply(ctm),s=Math.sqrt(Math.abs(t.a*t.d-t.b*t.c))*k||1;
+    parsePath(shapeToPath(e),0.02/s).forEach(q=>{
+      paths.push({closed:q.closed,pts:q.pts.map(([x,y])=>[(t.a*x+t.c*y+t.e)*k,(t.b*x+t.d*y+t.f)*k])})});
+  });
+  stage.replaceChildren();
+  return {paths:clean(paths),notes};
+}
+function clean(paths){
+  return paths.map(p=>{const o=[];p.pts.forEach(q=>{if(q.every(Number.isFinite)&&(!o.length||dist(o[o.length-1],q)>1e-4))o.push(q)});
+    let c=p.closed;if(o.length>3&&dist(o[0],o[o.length-1])<0.01){o.pop();c=true}
+    return{pts:o,closed:c&&o.length>2}}).filter(p=>p.pts.length>1);
+}
+function bounds(paths){let a=1/0,b=1/0,c=-1/0,d=-1/0;paths.forEach(p=>p.pts.forEach(([x,y])=>{if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}));return{x:a,y:b,w:c-a,h:d-b}}
+
+/* ---------- tata letak dan pisau ---------- */
+function areaOf(p){if(!p.closed)return 0;let s=0;p.pts.forEach((a,i)=>{const b=p.pts[(i+1)%p.pts.length];s+=a[0]*b[1]-b[0]*a[1]});return Math.abs(s/2)}
+function layout(design,o){
+  const B=design.box,sx=o.w/(B.w||1),sy=o.h/(B.h||1);
+  let ps=design.paths.map(p=>({closed:p.closed,pts:p.pts.map(([x,y])=>{
+    x=(x-B.x)*sx;y=(y-B.y)*sy;if(o.mirror)x=o.w-x;
+    return o.rot===90?[o.h-y,x]:o.rot===180?[o.w-x,o.h-y]:o.rot===270?[y,o.w-x]:[x,y]})}));
+  // Bentuk kecil (lubang) dipotong lebih dulu supaya bahan belum bergeser.
+  ps=ps.map(p=>[areaOf(p),p]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+  const W=o.rot%180?o.h:o.w,H=o.rot%180?o.w:o.h;
+  const cols=Math.max(1,Math.floor((o.area-o.margin+o.gap+1e-6)/(W+o.gap))),out=[];
+  for(let i=0;i<o.copies;i++){const dx=o.margin+(i%cols)*(W+o.gap),dy=o.margin+Math.floor(i/cols)*(H+o.gap);
+    ps.forEach(p=>out.push({closed:p.closed,pts:p.pts.map(([x,y])=>[x+dx,y+dy])}))}
+  return{paths:out,right:o.margin+W*Math.min(cols,o.copies)+o.gap*(Math.min(cols,o.copies)-1)};
+}
+// Buang titik berlebih (Douglas-Peucker) supaya data serial tidak lebih lambat dari pisau.
+function simplify(pts,tol){
+  const keep=new Uint8Array(pts.length),st=[[0,pts.length-1]];keep[0]=keep[pts.length-1]=1;
+  while(st.length){const[a,b]=st.pop(),A=pts[a],B=pts[b],dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy;let m=tol,k=-1;
+    for(let i=a+1;i<b;i++){const t=L?Math.max(0,Math.min(1,((pts[i][0]-A[0])*dx+(pts[i][1]-A[1])*dy)/L)):0,d=Math.hypot(pts[i][0]-A[0]-t*dx,pts[i][1]-A[1]-t*dy);if(d>m){m=d;k=i}}
+    if(k>0){keep[k]=1;st.push([a,k],[k,b])}}
+  return pts.filter((_,i)=>keep[i]);
+}
+function toolpath(p,off,over){
+  if(p.closed)p={closed:true,pts:simplify([...p.pts,p.pts[0]],0.02).slice(0,-1)};
+  let pts=p.closed?p.pts.slice():simplify(p.pts,0.02);
+  if(p.pts.length<2)return[];
+  if(p.closed){pts.push(pts[0]);let left=over;
+    for(let i=0;left>1e-9;i=(i+1)%p.pts.length){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length],l=dist(a,b);
+      if(l>=left){pts.push([a[0]+(b[0]-a[0])*left/l,a[1]+(b[1]-a[1])*left/l]);break}pts.push(b);left-=l}}
+  if(off<=0)return pts;
+  // Ujung pisau tertinggal sejauh offset di belakang poros: poros maju, lalu berputar di tiap sudut.
+  const out=[];let prev=null;
+  for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],l=dist(a,b);if(l<1e-6)continue;
+    const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    if(prev!==null){let t=ang-prev;while(t>Math.PI)t-=2*Math.PI;while(t<-Math.PI)t+=2*Math.PI;
+      // Belokan halus pada kurva cukup satu titik; sudut tajam diberi busur.
+      if(Math.abs(t)<Math.PI/9){const q=prev+t/2;out[out.length-1]=[a[0]+off*Math.cos(q),a[1]+off*Math.sin(q)];
+        out.push([b[0]+off*Math.cos(ang),b[1]+off*Math.sin(ang)]);prev=ang;continue}
+      const n=Math.floor(Math.abs(t)/(Math.PI/9));for(let j=1;j<=n;j++){const q=prev+t*j/(n+1);out.push([a[0]+off*Math.cos(q),a[1]+off*Math.sin(q)])}}
+    out.push([a[0]+off*Math.cos(ang),a[1]+off*Math.sin(ang)],[b[0]+off*Math.cos(ang),b[1]+off*Math.sin(ang)]);prev=ang}
+  return out;
+}
+
+/* ---------- HPGL ---------- */
+// u = melintang (kanan di layar), v = arah gulungan (bawah di layar). Keduanya tidak mencerminkan desain.
+// c = posisi kepala melintang, f = posisi gulungan, keduanya mm dari Origin mesin.
+const unit=(c,f,o,org=o.org)=>{c+=org[0];f+=org[1];const[X,Y]=o.axis==='x'?[f,c]:[c,f];return[Math.max(0,Math.round(X*o.ux)),Math.max(0,Math.round(Y*o.uy))]};
+function toHPGL(tps,o){
+  const vmax=Math.max(0,...tps.map(t=>t.reduce((m,p)=>Math.max(m,p[1]),0)));
+  const map=([u,v])=>{const X=o.axis==='x'?v:u,Y=o.axis==='x'?u:vmax-v;return unit(o.axis==='x'?u:X,o.axis==='x'?v:Y,o)};
+  const dm=o.lang==='dmpl',end=dm?' ':';',zero=unit(0,0,o),cmds=[];let last=zero;
+  const add=(c,q)=>{cmds.push({s:`${dm?c[1]:c}${q[0]},${q[1]}${end}`,mm:Math.hypot((q[0]-last[0])/o.ux,(q[1]-last[1])/o.uy)});last=q};
+  if(dm)cmds.push({s:';:H A L0 EC1 U ',mm:0,init:true});else if(o.init)cmds.push({s:o.init,mm:0,init:true});
+  if(!dm&&o.ctrl&&!o.up)cmds.push({s:`VS${Math.max(1,Math.round(o.vs/o.vu))};`,mm:0},{s:`FS${Math.round(o.fs)};`,mm:0});
+  add('PU',zero);
+  tps.forEach(t=>{const q=map(t[0]);add('PU',q);let prev=q;for(let i=1;i<t.length;i++){const r=map(t[i]);if(r[0]!==prev[0]||r[1]!==prev[1]){add(o.up?'PU':'PD',r);prev=r}}cmds.push({s:dm?'U ':'PU;',mm:0})});
+  add('PU',zero);
+  return cmds;
+}
+const opts=()=>({w:num('w',1),h:num('h',1),rot:+$('rot').value,mirror:$('mirror').checked,copies:Math.min(500,Math.max(1,Math.floor(num('copies',1)))),gap:Math.max(0,num('gap')),
+  area:num('area',630),margin:Math.max(0,num('margin')),off:Math.max(0,num('offset')),over:Math.max(0,num('over')),ux:num('ux',40)||40,uy:num('uy',40)||40,axis:$('axis').value,init:$('init').value.trim(),lang:$('lang').value,
+  org:org.slice(),ctrl:$('ctrl').checked,vs:Math.min(800,Math.max(10,num('vs',100))),fs:Math.min(500,Math.max(10,num('fs',60))),vu:+$('vu').value});
+// Jika mesin mengabaikan VS, kecepatan panel tetap menjadi batas supaya buffer tidak penuh.
+const pace_=()=>Math.max(5,$('ctrl').checked&&$('lang').value==='hpgl'?Math.min(num('speed',100),opts().vs):num('speed',100));
+
+/* ---------- status dan pratinjau ---------- */
+let org=[0,0],head=[0,0],inited=false,moving=false;
+let design=null,job=null,port=null,busy=false,cancel=false,writer=null,halt=()=>{};
+function say(t,bad){$('status').textContent=t;$('status').classList.toggle('bad',!!bad)}
+function buttons(){
+  $('send').disabled=!port||busy||!job||job.block;$('test').disabled=!port||busy;$('save').disabled=!job||busy;
+  const idle=port&&!busy&&!moving;for(const b of['send','test'])if(moving)$(b).disabled=true;
+  ['ju','jd','jl','jr','home','resync'].forEach(b=>$(b).disabled=!port||busy);$('setorg').disabled=!idle;$('frame').disabled=!idle||!job||job.block;
+  $('pos').textContent=`Pisau: ${fmt(head[0])} × ${fmt(head[1])} mm. Awal potong: ${fmt(org[0])} × ${fmt(org[1])} mm.`;
+  $('stop').disabled=!busy;$('connect').disabled=busy;$('connect').textContent=port?'Putuskan':'Hubungkan mesin';
+  $('conn').textContent=port?'Mesin terhubung':'Mesin belum terhubung';
+}
+function compute(){
+  const on=$('ctrl').checked,dm=$('lang').value==='dmpl';$('ctrlbox').hidden=!on;
+  $('ctrlhint').textContent=!on?'Tekanan dan kecepatan memakai setelan di panel mesin.':dm?'Pengaturan ini hanya berlaku untuk HPGL. Sekarang mesin memakai setelan panel.':'Belum tentu didukung mesin. Mulai dari tekanan rendah dan cek dengan tes potong.';
+  job=null;const warn=[];
+  if(design){
+    const o=opts(),L=layout(design,o),tps=L.paths.map(p=>toolpath(p,o.off,o.over)).filter(t=>t.length>1);
+    let cut=0,move=0,last=[0,0],vm=0;tps.forEach(t=>{move+=dist(last,t[0]);t.forEach((p,i)=>{if(i)cut+=dist(t[i-1],p);if(p[1]>vm)vm=p[1]});last=t[t.length-1]});
+    job={o,paths:L.paths,tps,cmds:toHPGL(tps,o),len:vm,block:false};
+    warn.push(...design.notes);
+    if(o.org[0]+L.right+o.off>o.area+0.01){job.block=true;warn.push(`Desain sampai ${fmt(o.org[0]+L.right)} mm melewati area potong ${fmt(o.area)} mm. Kecilkan, putar, atau geser awal potong.`)}
+    const sec=(cut+move)/pace_()*1.3;
+    $('stats').innerHTML=`<div><span>Panjang bahan</span> ${fmt(vm/10)} cm</div><div><span>Garis potong</span> ${fmt(cut/1000,2)} m</div><div><span>Bentuk</span> ${tps.length}</div><div><span>Perkiraan</span> ${sec<90?Math.ceil(sec)+' detik':Math.ceil(sec/60)+' menit'}</div>`;
+  }
+  $('warn').replaceChildren(...warn.map(t=>Object.assign(document.createElement('li'),{textContent:t})));
+  buttons();draw();
+}
+function draw(){
+  const cv=$('cv'),r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;
+  const g=cv.getContext('2d'),css=getComputedStyle(document.documentElement),c=n=>css.getPropertyValue(n).trim();g.scale(dpr,dpr);
+  const area=num('area',630),front=$('front').checked,oy=$('axis').value==='x'?org[1]:0;let vw=area,vh=area*r.height/r.width;
+  if(job){let mx=0;job.tps.forEach(t=>t.forEach(p=>{if(p[0]>mx)mx=p[0]}));vw=Math.max(40,org[0]+mx+job.o.margin+5,head[0]+10);vh=Math.max(40,oy+job.len+job.o.margin+5,head[1]+10)}
+  const pad=26,s=Math.min((r.width-pad-8)/vw,(r.height-pad-8)/vh),X=u=>front?r.width-pad-u*s:pad+u*s,Y=v=>front?r.height-pad-v*s:pad+v*s;
+  const step=[1,5,10,20,50,100,200].find(q=>q*s>=34)||500,x0=X(0),y0=Y(0),xe=front?0:r.width,ye=front?0:r.height;
+  g.font='11px system-ui';g.fillStyle=c('--mute');g.lineWidth=1;g.strokeStyle=c('--grid');g.beginPath();
+  for(let u=0;pad+u*s<=r.width;u+=step){g.moveTo(X(u),y0);g.lineTo(X(u),ye);g.textAlign='center';g.fillText(u,X(u),front?r.height-9:16)}
+  for(let v=0;pad+v*s<=r.height;v+=step){g.moveTo(x0,Y(v));g.lineTo(xe,Y(v));if(v){g.textAlign=front?'left':'right';g.fillText(v,front?x0+4:x0-4,Y(v)+4)}}
+  g.stroke();
+  if(pad+area*s<r.width){g.strokeStyle=c('--bad');g.beginPath();g.moveTo(X(area),y0);g.lineTo(X(area),ye);g.stroke()}
+  if(job){
+    const x=u=>X(u+org[0]),y=v=>Y(v+oy);
+    g.strokeStyle=c('--move');g.setLineDash([3,4]);g.beginPath();let l=[0,0];
+    job.paths.forEach(p=>{g.moveTo(x(l[0]),y(l[1]));g.lineTo(x(p.pts[0][0]),y(p.pts[0][1]));l=p.closed?p.pts[0]:p.pts[p.pts.length-1]});g.stroke();g.setLineDash([]);
+    g.strokeStyle=c('--cut');g.lineWidth=1.5;g.lineJoin='round';g.beginPath();
+    job.paths.forEach(p=>{p.pts.forEach((q,i)=>i?g.lineTo(x(q[0]),y(q[1])):g.moveTo(x(q[0]),y(q[1])));if(p.closed)g.closePath()});g.stroke();
+  }
+  if(port){const a=X(head[0]),b=Y(head[1]);g.strokeStyle=c('--accent');g.lineWidth=2;g.beginPath();g.arc(a,b,6,0,7);g.moveTo(a-11,b);g.lineTo(a+11,b);g.moveTo(a,b-11);g.lineTo(a,b+11);g.stroke()}
+}
+
+/* ---------- geser pisau ---------- */
+async function moveTo(c,f){
+  if(!port||busy)return;
+  head=[Math.min(num('area',630),Math.max(0,c)),Math.min(5000,Math.max(0,f))];buttons();draw();
+  if(moving)return; // klik berikutnya cukup mengubah tujuan
+  moving=true;buttons();let sent=null,w,t;
+  try{w=port.writable.getWriter();
+    while(sent!==head){const h=head,o=opts(),dm=o.lang==='dmpl',q=unit(h[0],h[1],o,[0,0]);
+      const txt=(inited?'':dm?';:H A L0 EC1 U ':o.init)+(dm?`U${q[0]},${q[1]} `:`PU${q[0]},${q[1]};`);
+      await Promise.race([w.write(new TextEncoder().encode(txt)),new Promise((_,no)=>{t=setTimeout(()=>no(new Error('mesin tidak menerima data')),8000)})]);
+      clearTimeout(t);inited=true;sent=h}
+    w.releaseLock();
+  }catch(e){clearTimeout(t);w?.abort?.().catch(()=>{});try{w?.releaseLock()}catch{}await closePort();say('Pisau tidak bisa digeser: '+e.message+'. Pastikan mesin online, lalu hubungkan ulang.',true)}
+  moving=false;buttons();draw();
+}
+function jog(dx,dy){const k=num('step',10)*($('front').checked?-1:1);moveTo(head[0]+dx*k,head[1]+dy*k)}
+
+/* ---------- serial ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function closePort(){const p=port;port=null;inited=false;head=[0,0];org=[0,0];try{await Promise.race([p?.close(),sleep(2000)])}catch{}compute()}
+// USB langsung (kelas printer): dibungkus supaya bentuknya sama dengan port serial.
+async function connectUSB(){
+  if(!('usb' in navigator)){say('Browser ini tidak mendukung WebUSB. Buka file ini di Chrome atau Edge di Mac, atau pakai Unduh .plt.',true);return}
+  let d;try{d=await navigator.usb.requestDevice({filters:[{vendorId:0x0483},{vendorId:0x1a86},{classCode:7}]})}catch{say('Tidak ada perangkat yang dipilih.');return}
+  let info='';
+  try{
+    await d.open();if(!d.configuration)await d.selectConfiguration(d.configurations[0].configurationValue);
+    const all=d.configuration.interfaces.flatMap(i=>i.alternates.map(a=>({n:i.interfaceNumber,a})));
+    info=all.map(({n,a})=>`#${n} kelas ${a.interfaceClass}/${a.interfaceSubclass}/${a.interfaceProtocol} [${a.endpoints.map(e=>e.type+' '+e.direction+' '+e.endpointNumber).join(', ')}]`).join('; ');
+    const rank={7:0,10:1,255:2},c=all.map(x=>({...x,ep:x.a.endpoints.find(e=>e.direction==='out'&&e.type==='bulk')})).filter(x=>x.ep&&x.a.interfaceClass in rank)
+      .sort((p,q)=>rank[p.a.interfaceClass]-rank[q.a.interfaceClass])[0];
+    if(!c)throw new Error('tidak ada jalur data yang bisa dipakai browser');
+    await d.claimInterface(c.n);if(c.a.alternateSetting)await d.selectAlternateInterface(c.n,c.a.alternateSetting);
+    if($('cdc').checked||c.a.interfaceClass===10){const b=+$('baud').value,ctl=all.find(x=>x.a.interfaceClass===2)?.n??c.n;
+      if(ctl!==c.n)try{await d.claimInterface(ctl)}catch{}
+      const t={requestType:'class',recipient:'interface',index:ctl};
+      try{await d.controlTransferOut({...t,request:0x20,value:0},new Uint8Array([b&255,b>>8&255,b>>16&255,0,0,0,8]))}catch{}
+      try{await d.controlTransferOut({...t,request:0x22,value:3})}catch{}}
+    port={dev:d,close:()=>d.close(),writable:{getWriter:()=>({releaseLock(){},abort:async()=>{},
+      async write(b){while(b.length){const r=await d.transferOut(c.ep.endpointNumber,b);if(r.status!=='ok'){try{await d.clearHalt('out',c.ep.endpointNumber)}catch{}throw new Error('mesin menolak data ('+r.status+')')}b=b.slice(r.bytesWritten)}}})}};
+    say(`Terhubung ke ${d.productName||'mesin'} lewat USB. Pasang bahan bekas, lalu coba tes potong huruf F. (${info})`);
+  }catch(e){try{await d.close()}catch{}say(`USB tidak bisa dibuka: ${e.message}. Salin pesan ini untuk pengecekan: ${info||'tanpa info antarmuka'}`,true)}
+  buttons();
+}
+async function connect(){
+  if(port){await closePort();say('Koneksi diputus.');return}
+  if($('link').value==='usb')return connectUSB();
+  if(!('serial' in navigator)){say('Browser ini tidak mendukung Web Serial. Buka file ini di Chrome atau Edge di Mac/Windows, atau pakai Unduh .plt.',true);return}
+  let p;try{p=await navigator.serial.requestPort()}catch{say('Tidak ada port yang dipilih.');return}
+  try{await p.open({baudRate:+$('baud').value,flowControl:$('flow').value,bufferSize:255});
+    if($('flow').value==='none')try{await p.setSignals({dataTerminalReady:true,requestToSend:true})}catch{}
+    port=p;say('Mesin terhubung. Pasang bahan bekas, lalu coba tes potong huruf F.')}
+  catch(e){say('Port tidak bisa dibuka. Tutup software lain yang memakai mesin ini, lalu coba lagi. ('+e.message+')',true)}
+  buttons();
+}
+async function transmit(cmds,done='Semua data terkirim. Tunggu mesin selesai memotong.'){
+  if(!port||busy||moving)return;
+  cmds=inited?cmds.filter(c=>!c.init):cmds;inited=true;
+  busy=true;cancel=false;buttons();const halted=new Promise((_,no)=>{halt=()=>no(new Error('dihentikan'))});halted.catch(()=>{});const prog=$('prog');prog.hidden=false;prog.value=0;
+  const enc=new TextEncoder(),speed=pace_(),lead=Math.max(128,num('lead',1024)),pace=$('pace').checked;
+  const total=cmds.reduce((a,c)=>a+c.s.length,0);let sent=0,eta=performance.now(),q=[],held=0,i=0,stall;
+  try{
+    writer=port.writable.getWriter();
+    while(i<cmds.length&&!cancel){
+      let s='',mm=0;while(i<cmds.length&&(!s||s.length+cmds[i].s.length<=64)){s+=cmds[i].s;mm+=cmds[i].mm;i++}
+      if(pace)while(!cancel){const now=performance.now();while(q.length&&q[0][0]<=now)held-=q.shift()[1];if(!q.length||held+s.length<=lead)break;await sleep(Math.min(100,Math.max(5,q[0][0]-now)))}
+      if(cancel)break;
+      stall=setTimeout(()=>say('Mesin belum menerima data. Pastikan mesin online. Jika mesin diam sejak awal, tekan Stop, '+($('link').value==='usb'?'centang sinyal aktivasi serial di Pengaturan mesin':'ubah Flow control ke "Tidak ada"')+', lalu hubungkan ulang.',true),8000);
+      await Promise.race([writer.write(enc.encode(s)),halted]);clearTimeout(stall);
+      eta=Math.max(eta,performance.now())+mm/speed*1300;q.push([eta,s.length]);held+=s.length;
+      sent+=s.length;prog.value=sent/total;say(`Mengirim ${Math.round(sent/total*100)}%`);
+    }
+    if(!cancel){head=org.slice();say(done)}
+  }catch(e){if(!cancel){say('Pengiriman terputus: '+e.message+'. Cek kabel, lalu hubungkan ulang.',true);try{writer?.releaseLock()}catch{}await closePort()}}
+  clearTimeout(stall);try{writer?.releaseLock()}catch{}writer=null;
+  if(cancel){await closePort();say('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.')}
+  busy=false;prog.hidden=true;buttons();draw();
+}
+function testCmds(){
+  const o=opts(),F=[[0,0],[20,0],[20,6],[6,6],[6,12],[16,12],[16,18],[6,18],[6,30],[0,30]].map(([x,y])=>[x+5,y+5]);
+  return toHPGL([toolpath({closed:true,pts:F},o.off,o.over)],o);
+}
+
+/* ---------- kejadian ---------- */
+async function load(f){
+  if(!f)return;
+  try{const r=importSVG(await f.text());if(!r.paths.length)throw new Error('Tidak ada garis vektor di SVG ini. '+r.notes.join(' '));
+    const box=bounds(r.paths);if(box.w<=0&&box.h<=0)throw new Error('Desain kosong.');
+    design={...r,box,ratio:box.w>0&&box.h>0?box.w/box.h:0};
+    $('w').value=(box.w||1).toFixed(1);$('h').value=(box.h||1).toFixed(1);$('fname').textContent=f.name;say('Desain siap. Periksa ukurannya sebelum memotong.');compute()}
+  catch(e){say(e.message,true)}
+}
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();if(!busy)load(e.dataTransfer.files[0])});
+$('w').oninput=()=>{if(design?.ratio&&num('w')>0)$('h').value=(num('w')/design.ratio).toFixed(1)};
+$('h').oninput=()=>{if(design?.ratio&&num('h')>0)$('w').value=(num('h')*design.ratio).toFixed(1)};
+const KEEP=['gap','offset','over','area','margin','baud','flow','speed','lead','ux','uy','axis','init','link','lang','vs','fs','vu','step'];
+const KEEPC=['front','ctrl','cdc','pace'];
+try{const s=JSON.parse(localStorage.getItem('jinka')||'{}');KEEP.forEach(k=>{if(s[k]!==undefined)$(k).value=s[k]});KEEPC.forEach(k=>{if(s[k]!==undefined)$(k).checked=!!s[k]})}catch{}
+let timer;document.querySelectorAll('input:not([type=file]),select').forEach(e=>e.addEventListener('input',()=>{
+  clearTimeout(timer);timer=setTimeout(compute,120);
+  try{localStorage.setItem('jinka',JSON.stringify(Object.fromEntries([...KEEP.map(k=>[k,$(k).value]),...KEEPC.map(k=>[k,$(k).checked])])))}catch{}
+  if(e.id==='lang'||e.id==='init')inited=false;
+  if(port&&!busy&&['baud','flow','link','cdc'].includes(e.id)){closePort();say('Pengaturan port berubah. Hubungkan mesin lagi.')}}));
+$('connect').onclick=async()=>{await connect();compute()};
+$('ju').onclick=()=>jog(0,-1);$('jd').onclick=()=>jog(0,1);$('jl').onclick=()=>jog(-1,0);$('jr').onclick=()=>jog(1,0);
+$('home').onclick=()=>moveTo(0,0);
+$('setorg').onclick=()=>{org=head.slice();compute();say(`Awal potong diset ke ${fmt(org[0])} × ${fmt(org[1])} mm dari Origin mesin.`)};
+$('resync').onclick=()=>{org=[0,0];head=[0,0];inited=false;compute();say('Posisi di app disamakan dengan Origin mesin.')};
+$('frame').onclick=()=>{clearTimeout(timer);compute();if(!job||job.block)return;const b=bounds(job.paths.map(p=>({pts:p.pts}))),x=b.x+b.w,y=b.y+b.h;
+  transmit(toHPGL([[[b.x,b.y],[x,b.y],[x,y],[b.x,y],[b.x,b.y]]],{...job.o,up:true}),'Pisau mengelilingi batas desain, lalu kembali ke awal potong.')};
+$('test').onclick=()=>transmit(testCmds());
+$('send').onclick=()=>{clearTimeout(timer);compute();if(job&&!job.block)transmit(job.cmds)};
+$('stop').onclick=()=>{cancel=true;writer?.abort().catch(()=>{});halt()};
+$('save').onclick=()=>{clearTimeout(timer);compute();if(!job)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([job.cmds.map(c=>c.s).join('')],{type:'application/octet-stream'}));a.download='potong.plt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+navigator.serial?.addEventListener('disconnect',e=>{if(e.target===port){port=null;inited=false;head=[0,0];org=[0,0];cancel=busy;buttons();say('Kabel mesin terlepas.',true)}});
+navigator.usb?.addEventListener('disconnect',e=>{if(port?.dev&&e.device===port.dev){port=null;inited=false;head=[0,0];org=[0,0];if(busy){cancel=true;halt()}buttons();say('Kabel mesin terlepas.',true)}});
+addEventListener('resize',draw);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+compute();
+</script>
+</body>
+</html>

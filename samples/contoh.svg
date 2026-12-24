@@ -1,0 +1,2 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 200 100"><defs><rect id="r" width="20" height="20"/></defs>
+<circle cx="50" cy="50" r="40"/><g transform="translate(100 10) scale(2)"><rect width="40" height="40" rx="4"/><path d="M10 10h20v20h-20zM35 5a2 2 0 01-2 2 2 2 0 11 2-2z"/></g><use href="#r" x="40" y="40"/><text>hi</text><path onclick="x()" d="M0 0C10 0 10 10 0 10S-0 10 0 0"/></svg>

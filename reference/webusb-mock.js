@@ -1,0 +1,5 @@
+// Mesin tiruan untuk tes browser. Pasang sebelum halaman dimuat (Playwright: page.addInitScript).
+// window.o = data yang diterima, window.ctl = control transfer,
+// window.stall = true: mesin berhenti menerima data, window.cls = kelas antarmuka USB (7 = printer).
+window.o=[];window.ctl=[];window.stall=false;window.cls=7;const d={productName:'STM32 USB DEVICE',async open(){},configuration:null,configurations:[{configurationValue:1}],async selectConfiguration(){this.configuration={interfaces:[{interfaceNumber:0,alternates:[{alternateSetting:0,interfaceClass:cls,interfaceSubclass:1,interfaceProtocol:2,endpoints:[{type:'bulk',direction:'in',endpointNumber:1},{type:cls==3?'interrupt':'bulk',direction:'out',endpointNumber:2}]}]}]}},async claimInterface(){},async controlTransferOut(a){ctl.push(a.request)},async close(){this.configuration=null},async transferOut(e,b){if(stall)return new Promise(()=>{});o.push(new TextDecoder().decode(b));return{status:'ok',bytesWritten:b.length}}};
+Object.defineProperty(navigator,'usb',{value:{requestDevice:async()=>d,addEventListener(){}}});
