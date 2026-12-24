@@ -6,7 +6,9 @@ import { formatLength } from './text';
 interface PreviewProps {
   job: Job | null;
   unit: LengthUnit;
-  areaWidth: number;
+  /** How far the head can go from the machine origin. */
+  reach: number;
+  materialWidth: number;
   margin: number;
   origin: Point;
   /** null while no machine is connected. */
@@ -60,10 +62,13 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
 
   const usableW = w - RULER - EDGE;
   const usableH = h - RULER - EDGE;
-  let [viewW, viewH] = [p.areaWidth, 0];
+  const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
+  let [viewW, viewH] = [p.reach, 0];
   if (p.job) {
     const b = bounds(p.job.paths);
-    viewW = Math.max(40, p.origin[0] + b.x + b.w + p.margin + 5, (p.head?.[0] ?? 0) + 10);
+    // Material narrower than the machine is shown whole; a full roll would make the design tiny.
+    const material = materialEnd < p.reach ? materialEnd + 5 : 0;
+    viewW = Math.max(40, material, p.origin[0] + b.x + b.w + p.margin + 5, (p.head?.[0] ?? 0) + 10);
     viewH = Math.max(40, p.origin[1] + b.y + b.h + p.margin + 5, (p.head?.[1] ?? 0) + 10);
   }
   const s = viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW;
@@ -71,13 +76,15 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
   const toY = (along: number) => (p.frontView ? h - RULER - along * s : RULER + along * s);
   const farY = p.frontView ? 0 : h;
 
-  // Material: only as wide as the machine can cut.
-  const edge = Math.min(p.areaWidth, (w - RULER) / s);
+  // The grid covers what the head can reach, the white part is the material.
+  const visible = (w - RULER) / s;
+  const edge = Math.min(p.reach, visible);
+  const [matFrom, matTo] = [toX(p.origin[0]), toX(Math.min(materialEnd, visible))];
   g.fillStyle = color('--mat');
   g.fillRect(
-    Math.min(toX(0), toX(edge)),
+    Math.min(matFrom, matTo),
     Math.min(toY(0), farY),
-    Math.abs(toX(edge) - toX(0)),
+    Math.abs(matTo - matFrom),
     Math.abs(farY - toY(0)),
   );
 
@@ -108,7 +115,7 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
     p.frontView ? h - RULER / 2 : RULER / 2,
   );
   g.stroke();
-  if (edge === p.areaWidth) {
+  if (edge === p.reach) {
     g.strokeStyle = color('--mute');
     g.beginPath();
     line(toX(edge), toY(0), toX(edge), farY);

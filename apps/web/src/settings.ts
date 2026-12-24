@@ -3,8 +3,9 @@ import type { Pacing } from '@jinka/transport';
 
 export type LengthUnit = 'mm' | 'cm';
 
-/** Reach of the head on this machine: from 9.5 to 69 cm on its ruler (docs/HARDWARE.md). */
-export const MAX_AREA_MM = 595;
+/** Read on the ruler of this machine (docs/HARDWARE.md): the blade goes from 9.5 cm to 69 cm. */
+export const RULER_ZERO_MM = 95;
+export const RULER_END_MM = 690;
 
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {
@@ -12,7 +13,10 @@ export const DEFAULT_SETTINGS = {
   margin: 5,
   offset: 0.25,
   overcut: 1,
-  areaWidth: MAX_AREA_MM,
+  /** Counted from where cutting starts. */
+  materialWidth: RULER_END_MM - RULER_ZERO_MM,
+  /** Where the blade was on the machine ruler when Origin was set. */
+  originRuler: RULER_ZERO_MM,
   controlOn: false,
   speed: 100,
   force: 60,
@@ -54,11 +58,7 @@ export function loadSettings(): Settings {
     const valid = Object.entries(DEFAULT_SETTINGS).filter(
       ([key, value]) => typeof saved[key] === typeof value,
     );
-    const settings: Settings = {
-      ...DEFAULT_SETTINGS,
-      ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])),
-    };
-    return { ...settings, areaWidth: Math.min(settings.areaWidth, MAX_AREA_MM) };
+    return { ...DEFAULT_SETTINGS, ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])) };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -72,13 +72,16 @@ export function saveSettings(settings: Settings) {
   }
 }
 
+/** How far the head can go from the machine origin. */
+export const reachOf = (s: Settings) => RULER_END_MM - Math.max(RULER_ZERO_MM, s.originRuler);
+
 export const toMachine = (s: Settings): Machine => ({
   unitX: s.unitX,
   unitY: s.unitY,
   feedAxis: s.feedAxis,
   language: s.language,
   init: s.init.trim(),
-  areaWidth: s.areaWidth,
+  areaWidth: reachOf(s),
 });
 
 export const toJobOptions = (s: Settings, p: Placement, origin: Point): JobOptions => ({
@@ -88,7 +91,8 @@ export const toJobOptions = (s: Settings, p: Placement, origin: Point): JobOptio
   offset: s.offset,
   overcut: s.overcut,
   origin,
-  machine: toMachine(s),
+  // The head may move beside the material, but cutting must stay on it.
+  machine: { ...toMachine(s), areaWidth: Math.min(reachOf(s), origin[0] + s.materialWidth) },
   control: s.controlOn ? { speed: s.speed, force: s.force, speedUnit: s.speedUnit } : undefined,
 });
 

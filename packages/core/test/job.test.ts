@@ -134,6 +134,13 @@ test('rotate 0 looks upright from the machine front', () => {
   ]);
 });
 
+test('copies wrap within what is left beside a moved origin', () => {
+  // v1 counted columns over the full width, so moving the origin blocked the job.
+  const job = buildJob(samplePaths, { ...defaults, copies: 6, origin: [400, 0] });
+  expect(job.problem).toBeUndefined();
+  expect(bounds(job.paths).w).toBeCloseTo(2 * 92.2 + 3, 1);
+});
+
 test('job statistics', () => {
   const line = [
     {

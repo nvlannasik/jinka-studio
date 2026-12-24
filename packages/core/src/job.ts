@@ -22,7 +22,7 @@ export interface Job {
 }
 
 export function buildJob(design: Path[], o: JobOptions): Job {
-  const paths = layout(design, o, o.machine.areaWidth);
+  const paths = layout(design, o, o.machine.areaWidth - o.origin[0]);
   const toolpaths = paths.map((p) => toolpath(p, o.offset, o.overcut)).filter((t) => t.length > 1);
 
   let [cutLength, travelLength, feedLength] = [0, 0, 0];

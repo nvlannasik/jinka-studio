@@ -29,6 +29,7 @@ import { Preview } from './Preview';
 import {
   loadSettings,
   type Placement,
+  reachOf,
   type Settings,
   saveSettings,
   toJobOptions,
@@ -111,6 +112,8 @@ export function App() {
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
+  const reach = reachOf(settings);
+  const widthLimit = settings.materialWidth <= reach - machine.origin[0] ? 'material' : 'machine';
 
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
@@ -192,7 +195,7 @@ export function App() {
       send(encode([shape], options), done);
     } catch (e) {
       if (!(e instanceof EncodeError)) throw e;
-      say(explainProblem(e, unit), true);
+      say(explainProblem(e, unit, widthLimit), true);
     }
   }
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
@@ -256,7 +259,8 @@ export function App() {
           <Preview
             unit={unit}
             job={job}
-            areaWidth={settings.areaWidth}
+            reach={reach}
+            materialWidth={settings.materialWidth}
             margin={settings.margin}
             origin={machine.origin}
             head={machine.connected ? machine.head : null}
@@ -327,7 +331,7 @@ export function App() {
               </div>
             </dl>
           )}
-          {job?.problem && <p className="problem">{explainProblem(job.problem, unit)}</p>}
+          {job?.problem && <p className="problem">{explainProblem(job.problem, unit, widthLimit)}</p>}
           {notes.map((note) => (
             <p key={note} className="note">
               {note}

@@ -7,12 +7,14 @@ export const format = (n: number, digits = 1) => n.toLocaleString('id-ID', { max
 export const mmPer = (unit: LengthUnit) => (unit === 'mm' ? 1 : 10);
 export const formatLength = (mm: number, unit: LengthUnit) => format(mm / mmPer(unit), 2);
 
-export function explainProblem(e: EncodeError, unit: LengthUnit): string {
+export function explainProblem(e: EncodeError, unit: LengthUnit, widthLimit: 'material' | 'machine'): string {
   switch (e.code) {
     case 'before-origin':
-      return `Ada garis sebelum titik nol. Tambah jarak dari titik nol, misalnya jadi ${formatLength(5, unit)} ${unit}.`;
+      return `Ada garis sebelum tepi bahan. Tambah jarak dari tepi bahan, misalnya jadi ${formatLength(5, unit)} ${unit}.`;
     case 'beyond-width':
-      return 'Desain melewati area potong. Kecilkan, putar, atau geser awal potong.';
+      return widthLimit === 'material'
+        ? 'Desain lebih lebar dari bahan. Kecilkan, putar, atau periksa lebar bahan.'
+        : 'Desain melewati jangkauan mesin di sisi kiri. Kecilkan, putar, atau geser awal potong ke kanan.';
     case 'beyond-length':
       return 'Desain melewati batas 5 meter di arah gulungan. Kurangi jumlahnya.';
     case 'invalid-number':

@@ -20,7 +20,7 @@ export interface LayoutOptions {
  * Seen from the front the machine origin is at the bottom right, across grows to the left and along grows up.
  * An upright document (x right, y down) is therefore turned by 180 degrees, which v1 did not do.
  */
-export function layout(design: Path[], o: LayoutOptions, areaWidth: number): Path[] {
+export function layout(design: Path[], o: LayoutOptions, availableWidth: number): Path[] {
   const box = bounds(design);
   const sx = o.width / (box.w || 1);
   const sy = o.height / (box.h || 1);
@@ -43,7 +43,7 @@ export function layout(design: Path[], o: LayoutOptions, areaWidth: number): Pat
     .map((item) => item.path);
 
   const [w, h] = turn % 180 ? [o.height, o.width] : [o.width, o.height];
-  const columns = Math.max(1, Math.floor((areaWidth - o.margin + o.gap + 1e-6) / (w + o.gap)));
+  const columns = Math.max(1, Math.floor((availableWidth - o.margin + o.gap + 1e-6) / (w + o.gap)));
   return Array.from({ length: o.copies }, (_, i) => {
     const dx = o.margin + (i % columns) * (w + o.gap);
     const dy = o.margin + Math.floor(i / columns) * (h + o.gap);

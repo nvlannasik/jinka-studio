@@ -1,6 +1,6 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
-import { type Change, MAX_AREA_MM, type Placement, type Settings } from './settings';
+import { type Change, type Placement, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
 
 interface InspectorProps {
   settings: Settings;
@@ -81,6 +81,40 @@ export function Inspector(props: InspectorProps) {
       </section>
 
       <section>
+        <h2>Bahan</h2>
+        <div className="grid">
+          <LengthField
+            unit={s.displayUnit}
+            label="Lebar bahan"
+            value={s.materialWidth}
+            min={10}
+            max={RULER_END_MM - RULER_ZERO_MM}
+            onChange={(materialWidth) => set({ materialWidth })}
+          />
+          <LengthField
+            unit={s.displayUnit}
+            label="Jarak dari tepi bahan"
+            value={s.margin}
+            min={0}
+            max={500}
+            onChange={(margin) => set({ margin })}
+          />
+        </div>
+        <LengthField
+          unit={s.displayUnit}
+          label="Origin di penggaris mesin"
+          value={s.originRuler}
+          min={RULER_ZERO_MM}
+          max={RULER_END_MM - 10}
+          onChange={(originRuler) => set({ originRuler })}
+        />
+        <p className="hint">
+          Tepi kanan bahan dihitung dari awal potong. Jika Origin ditekan saat pisau tidak di ujung kanan, isi
+          angka penggaris di posisi pisau itu.
+        </p>
+      </section>
+
+      <section>
         <h2>Susunan</h2>
         <div className="grid">
           <NumberField
@@ -99,27 +133,7 @@ export function Inspector(props: InspectorProps) {
             max={500}
             onChange={(gap) => set({ gap })}
           />
-          <LengthField
-            unit={s.displayUnit}
-            label="Jarak dari titik nol"
-            value={s.margin}
-            min={0}
-            max={500}
-            onChange={(margin) => set({ margin })}
-          />
-          <LengthField
-            unit={s.displayUnit}
-            label="Lebar area potong"
-            value={s.areaWidth}
-            min={50}
-            max={MAX_AREA_MM}
-            onChange={(areaWidth) => set({ areaWidth })}
-          />
         </div>
-        <p className="hint">
-          Lebar area dihitung dari Origin. Jika Origin tidak di ujung kanan: 69 cm dikurangi angka penggaris
-          mesin di posisi pisau.
-        </p>
       </section>
 
       <section>

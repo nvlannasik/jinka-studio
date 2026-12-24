@@ -93,9 +93,9 @@ test('the unit can be switched, changes nothing in the job, and is remembered', 
   await expect(page.getByText('0,5 × 0 mm')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel('Lebar area potong')).toHaveValue('595');
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('595');
   await page.getByLabel('Satuan', { exact: true }).selectOption('cm');
-  await expect(page.getByLabel('Lebar area potong')).toHaveValue('59.5');
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('59.5');
 });
 
 test('cutting starts from the chosen position, and framing keeps the blade up', async ({ page }) => {
@@ -115,30 +115,64 @@ test('a job outside the cutting area cannot be sent', async ({ page }) => {
   await openSample(page);
   await connect(page);
   await page.getByLabel('Lebar', { exact: true }).fill('70');
-  await expect(page.getByText('melewati area potong')).toBeVisible();
+  await expect(page.getByText('lebih lebar dari bahan')).toBeVisible();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
   await expect(button(page, 'Keliling desain')).toBeDisabled();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
   await page.getByLabel('Lebar', { exact: true }).fill('9.22');
   // Turned around, a sharp corner lies at zero and the blade offset would cross it.
   await page.getByRole('radio', { name: '180°' }).check();
-  await page.getByLabel('Jarak dari titik nol').fill('0');
-  await expect(page.getByText('sebelum titik nol')).toBeVisible();
+  await page.getByLabel('Jarak dari tepi bahan').fill('0');
+  await expect(page.getByText('sebelum tepi bahan')).toBeVisible();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
   expect(await received(page)).toBe('');
 });
 
-test('the cutting width never exceeds what the head can reach', async ({ page }) => {
-  // 63 cm was the default before the machine was measured, so browsers may still have it stored.
-  await page.evaluate(() => localStorage.setItem('jinka-studio', JSON.stringify({ areaWidth: 630, gap: 7 })));
-  await page.reload();
-  const area = page.getByLabel('Lebar area potong');
-  await expect(area).toHaveValue('59.5');
-  await expect(page.getByLabel('Jarak antar-stiker')).toHaveValue('0.7');
-  await area.fill('63');
-  await expect(area).toHaveAttribute('aria-invalid', 'true');
-  await area.blur();
-  await expect(area).toHaveValue('59.5');
+test('narrow material wraps the copies and limits the design', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar bahan').fill('21');
+  await page.getByLabel('Jumlah').fill('3');
+  const download = page.waitForEvent('download');
+  await button(page, 'Unduh .plt').click();
+  const plt = readFileSync(await (await download).path(), 'utf8');
+  const across = [...plt.matchAll(/P[UD]\d+,(\d+)/g)].map((m) => Number(m[1]) / 40);
+  expect(Math.max(...across)).toBeLessThanOrEqual(210);
+  expect(Math.max(...across)).toBeGreaterThan(180);
+
+  await page.getByLabel('Lebar', { exact: true }).fill('21');
+  await expect(page.getByText('lebih lebar dari bahan')).toBeVisible();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+});
+
+test('the machine reach is shorter when Origin was set further along its ruler', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar', { exact: true }).fill('35');
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await page.getByLabel('Origin di penggaris mesin').fill('40');
+  await expect(page.getByText('melewati jangkauan mesin')).toBeVisible();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+});
+
+test('the blade can be moved past the material, but not past the machine reach', async ({ page }) => {
+  await page.getByLabel('Lebar bahan').fill('5');
+  await page.getByLabel('Origin di penggaris mesin').fill('61');
+  await connect(page);
+  await page.getByLabel('Langkah geser').selectOption('5 cm');
+  await button(page, 'Geser ke kiri').click();
+  await expect(page.getByText('5 × 0 cm')).toBeVisible();
+  await button(page, 'Geser ke kiri').click();
+  await expect(page.getByText('8 × 0 cm')).toBeVisible();
+  await expect.poll(() => received(page)).toBe('IN;PU0,2000;PU0,3200;');
+});
+
+test('material width counts from where cutting starts', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar bahan').fill('12');
+  await connect(page);
+  await page.getByLabel('Langkah geser').selectOption('5 cm');
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Mulai potong dari sini').click();
+  await expect(button(page, 'Potong sekarang')).toBeEnabled();
 });
 
 test('stop works while the machine is not reading', async ({ page }) => {
