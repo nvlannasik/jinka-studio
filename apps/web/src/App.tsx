@@ -26,6 +26,17 @@ import {
   type SessionEvent,
   SLOWDOWN,
 } from '@jinka/transport';
+import {
+  ImageDown,
+  Info as InfoIcon,
+  Layers,
+  OctagonX,
+  Scissors,
+  Shapes,
+  SlidersHorizontal,
+  TriangleAlert,
+} from 'lucide-react';
+import { Tabs } from 'radix-ui';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadCurrent, saveCurrent } from './autosave';
 import { ImagePanel } from './ImagePanel';
@@ -55,13 +66,16 @@ import {
   toPacing,
 } from './settings';
 import { TextPanel } from './TextPanel';
+import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 import { nameOf, useDesign } from './useDesign';
 
-const VIEWS = [
-  ['material', 'Bahan'],
-  ['machine', 'Mesin 3D'],
+const TABS = [
+  ['object', 'Objek', Shapes],
+  ['material', 'Bahan', Layers],
+  ['machine', 'Mesin', SlidersHorizontal],
 ] as const;
+type Tab = (typeof TABS)[number][0];
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
@@ -70,7 +84,8 @@ export function App() {
     text: 'Tambah gambar atau teks, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
   });
-  const [view, setView] = useState<(typeof VIEWS)[number][0]>('material');
+  const [view, setView] = useState<View>('material');
+  const [tab, setTab] = useState<Tab>('object');
   const [progress, setProgress] = useState(0);
   /** Length of the design that was just cut, until the next one starts behind it. */
   const [cutLength, setCutLength] = useState(0);
@@ -272,7 +287,10 @@ export function App() {
 
   /** Width left for objects, from the margin to the end of the material or the reach of the head. */
   const room = Math.min(settings.materialWidth, reach - machine.origin[0]) - settings.margin;
-  const addText = () => design.addText(settings.gap, room).catch(fail);
+  const addText = () => {
+    setTab('object');
+    return design.addText(settings.gap, room).catch(fail);
+  };
 
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
@@ -284,6 +302,7 @@ export function App() {
         return say('Proyek dibuka. Klik Urungkan untuk kembali ke desain sebelumnya.');
       }
       if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+        setTab('object');
         await design.addImage(file.name, new Uint8Array(await file.arrayBuffer()), settings.gap, room);
         return say('Gambar ditambahkan. Periksa garis potong dan ukurannya sebelum memotong.');
       }
@@ -291,6 +310,7 @@ export function App() {
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
       const box = bounds(paths);
       if (box.w <= 0 && box.h <= 0) throw new Error('Desain kosong.');
+      setTab('object');
       design.addSvg(file.name, { paths, notes }, settings.gap, room);
       say('SVG ditambahkan. Periksa ukurannya sebelum memotong.');
     } catch (e) {
@@ -454,80 +474,60 @@ export function App() {
 
   return (
     <div className="app">
-      <header>
-        <h1>Jinka Studio</h1>
-        <div className="group">
-          <button
-            type="button"
-            disabled={machine.busy || !objects.length}
-            onClick={() => {
-              design.clear();
-              say('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.');
-            }}
-          >
-            Baru
-          </button>
-          <button type="button" disabled={machine.busy} onClick={() => projectInput.current?.click()}>
-            Buka
-          </button>
-          <button type="button" disabled={!objects.length} onClick={save}>
-            Simpan
-          </button>
-        </div>
-        <input
-          ref={projectInput}
-          data-testid="project-file"
-          type="file"
-          accept=".jinka"
-          hidden
-          onChange={(e) => {
-            openFile(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <button type="button" disabled={machine.busy} onClick={() => fileInput.current?.click()}>
-          Tambah gambar
-        </button>
-        <button type="button" disabled={machine.busy} onClick={addText}>
-          Tambah teks
-        </button>
-        <div className="group">
-          <button type="button" disabled={!design.canUndo} onClick={undo}>
-            Urungkan
-          </button>
-          <button type="button" disabled={!design.canRedo} onClick={redo}>
-            Ulangi
-          </button>
-        </div>
-        <input
-          ref={fileInput}
-          data-testid="file"
-          type="file"
-          accept=".svg,.png,.jpg,.jpeg,.webp"
-          hidden
-          onChange={(e) => {
-            openFile(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <button
-          type="button"
-          className="theme"
-          onClick={() => changeSettings({ theme: isDark ? 'light' : 'dark' })}
-        >
-          {isDark ? 'Tema terang' : 'Tema gelap'}
-        </button>
-        <span className="connection" data-on={machine.connected}>
-          {!machine.connected
-            ? 'Belum terhubung'
-            : settings.link === 'simulator'
-              ? 'Simulasi'
-              : 'Mesin terhubung'}
-        </span>
-        <button type="button" disabled={machine.busy} onClick={machine.connected ? disconnect : connect}>
-          {machine.connected ? 'Putuskan' : 'Hubungkan mesin'}
-        </button>
-      </header>
+      <TopBar
+        view={view}
+        onView={setView}
+        isEmpty={!objects.length}
+        busy={machine.busy}
+        connected={machine.connected}
+        isSimulator={settings.link === 'simulator'}
+        isDark={isDark}
+        onNew={() => {
+          design.clear();
+          say('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.');
+        }}
+        onOpen={() => projectInput.current?.click()}
+        onSave={save}
+        onUndo={design.canUndo ? undo : undefined}
+        onRedo={design.canRedo ? redo : undefined}
+        onTheme={() => changeSettings({ theme: isDark ? 'light' : 'dark' })}
+        onConnect={machine.connected ? disconnect : connect}
+      />
+      <input
+        ref={projectInput}
+        data-testid="project-file"
+        type="file"
+        accept=".jinka"
+        hidden
+        onChange={(e) => {
+          openFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={fileInput}
+        data-testid="file"
+        type="file"
+        accept=".svg,.png,.jpg,.jpeg,.webp"
+        hidden
+        onChange={(e) => {
+          openFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+
+      <ObjectList
+        design={design}
+        unit={unit}
+        onUnit={(displayUnit) => changeSettings({ displayUnit })}
+        busy={machine.busy}
+        onAddImage={() => fileInput.current?.click()}
+        onAddText={addText}
+        onSelect={(id) => {
+          design.select(id);
+          setTab('object');
+        }}
+      />
 
       <main
         data-dragging={dragging}
@@ -542,7 +542,7 @@ export function App() {
           openFile(e.dataTransfer.files[0]);
         }}
       >
-        <div className="stage">
+        <div className="stage" data-view={view}>
           {view === 'machine' ? (
             <MachineView
               {...shown}
@@ -563,20 +563,12 @@ export function App() {
               marks={marks}
             />
           )}
-          <fieldset className="segments views">
-            <legend className="hidden">Tampilan</legend>
-            {VIEWS.map(([id, name]) => (
-              <label key={id}>
-                <input type="radio" name="view" checked={view === id} onChange={() => setView(id)} />
-                <span>{name}</span>
-              </label>
-            ))}
-          </fieldset>
           {!objects.length && view === 'material' && (
             <div className="empty">
+              <ImageDown size={40} strokeWidth={1.5} aria-hidden="true" />
               <p>Jatuhkan SVG, PNG, atau JPG di sini</p>
               <div className="pair">
-                <button type="button" onClick={() => fileInput.current?.click()}>
+                <button type="button" className="strong" onClick={() => fileInput.current?.click()}>
                   Pilih file
                 </button>
                 <button type="button" onClick={addText}>
@@ -586,7 +578,12 @@ export function App() {
             </div>
           )}
           <p role="status" data-bad={status.bad}>
-            {status.text}
+            {status.bad ? (
+              <TriangleAlert size={17} aria-hidden="true" />
+            ) : (
+              <InfoIcon size={17} aria-hidden="true" />
+            )}
+            <span>{status.text}</span>
           </p>
         </div>
         {machine.connected && (
@@ -616,54 +613,66 @@ export function App() {
       </main>
 
       <aside>
-        <div className="settings">
-          {objects.length > 0 && <ObjectList design={design} />}
-          {selected?.image && (
-            <ImagePanel
-              key={selected.id}
-              id={selected.id}
-              spec={selected.image}
-              onSaveSvg={() => {
-                if (!selected.paths.length) return say('Belum ada garis potong untuk disimpan.', true);
-                download(
-                  toSvg(selected.paths, selected.width / selected.box.w),
-                  'image/svg+xml',
-                  'svg',
-                  selected,
-                );
-                say('Garis potong gambar ini disimpan sebagai SVG.');
-              }}
+        <Tabs.Root className="tabs" value={tab} onValueChange={(value) => setTab(value as Tab)}>
+          <Tabs.List className="tablist" aria-label="Setelan">
+            {TABS.map(([id, name, Icon]) => (
+              <Tabs.Trigger key={id} value={id}>
+                <Icon size={16} aria-hidden="true" />
+                {name}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <Tabs.Content key={tab} className="settings" value={tab} tabIndex={-1}>
+            {tab === 'object' && selected?.image && (
+              <ImagePanel
+                key={selected.id}
+                id={selected.id}
+                spec={selected.image}
+                onSaveSvg={() => {
+                  if (!selected.paths.length) return say('Belum ada garis potong untuk disimpan.', true);
+                  download(
+                    toSvg(selected.paths, selected.width / selected.box.w),
+                    'image/svg+xml',
+                    'svg',
+                    selected,
+                  );
+                  say('Garis potong gambar ini disimpan sebagai SVG.');
+                }}
+                design={design}
+                unit={unit}
+              />
+            )}
+            {tab === 'object' && selected?.text && (
+              <TextPanel
+                key={selected.id}
+                id={selected.id}
+                spec={selected.text.spec}
+                design={design}
+                onError={fail}
+              />
+            )}
+            <Inspector
+              tab={tab}
+              settings={settings}
+              onSettings={changeSettings}
               design={design}
-              unit={unit}
+              connected={machine.connected}
+              clamps={clamps}
+              onArrange={arrange}
             />
-          )}
-          {selected?.text && (
-            <TextPanel
-              key={selected.id}
-              id={selected.id}
-              spec={selected.text.spec}
-              design={design}
-              onError={fail}
-            />
-          )}
-          <Inspector
-            settings={settings}
-            onSettings={changeSettings}
-            design={design}
-            connected={machine.connected}
-            clamps={clamps}
-            onArrange={arrange}
-          />
-          <PrintCut
-            settings={settings}
-            onSettings={changeSettings}
-            problem={printProblem}
-            onPrint={() => {
-              setPrintedFrom(printable);
-              setPrinting(job);
-            }}
-          />
-        </div>
+            {tab === 'material' && (
+              <PrintCut
+                settings={settings}
+                onSettings={changeSettings}
+                problem={printProblem}
+                onPrint={() => {
+                  setPrintedFrom(printable);
+                  setPrinting(job);
+                }}
+              />
+            )}
+          </Tabs.Content>
+        </Tabs.Root>
         <footer>
           {job && (
             <dl className="stats">
@@ -753,6 +762,7 @@ export function App() {
             <>
               <progress max={1} value={progress} aria-label="Data terkirim" />
               <button type="button" className="stop" onClick={() => session.stop()}>
+                <OctagonX size={19} aria-hidden="true" />
                 Stop kirim
               </button>
               <p className="hint">
@@ -768,6 +778,7 @@ export function App() {
                 disabled={!canCut}
                 onClick={() => canCut && send(job.commands, sent, isPrinted ? 0 : job.feedLength)}
               >
+                <Scissors size={19} aria-hidden="true" />
                 Potong sekarang
               </button>
               {machine.connected && cutLength > 0 && (

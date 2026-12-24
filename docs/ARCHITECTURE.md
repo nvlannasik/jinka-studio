@@ -48,6 +48,9 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Desain terakhir disimpan otomatis di IndexedDB (`autosave.ts`) dan diperiksa dengan cara yang sama saat dimuat.
 
 ## Tampilan (Fase 1)
+- Kiri: tambah dan daftar objek. Tengah: bahan atau mesin 3D, dan panel gerak pisau saat terhubung. Kanan: setelan dalam tab Objek, Bahan, dan Mesin. Peringatan dan tombol potong ada di bawah tab, jadi selalu terlihat.
+- `radix-ui` untuk tab, tooltip, dan popover; `lucide-react` untuk ikon. CSS tetap ditulis sendiri di `styles.css` dengan warna sebagai custom property, yang juga dibaca oleh canvas.
+- Magenta (`--blade`) hanya untuk garis potong dan tombol yang membuat pisau memotong.
 - `Preview` (bahan, untuk menyusun) dan `MachineView` (mesin 3D) memakai `useObjectCanvas` untuk memilih dan menggeser objek.
 - Ukur lewat sudut dan snap dihitung di `core/arrange.ts` (`cornerScale`, `snap`). Putaran hanya kelipatan 90 derajat, seperti v1. Gagang ukur dan putar hanya ada di `Preview`.
 - 3D digambar di canvas biasa. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, jadi tidak perlu library 3D.

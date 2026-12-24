@@ -119,6 +119,22 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
   const [matFrom, matTo] = [toX(p.origin[0]), toX(Math.min(materialEnd, visible))];
   const matBottom = toY(p.origin[1]);
   const matTop = p.materialLength === null ? farY : toY(p.origin[1] + p.materialLength);
+  const line = (x0: number, y0: number, x1: number, y1: number) => {
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+  };
+  const step = STEPS.find((v) => v * s >= 44) ?? 500;
+  /** The same lines on the cutting mat and, in another color, on the material. */
+  const grid = (name: string) => {
+    g.lineWidth = 1;
+    g.strokeStyle = color(name);
+    g.beginPath();
+    for (let u = 0; u <= edge; u += step) line(toX(u), toY(from), toX(u), farY);
+    for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step)
+      line(toX(0), toY(v), toX(edge), toY(v));
+    g.stroke();
+  };
+  grid('--desk-grid');
   g.fillStyle = color('--mat');
   g.fillRect(
     Math.min(matFrom, matTo),
@@ -168,35 +184,33 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.restore();
   }
 
-  const line = (x0: number, y0: number, x1: number, y1: number) => {
-    g.moveTo(x0, y0);
-    g.lineTo(x1, y1);
-  };
-  const step = STEPS.find((v) => v * s >= 44) ?? 500;
+  g.save();
+  g.beginPath();
+  g.rect(
+    Math.min(matFrom, matTo),
+    Math.min(matBottom, matTop),
+    Math.abs(matTo - matFrom),
+    Math.abs(matTop - matBottom),
+  );
+  g.clip();
+  grid('--mat-grid');
+  g.restore();
+
   g.font = `500 11px ${font}`;
   g.textBaseline = 'middle';
-  g.lineWidth = 1;
-  g.strokeStyle = color('--mat-grid');
-  g.fillStyle = color('--mute');
-  g.beginPath();
-  for (let u = 0; u <= edge; u += step) {
-    line(toX(u), toY(from), toX(u), farY);
-    g.textAlign = 'center';
+  g.textAlign = 'center';
+  g.fillStyle = color('--desk-ink');
+  for (let u = 0; u <= edge; u += step)
     g.fillText(formatLength(u, p.unit), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
-  }
-  for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step) {
-    line(toX(0), toY(v), toX(edge), toY(v));
-    g.textAlign = 'center';
+  for (let v = Math.ceil(from / step) * step; RULER + (v - from) * s <= h; v += step)
     if (v > from) g.fillText(formatLength(v, p.unit), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
-  }
   g.fillText(
     p.unit,
     p.frontView ? w - RULER / 2 + 2 : RULER / 2 - 2,
     p.frontView ? h - RULER / 2 : RULER / 2,
   );
-  g.stroke();
   if (edge === p.reach) {
-    g.strokeStyle = color('--mute');
+    g.strokeStyle = color('--desk-ink');
     g.beginPath();
     line(toX(edge), toY(from), toX(edge), farY);
     g.stroke();
@@ -215,10 +229,16 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.stroke();
     g.setLineDash([]);
 
-    g.strokeStyle = color('--blade');
-    g.lineWidth = 1.75;
     g.lineJoin = 'round';
-    for (const path of p.job.paths) stroke(g, path, at);
+    // A light edge first: beside the material the line would be lost on the mat.
+    for (const [name, width] of [
+      ['--mat', 4],
+      ['--blade', 1.75],
+    ] as const) {
+      g.strokeStyle = color(name);
+      g.lineWidth = width;
+      for (const path of p.job.paths) stroke(g, path, at);
+    }
   }
 
   g.strokeStyle = color('--ink');
@@ -285,6 +305,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     line(x - 13, y, x + 13, y);
     line(x, y - 13, x, y + 13);
     g.stroke();
+    g.fillStyle = color('--desk-ink');
     g.fillRect(x - 9, toY(from) - (p.frontView ? 0 : 4), 18, 4);
     g.fillRect(toX(0) - (p.frontView ? 0 : 4), y - 9, 4, 18);
   }

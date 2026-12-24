@@ -37,8 +37,8 @@ export function Calibration({
   }
 
   return (
-    <fieldset className="calibration">
-      <legend>Kalibrasi ukuran</legend>
+    <div className="calibration">
+      <h2>Kalibrasi ukuran</h2>
       <p className="hint">
         Potong “Tes kotak {formatLength(TEST_BOX_MM, 'cm')} cm”, lalu ukur kotaknya. Kaki panjang huruf F di
         dalamnya searah gulungan.
@@ -69,6 +69,6 @@ export function Calibration({
           {done}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }

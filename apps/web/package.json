@@ -10,10 +10,12 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@jinka/core": "workspace:*",
     "@jinka/text": "workspace:*",
     "@jinka/transport": "workspace:*",
+    "lucide-react": "^1.96.0",
+    "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

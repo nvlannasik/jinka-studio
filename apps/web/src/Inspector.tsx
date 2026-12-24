@@ -1,4 +1,5 @@
 import type { Rotation } from '@jinka/core';
+import { MousePointerClick, Paperclip } from 'lucide-react';
 import { Calibration } from './Calibration';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
@@ -15,6 +16,7 @@ import { format, formatLength } from './text';
 import type { Design } from './useDesign';
 
 interface InspectorProps {
+  tab: 'object' | 'material' | 'machine';
   settings: Settings;
   onSettings: Change<Settings>;
   design: Design;
@@ -30,6 +32,7 @@ const CUSTOM = 'Ukuran sendiri';
 const list = new Intl.ListFormat('id-ID');
 
 export function Inspector({
+  tab,
   settings: s,
   onSettings: set,
   design,
@@ -47,435 +50,457 @@ export function Inspector({
   const size = (mm: number) => formatLength(mm, s.displayUnit);
   return (
     <>
-      <section>
-        <div className="heading">
-          <h2>Ukuran dan posisi</h2>
-          <Info topic="Ukuran">
-            <p>
-              Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar.
-              Perbandingannya terkunci.
-            </p>
-            <p>
-              Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung di
-              pratinjau.
-            </p>
-          </Info>
-          <SelectField
-            label="Satuan"
-            value={s.displayUnit}
-            onChange={(displayUnit) => set({ displayUnit })}
-            options={[
-              ['cm', 'cm'],
-              ['mm', 'mm'],
-            ]}
-          />
-        </div>
-        <div className="grid">
-          <LengthField
-            unit={s.displayUnit}
-            label="Lebar"
-            value={p?.width ?? 0}
-            min={0.1}
-            max={5000}
-            disabled={!p}
-            onChange={(mm) => design.resize(id, 'width', mm)}
-          />
-          <LengthField
-            unit={s.displayUnit}
-            label="Tinggi"
-            value={p?.height ?? 0}
-            min={0.1}
-            max={5000}
-            disabled={!p}
-            onChange={(mm) => design.resize(id, 'height', mm)}
-          />
-        </div>
-        <fieldset className="segments" disabled={!p}>
-          <legend>Putar</legend>
-          {ROTATIONS.map((rotate) => (
-            <label key={rotate}>
-              <input
-                type="radio"
-                name="rotate"
-                checked={(p?.rotate ?? 0) === rotate}
-                onChange={() => design.place(id, { rotate })}
-              />
-              <span>{rotate}°</span>
-            </label>
-          ))}
-        </fieldset>
-        <div className="grid">
-          <LengthField
-            unit={s.displayUnit}
-            label="Dari tepi kanan"
-            value={s.margin + (p?.across ?? 0)}
-            min={s.margin}
-            max={5000}
-            disabled={!p}
-            onChange={(mm) => design.place(id, { across: mm - s.margin })}
-          />
-          <LengthField
-            unit={s.displayUnit}
-            label="Dari tepi depan"
-            value={s.margin + (p?.along ?? 0)}
-            min={s.margin}
-            max={5000}
-            disabled={!p}
-            onChange={(mm) => design.place(id, { along: mm - s.margin })}
-          />
-        </div>
-      </section>
-
-      <section>
-        <div className="heading">
-          <h2>Bahan</h2>
-          <Info topic="Bahan">
-            <p>
-              Tepi kanan bahan dihitung dari awal potong. Geser pisau ke pojok kanan depan bahan, lalu klik
-              “Mulai potong dari sini”.
-            </p>
-            <p>
-              Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung kanan.
-              Isi angka penggaris di posisi pisau itu.
-            </p>
-            <p>
-              Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di
-              tampilan Mesin 3D.
-            </p>
-            <p>
-              Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu
-              digelapkan di gambar, jadi biarkan kosong.
-            </p>
-          </Info>
-        </div>
-        <SelectField
-          label="Jenis bahan"
-          value={s.kind}
-          options={KINDS}
-          onChange={(kind) => set(changeKind(s, kind))}
-        />
-        <SelectField
-          label="Ukuran bahan"
-          value={known?.[0] ?? CUSTOM}
-          onChange={(name) => {
-            const chosen = MATERIALS.find(([n]) => n === name);
-            if (!chosen) return;
-            const [, materialWidth, materialLength] = chosen;
-            set({ materialWidth, isSheet: !!materialLength, ...(materialLength && { materialLength }) });
-          }}
-          options={[
-            ...(known ? [] : [[CUSTOM, CUSTOM] as const]),
-            ...MATERIALS.map(([name, width, length]) =>
-              length
-                ? ([name, `${name} (${size(width)} x ${size(length)} ${s.displayUnit})`, 'Lembaran'] as const)
-                : ([name, name, 'Gulungan'] as const),
-            ),
-          ]}
-        />
-        <div className="grid">
-          <LengthField
-            unit={s.displayUnit}
-            label="Lebar bahan"
-            value={s.materialWidth}
-            min={10}
-            max={RULER_END_MM - RULER_ZERO_MM}
-            onChange={(materialWidth) => set({ materialWidth })}
-          />
-          <LengthField
-            unit={s.displayUnit}
-            label="Jarak dari tepi bahan"
-            value={s.margin}
-            min={0}
-            max={500}
-            onChange={(margin) => set({ margin })}
-          />
-        </div>
-        <LengthField
-          unit={s.displayUnit}
-          label="Origin di penggaris mesin"
-          value={s.originRuler}
-          min={RULER_ZERO_MM}
-          max={RULER_END_MM - 10}
-          onChange={(originRuler) => set({ originRuler })}
-        />
-        <CheckField checked={s.isSheet} onChange={(isSheet) => set({ isSheet })}>
-          Bahan lembaran, bukan gulungan
-        </CheckField>
-        {s.isSheet && (
-          <LengthField
-            unit={s.displayUnit}
-            label="Panjang bahan"
-            value={s.materialLength}
-            min={10}
-            max={5000}
-            onChange={(materialLength) => set({ materialLength })}
-          />
-        )}
-        <p className="clamps">
-          {clamps.length
-            ? `Taruh klip di angka ${list.format(clamps.map((mm) => `${format(mm / 10)} cm`))} di penggaris mesin.`
-            : 'Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.'}
-        </p>
-      </section>
-
-      <section>
-        <div className="heading">
-          <h2>Susunan</h2>
-          <Info topic="Susunan">
-            <p>
-              Jumlah menyalin seluruh desain. Salinan disusun dari kanan ke kiri, lalu pindah baris kalau
-              lebar bahan tidak cukup.
-            </p>
-            <p>
-              Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai paling
-              pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.
-            </p>
-            <p>Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.</p>
-            <p>Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.</p>
-            <p>
-              Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi
-              belakang.
-            </p>
-          </Info>
-        </div>
-        <div className="grid">
-          <NumberField
-            label="Jumlah"
-            unit="buah"
-            value={design.copies}
-            min={1}
-            max={500}
-            onChange={(copies) => design.setCopies(Math.floor(copies))}
-          />
-          <LengthField
-            unit={s.displayUnit}
-            label="Jarak antar-stiker"
-            value={s.gap}
-            min={0}
-            max={500}
-            onChange={(gap) => set({ gap })}
-          />
-        </div>
-        <div className="pair">
-          <button type="button" disabled={!design.objects.length} onClick={() => onArrange(false)}>
-            Susun hemat
-          </button>
-          <button
-            type="button"
-            disabled={!design.objects.length || !s.isSheet}
-            title={s.isSheet ? undefined : 'Hanya untuk bahan lembaran'}
-            onClick={() => onArrange(true)}
-          >
-            Penuhi lembar
-          </button>
-        </div>
-        <CheckField checked={design.mirror} onChange={design.toggleMirror}>
-          Cermin seluruh desain (wajib untuk polyflex)
-        </CheckField>
-        <CheckField checked={s.weedBox} onChange={(weedBox) => set({ weedBox })}>
-          Kotak weeding di sekeliling desain
-        </CheckField>
-      </section>
-
-      <section>
-        <div className="heading">
-          <h2>Pisau</h2>
-          <Info topic="Pisau">
-            <p>
-              Offset adalah jarak ujung pisau dari porosnya. Kalau sudut hasil potong membulat atau berekor,
-              sesuaikan angka ini.
-            </p>
-            <p>Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.</p>
-            <p>Untuk pulpen, isi keduanya 0.</p>
-            <p>
-              Kecepatan dan tekanan panel hanya catatan, tidak dikirim ke mesin. Kecepatannya juga dipakai
-              untuk memperkirakan waktu. Semua angka di bagian ini diingat untuk tiap jenis bahan.
-            </p>
-          </Info>
-        </div>
-        <div className="grid">
-          <NumberField
-            label="Kecepatan di panel"
-            unit="mm/s"
-            value={s.panelSpeed}
-            min={5}
-            max={800}
-            onChange={(panelSpeed) => set({ panelSpeed })}
-          />
-          <NumberField
-            label="Tekanan di panel"
-            unit="gram"
-            value={s.panelForce}
-            min={0}
-            max={1000}
-            onChange={(panelForce) => set({ panelForce })}
-          />
-        </div>
-        <p className="hint">
-          {s.panelForce
-            ? `Samakan panel mesin dengan angka ini sebelum memotong ${kind}.`
-            : `Belum ada catatan tekanan untuk ${kind}. Isi setelah tes potongnya berhasil.`}
-        </p>
-        <div className="grid">
-          <NumberField
-            label="Offset pisau"
-            unit="mm"
-            value={s.offset}
-            min={0}
-            max={2}
-            step={0.05}
-            onChange={(offset) => set({ offset })}
-          />
-          <NumberField
-            label="Overcut"
-            unit="mm"
-            value={s.overcut}
-            min={0}
-            max={10}
-            step={0.1}
-            onChange={(overcut) => set({ overcut })}
-          />
-        </div>
-        <CheckField checked={s.controlOn} onChange={(controlOn) => set({ controlOn })}>
-          Atur kecepatan dan tekanan dari sini
-        </CheckField>
-        {s.controlOn && (
+      {tab === 'object' && !p && (
+        <section className="nothing">
+          <MousePointerClick size={28} strokeWidth={1.5} aria-hidden="true" />
+          <p>Tambahkan gambar atau teks, lalu atur ukuran dan posisinya di sini.</p>
+        </section>
+      )}
+      {tab === 'object' && p && (
+        <section>
+          <div className="heading">
+            <h2>Ukuran dan posisi</h2>
+            <Info topic="Ukuran">
+              <p>
+                Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar.
+                Perbandingannya terkunci.
+              </p>
+              <p>
+                Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung
+                di pratinjau.
+              </p>
+            </Info>
+          </div>
           <div className="grid">
-            <NumberField
-              label="Kecepatan"
-              unit="mm/s"
-              value={s.speed}
-              min={10}
-              max={800}
-              step={10}
-              onChange={(speed) => set({ speed })}
+            <LengthField
+              unit={s.displayUnit}
+              label="Lebar"
+              value={p?.width ?? 0}
+              min={0.1}
+              max={5000}
+              disabled={!p}
+              onChange={(mm) => design.resize(id, 'width', mm)}
             />
-            <NumberField
-              label="Tekanan"
-              unit="gram"
-              value={s.force}
-              min={10}
-              max={500}
-              step={5}
-              onChange={(force) => set({ force })}
-            />
-            <SelectField
-              label="Satuan kecepatan mesin"
-              value={s.speedUnit}
-              onChange={(speedUnit) => set({ speedUnit })}
-              options={[
-                [1, 'mm/s'],
-                [10, 'cm/s'],
-              ]}
+            <LengthField
+              unit={s.displayUnit}
+              label="Tinggi"
+              value={p?.height ?? 0}
+              min={0.1}
+              max={5000}
+              disabled={!p}
+              onChange={(mm) => design.resize(id, 'height', mm)}
             />
           </div>
-        )}
-        <p className="hint">
-          {!s.controlOn
-            ? 'Kecepatan dan tekanan mengikuti panel mesin.'
-            : s.language === 'dmpl'
-              ? 'Hanya berlaku untuk HPGL. Sekarang mesin mengikuti panel.'
-              : 'Belum terbukti didukung mesin ini. Mulai dari tekanan rendah, lalu cek dengan tes huruf F.'}
-        </p>
-      </section>
-
-      <section>
-        <details>
-          <summary>Pengaturan mesin</summary>
-          <fieldset disabled={connected}>
-            <div className="grid">
-              <SelectField
-                label="Koneksi"
-                value={s.link}
-                onChange={(link) => set({ link })}
-                options={[
-                  ['usb', 'USB langsung'],
-                  ['serial', 'Port serial'],
-                  ['simulator', 'Simulasi (tanpa mesin)'],
-                ]}
-              />
-              <SelectField
-                label="Bahasa perintah"
-                value={s.language}
-                onChange={(language) => set({ language })}
-                options={[
-                  ['hpgl', 'HPGL'],
-                  ['dmpl', 'DMPL (cadangan)'],
-                ]}
-              />
-              <SelectField
-                label="Baud rate"
-                value={s.baudRate}
-                onChange={(baudRate) => set({ baudRate })}
-                options={[9600, 19200, 38400, 57600, 115200].map((b) => [b, String(b)] as const)}
-              />
-              <SelectField
-                label="Flow control"
-                value={s.flowControl}
-                onChange={(flowControl) => set({ flowControl })}
-                options={[
-                  ['hardware', 'Hardware (RTS/CTS)'],
-                  ['none', 'Tidak ada'],
-                ]}
-              />
-              <SelectField
-                label="Arah gulungan"
-                value={s.feedAxis}
-                onChange={(feedAxis) => set({ feedAxis })}
-                options={[
-                  ['x', 'Sumbu X (terbukti)'],
-                  ['y', 'Sumbu Y (belum dites)'],
-                ]}
-              />
-              <div className="field">
-                <label htmlFor="init">Perintah awal</label>
-                <input id="init" type="text" value={s.init} onChange={(e) => set({ init: e.target.value })} />
-              </div>
-            </div>
-            <CheckField checked={s.serialSignal} onChange={(serialSignal) => set({ serialSignal })}>
-              USB: kirim sinyal aktivasi serial saat terhubung
-            </CheckField>
-            {connected && <p className="hint">Putuskan mesin untuk mengubah pengaturan di atas.</p>}
+          <fieldset className="segments" disabled={!p}>
+            <legend>Putar</legend>
+            {ROTATIONS.map((rotate) => (
+              <label key={rotate}>
+                <input
+                  type="radio"
+                  name="rotate"
+                  checked={(p?.rotate ?? 0) === rotate}
+                  onChange={() => design.place(id, { rotate })}
+                />
+                <span>{rotate}°</span>
+              </label>
+            ))}
           </fieldset>
           <div className="grid">
-            <NumberField
-              label="Batas data di mesin"
-              unit="byte"
-              value={s.maxAhead}
-              min={128}
-              max={65536}
-              step={128}
-              onChange={(maxAhead) => set({ maxAhead })}
+            <LengthField
+              unit={s.displayUnit}
+              label="Dari tepi kanan"
+              value={s.margin + (p?.across ?? 0)}
+              min={s.margin}
+              max={5000}
+              disabled={!p}
+              onChange={(mm) => design.place(id, { across: mm - s.margin })}
             />
-            <NumberField
-              label="Unit per mm, sumbu X"
-              value={s.unitX}
-              min={1}
-              max={1000}
-              step={0.01}
-              onChange={(unitX) => set({ unitX })}
-            />
-            <NumberField
-              label="Unit per mm, sumbu Y"
-              value={s.unitY}
-              min={1}
-              max={1000}
-              step={0.01}
-              onChange={(unitY) => set({ unitY })}
+            <LengthField
+              unit={s.displayUnit}
+              label="Dari tepi depan"
+              value={s.margin + (p?.along ?? 0)}
+              min={s.margin}
+              max={5000}
+              disabled={!p}
+              onChange={(mm) => design.place(id, { along: mm - s.margin })}
             />
           </div>
-          <p className="hint">
-            Unit per mm menentukan ukuran hasil potong. Pakai kalibrasi di bawah untuk menghitungnya.
-          </p>
-          <Calibration settings={s} onSettings={set} />
-          <CheckField checked={s.pacing} onChange={(pacing) => set({ pacing })}>
-            Kirim bertahap mengikuti kecepatan mesin
-          </CheckField>
-          <CheckField checked={s.frontView} onChange={(frontView) => set({ frontView })}>
-            Tampilkan seperti dilihat dari depan mesin
-          </CheckField>
-        </details>
-      </section>
+        </section>
+      )}
+
+      {tab === 'material' && (
+        <>
+          <section>
+            <div className="heading">
+              <h2>Bahan</h2>
+              <Info topic="Bahan">
+                <p>
+                  Tepi kanan bahan dihitung dari awal potong. Geser pisau ke pojok kanan depan bahan, lalu
+                  klik “Mulai potong dari sini”.
+                </p>
+                <p>
+                  Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung
+                  kanan. Isi angka penggaris di posisi pisau itu.
+                </p>
+                <p>
+                  Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya
+                  di tampilan Mesin 3D.
+                </p>
+                <p>
+                  Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu
+                  digelapkan di gambar, jadi biarkan kosong.
+                </p>
+              </Info>
+            </div>
+            <SelectField
+              label="Jenis bahan"
+              value={s.kind}
+              options={KINDS}
+              onChange={(kind) => set(changeKind(s, kind))}
+            />
+            <SelectField
+              label="Ukuran bahan"
+              value={known?.[0] ?? CUSTOM}
+              onChange={(name) => {
+                const chosen = MATERIALS.find(([n]) => n === name);
+                if (!chosen) return;
+                const [, materialWidth, materialLength] = chosen;
+                set({ materialWidth, isSheet: !!materialLength, ...(materialLength && { materialLength }) });
+              }}
+              options={[
+                ...(known ? [] : [[CUSTOM, CUSTOM] as const]),
+                ...MATERIALS.map(([name, width, length]) =>
+                  length
+                    ? ([
+                        name,
+                        `${name} (${size(width)} x ${size(length)} ${s.displayUnit})`,
+                        'Lembaran',
+                      ] as const)
+                    : ([name, name, 'Gulungan'] as const),
+                ),
+              ]}
+            />
+            <div className="grid">
+              <LengthField
+                unit={s.displayUnit}
+                label="Lebar bahan"
+                value={s.materialWidth}
+                min={10}
+                max={RULER_END_MM - RULER_ZERO_MM}
+                onChange={(materialWidth) => set({ materialWidth })}
+              />
+              <LengthField
+                unit={s.displayUnit}
+                label="Jarak dari tepi bahan"
+                value={s.margin}
+                min={0}
+                max={500}
+                onChange={(margin) => set({ margin })}
+              />
+            </div>
+            <LengthField
+              unit={s.displayUnit}
+              label="Origin di penggaris mesin"
+              value={s.originRuler}
+              min={RULER_ZERO_MM}
+              max={RULER_END_MM - 10}
+              onChange={(originRuler) => set({ originRuler })}
+            />
+            <CheckField checked={s.isSheet} onChange={(isSheet) => set({ isSheet })}>
+              Bahan lembaran, bukan gulungan
+            </CheckField>
+            {s.isSheet && (
+              <LengthField
+                unit={s.displayUnit}
+                label="Panjang bahan"
+                value={s.materialLength}
+                min={10}
+                max={5000}
+                onChange={(materialLength) => set({ materialLength })}
+              />
+            )}
+            <p className="clamps">
+              <Paperclip size={16} aria-hidden="true" />
+              <span>
+                {clamps.length
+                  ? `Taruh klip di angka ${list.format(clamps.map((mm) => `${format(mm / 10)} cm`))} di penggaris mesin.`
+                  : 'Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.'}
+              </span>
+            </p>
+          </section>
+
+          <section>
+            <div className="heading">
+              <h2>Susunan</h2>
+              <Info topic="Susunan">
+                <p>
+                  Jumlah menyalin seluruh desain. Salinan disusun dari kanan ke kiri, lalu pindah baris kalau
+                  lebar bahan tidak cukup.
+                </p>
+                <p>
+                  Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai
+                  paling pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.
+                </p>
+                <p>Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.</p>
+                <p>Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.</p>
+                <p>
+                  Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari
+                  sisi belakang.
+                </p>
+              </Info>
+            </div>
+            <div className="grid">
+              <NumberField
+                label="Jumlah"
+                unit="buah"
+                value={design.copies}
+                min={1}
+                max={500}
+                onChange={(copies) => design.setCopies(Math.floor(copies))}
+              />
+              <LengthField
+                unit={s.displayUnit}
+                label="Jarak antar-stiker"
+                value={s.gap}
+                min={0}
+                max={500}
+                onChange={(gap) => set({ gap })}
+              />
+            </div>
+            <div className="pair">
+              <button type="button" disabled={!design.objects.length} onClick={() => onArrange(false)}>
+                Susun hemat
+              </button>
+              <button
+                type="button"
+                disabled={!design.objects.length || !s.isSheet}
+                title={s.isSheet ? undefined : 'Hanya untuk bahan lembaran'}
+                onClick={() => onArrange(true)}
+              >
+                Penuhi lembar
+              </button>
+            </div>
+            <CheckField checked={design.mirror} onChange={design.toggleMirror}>
+              Cermin seluruh desain (wajib untuk polyflex)
+            </CheckField>
+            <CheckField checked={s.weedBox} onChange={(weedBox) => set({ weedBox })}>
+              Kotak weeding di sekeliling desain
+            </CheckField>
+          </section>
+        </>
+      )}
+
+      {tab === 'machine' && (
+        <>
+          <section>
+            <div className="heading">
+              <h2>Pisau</h2>
+              <Info topic="Pisau">
+                <p>
+                  Offset adalah jarak ujung pisau dari porosnya. Kalau sudut hasil potong membulat atau
+                  berekor, sesuaikan angka ini.
+                </p>
+                <p>Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.</p>
+                <p>Untuk pulpen, isi keduanya 0.</p>
+                <p>
+                  Kecepatan dan tekanan panel hanya catatan, tidak dikirim ke mesin. Kecepatannya juga dipakai
+                  untuk memperkirakan waktu. Semua angka di bagian ini diingat untuk tiap jenis bahan.
+                </p>
+              </Info>
+            </div>
+            <div className="grid">
+              <NumberField
+                label="Kecepatan di panel"
+                unit="mm/s"
+                value={s.panelSpeed}
+                min={5}
+                max={800}
+                onChange={(panelSpeed) => set({ panelSpeed })}
+              />
+              <NumberField
+                label="Tekanan di panel"
+                unit="gram"
+                value={s.panelForce}
+                min={0}
+                max={1000}
+                onChange={(panelForce) => set({ panelForce })}
+              />
+            </div>
+            <p className="hint">
+              {s.panelForce
+                ? `Samakan panel mesin dengan angka ini sebelum memotong ${kind}.`
+                : `Belum ada catatan tekanan untuk ${kind}. Isi setelah tes potongnya berhasil.`}
+            </p>
+            <div className="grid">
+              <NumberField
+                label="Offset pisau"
+                unit="mm"
+                value={s.offset}
+                min={0}
+                max={2}
+                step={0.05}
+                onChange={(offset) => set({ offset })}
+              />
+              <NumberField
+                label="Overcut"
+                unit="mm"
+                value={s.overcut}
+                min={0}
+                max={10}
+                step={0.1}
+                onChange={(overcut) => set({ overcut })}
+              />
+            </div>
+            <CheckField checked={s.controlOn} onChange={(controlOn) => set({ controlOn })}>
+              Atur kecepatan dan tekanan dari sini
+            </CheckField>
+            {s.controlOn && (
+              <div className="grid">
+                <NumberField
+                  label="Kecepatan"
+                  unit="mm/s"
+                  value={s.speed}
+                  min={10}
+                  max={800}
+                  step={10}
+                  onChange={(speed) => set({ speed })}
+                />
+                <NumberField
+                  label="Tekanan"
+                  unit="gram"
+                  value={s.force}
+                  min={10}
+                  max={500}
+                  step={5}
+                  onChange={(force) => set({ force })}
+                />
+                <SelectField
+                  label="Satuan kecepatan mesin"
+                  value={s.speedUnit}
+                  onChange={(speedUnit) => set({ speedUnit })}
+                  options={[
+                    [1, 'mm/s'],
+                    [10, 'cm/s'],
+                  ]}
+                />
+              </div>
+            )}
+            <p className="hint">
+              {!s.controlOn
+                ? 'Kecepatan dan tekanan mengikuti panel mesin.'
+                : s.language === 'dmpl'
+                  ? 'Hanya berlaku untuk HPGL. Sekarang mesin mengikuti panel.'
+                  : 'Belum terbukti didukung mesin ini. Mulai dari tekanan rendah, lalu cek dengan tes huruf F.'}
+            </p>
+          </section>
+
+          <section>
+            <Calibration settings={s} onSettings={set} />
+          </section>
+
+          <section>
+            <details>
+              <summary>Pengaturan mesin</summary>
+              <fieldset disabled={connected}>
+                <div className="grid">
+                  <SelectField
+                    label="Koneksi"
+                    value={s.link}
+                    onChange={(link) => set({ link })}
+                    options={[
+                      ['usb', 'USB langsung'],
+                      ['serial', 'Port serial'],
+                      ['simulator', 'Simulasi (tanpa mesin)'],
+                    ]}
+                  />
+                  <SelectField
+                    label="Bahasa perintah"
+                    value={s.language}
+                    onChange={(language) => set({ language })}
+                    options={[
+                      ['hpgl', 'HPGL'],
+                      ['dmpl', 'DMPL (cadangan)'],
+                    ]}
+                  />
+                  <SelectField
+                    label="Baud rate"
+                    value={s.baudRate}
+                    onChange={(baudRate) => set({ baudRate })}
+                    options={[9600, 19200, 38400, 57600, 115200].map((b) => [b, String(b)] as const)}
+                  />
+                  <SelectField
+                    label="Flow control"
+                    value={s.flowControl}
+                    onChange={(flowControl) => set({ flowControl })}
+                    options={[
+                      ['hardware', 'Hardware (RTS/CTS)'],
+                      ['none', 'Tidak ada'],
+                    ]}
+                  />
+                  <SelectField
+                    label="Arah gulungan"
+                    value={s.feedAxis}
+                    onChange={(feedAxis) => set({ feedAxis })}
+                    options={[
+                      ['x', 'Sumbu X (terbukti)'],
+                      ['y', 'Sumbu Y (belum dites)'],
+                    ]}
+                  />
+                  <div className="field">
+                    <label htmlFor="init">Perintah awal</label>
+                    <input
+                      id="init"
+                      type="text"
+                      value={s.init}
+                      onChange={(e) => set({ init: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <CheckField checked={s.serialSignal} onChange={(serialSignal) => set({ serialSignal })}>
+                  USB: kirim sinyal aktivasi serial saat terhubung
+                </CheckField>
+                {connected && <p className="hint">Putuskan mesin untuk mengubah pengaturan di atas.</p>}
+              </fieldset>
+              <div className="grid">
+                <NumberField
+                  label="Batas data di mesin"
+                  unit="byte"
+                  value={s.maxAhead}
+                  min={128}
+                  max={65536}
+                  step={128}
+                  onChange={(maxAhead) => set({ maxAhead })}
+                />
+                <NumberField
+                  label="Unit per mm, sumbu X"
+                  value={s.unitX}
+                  min={1}
+                  max={1000}
+                  step={0.01}
+                  onChange={(unitX) => set({ unitX })}
+                />
+                <NumberField
+                  label="Unit per mm, sumbu Y"
+                  value={s.unitY}
+                  min={1}
+                  max={1000}
+                  step={0.01}
+                  onChange={(unitY) => set({ unitY })}
+                />
+              </div>
+              <p className="hint">
+                Unit per mm menentukan ukuran hasil potong. Pakai kalibrasi di atas untuk menghitungnya.
+              </p>
+              <CheckField checked={s.pacing} onChange={(pacing) => set({ pacing })}>
+                Kirim bertahap mengikuti kecepatan mesin
+              </CheckField>
+              <CheckField checked={s.frontView} onChange={(frontView) => set({ frontView })}>
+                Tampilkan seperti dilihat dari depan mesin
+              </CheckField>
+            </details>
+          </section>
+        </>
+      )}
     </>
   );
 }

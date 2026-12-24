@@ -6,6 +6,8 @@ const file = (path: string) => new URL(path, root).pathname;
 const golden = (name: string) => readFileSync(file(`reference/golden/${name}`), 'utf8').trim();
 type Mock = { o: string[]; ctl: number[]; stall: boolean; cls: number };
 const received = (page: Page) => page.evaluate(() => (window as unknown as Mock).o.join(''));
+const tab = (page: Page, name: 'Objek' | 'Bahan' | 'Mesin') =>
+  page.getByRole('tab', { name, exact: true }).click();
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function openSample(page: Page) {
@@ -18,6 +20,7 @@ async function connect(page: Page) {
   await expect(button(page, 'Putuskan')).toBeVisible();
 }
 async function disablePacing(page: Page) {
+  await tab(page, 'Mesin');
   await page.getByText('Pengaturan mesin', { exact: true }).click();
   await page.getByLabel('Kirim bertahap mengikuti kecepatan mesin').uncheck();
 }
@@ -52,7 +55,9 @@ test('sample SVG, turned the way v1 drew it, matches the golden file', async ({ 
 test('8 copies with speed and force match the golden file on the machine', async ({ page }) => {
   await openSample(page);
   await page.getByRole('radio', { name: '180°' }).check();
+  await tab(page, 'Bahan');
   await page.getByLabel('Jumlah').fill('8');
+  await tab(page, 'Mesin');
   await page.getByLabel('Atur kecepatan dan tekanan dari sini').check();
   await disablePacing(page);
   await connect(page);
@@ -97,6 +102,7 @@ test('the unit can be switched, changes nothing in the job, and is remembered', 
   await expect(page.getByText('0,5 × 0 mm')).toBeVisible();
 
   await page.reload();
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('595');
   await page.getByLabel('Satuan', { exact: true }).selectOption('cm');
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('59.5');
@@ -126,6 +132,7 @@ test('a job outside the cutting area cannot be sent', async ({ page }) => {
   await page.getByLabel('Lebar', { exact: true }).fill('9.22');
   // Turned around, a sharp corner lies at zero and the blade offset would cross it.
   await page.getByRole('radio', { name: '180°' }).check();
+  await tab(page, 'Bahan');
   await page.getByLabel('Jarak dari tepi bahan').fill('0');
   await expect(page.getByText('sebelum tepi bahan')).toBeVisible();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
@@ -134,6 +141,7 @@ test('a job outside the cutting area cannot be sent', async ({ page }) => {
 
 test('narrow material wraps the copies and limits the design', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('21');
   await page.getByLabel('Jumlah').fill('3');
   const download = page.waitForEvent('download');
@@ -143,6 +151,7 @@ test('narrow material wraps the copies and limits the design', async ({ page }) 
   expect(Math.max(...across)).toBeLessThanOrEqual(210);
   expect(Math.max(...across)).toBeGreaterThan(180);
 
+  await tab(page, 'Objek');
   await page.getByLabel('Lebar', { exact: true }).fill('21');
   await expect(page.getByText('lebih lebar dari bahan')).toBeVisible();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
@@ -152,12 +161,14 @@ test('the machine reach is shorter when Origin was set further along its ruler',
   await openSample(page);
   await page.getByLabel('Lebar', { exact: true }).fill('35');
   await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await tab(page, 'Bahan');
   await page.getByLabel('Origin di penggaris mesin').fill('40');
   await expect(page.getByText('melewati jangkauan mesin')).toBeVisible();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
 });
 
 test('the blade can be moved past the material, but not past the machine reach', async ({ page }) => {
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('5');
   await page.getByLabel('Origin di penggaris mesin').fill('61');
   await connect(page);
@@ -171,6 +182,7 @@ test('the blade can be moved past the material, but not past the machine reach',
 
 test('material width counts from where cutting starts', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('12');
   await connect(page);
   await page.getByLabel('Langkah geser').selectOption('5 cm');
@@ -181,6 +193,7 @@ test('material width counts from where cutting starts', async ({ page }) => {
 
 test('a sheet also limits the length, counted from where cutting starts', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('21');
   await page.getByLabel('Jumlah').fill('5');
   await expect(page.getByLabel('Panjang bahan')).toHaveCount(0);
@@ -207,6 +220,7 @@ test('a sheet also limits the length, counted from where cutting starts', async 
 test('help is opened and closed per section', async ({ page }) => {
   const help = page.getByText('Tepi kanan bahan dihitung dari awal potong', { exact: false });
   await expect(help).toBeHidden();
+  await tab(page, 'Bahan');
   const toggle = button(page, 'Info Bahan');
   await toggle.click();
   await expect(help).toBeVisible();
@@ -373,6 +387,7 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
 }
 
 test('an object is resized by its corners, and turned with its button', async ({ page }) => {
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await openSample(page);
   const [width, height] = [
@@ -413,6 +428,7 @@ test('an object is resized by its corners, and turned with its button', async ({
 });
 
 test('a dragged object snaps to the material and to other objects, unless Alt is held', async ({ page }) => {
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await openSample(page);
   const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
@@ -444,9 +460,13 @@ test('mirroring swaps the places of the objects too', async ({ page }) => {
   await openSample(page);
   await button(page, 'Tambah teks').click();
   await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('10.02');
+  await tab(page, 'Bahan');
   await page.getByLabel('Cermin seluruh desain').check();
+  await tab(page, 'Objek');
   await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('0.5');
+  await tab(page, 'Bahan');
   await page.getByLabel('Cermin seluruh desain').uncheck();
+  await tab(page, 'Objek');
   await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('10.02');
 });
 
@@ -489,6 +509,7 @@ test('fonts on the computer can be used after permission', async ({ page }) => {
 });
 
 test('the material can be chosen from common sheets and rolls', async ({ page }) => {
+  await tab(page, 'Bahan');
   const size = page.getByLabel('Ukuran bahan');
   await expect(size.getByRole('option', { name: 'A3+ tegak (32,9 x 48,3 cm)' })).toBeAttached();
   await size.selectOption('Gulungan 50 cm');
@@ -499,6 +520,7 @@ test('the material can be chosen from common sheets and rolls', async ({ page })
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('21.5');
   await expect(page.getByLabel('Panjang bahan')).toHaveValue('33');
   await page.reload();
+  await tab(page, 'Bahan');
   await expect(size).toHaveValue('F4 tegak');
   await page.getByLabel('Satuan', { exact: true }).selectOption('mm');
   await expect(size.getByRole('option', { name: 'F4 tegak (215 x 330 mm)' })).toBeAttached();
@@ -511,6 +533,7 @@ test('every size has arrows to make it a little larger or smaller', async ({ pag
     const box = (await page.getByLabel(label, { exact: true }).boundingBox())!;
     await page.mouse.click(box.x + box.width - 12, box.y + box.height * (isUp ? 0.3 : 0.7));
   };
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('20');
   await click('Lebar bahan', true);
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('20.1');
@@ -522,12 +545,14 @@ test('every size has arrows to make it a little larger or smaller', async ({ pag
   await page.getByLabel('Jarak antar-stiker').fill('0');
   await click('Jarak antar-stiker', false);
   await expect(page.getByLabel('Jarak antar-stiker')).toHaveValue('0');
+  await tab(page, 'Mesin');
   await click('Offset pisau', true);
   await expect(page.getByLabel('Offset pisau')).toHaveValue('0.3');
 });
 
 test('a sheet size is chosen by name, with advice for the clamps', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   const size = page.getByLabel('Ukuran bahan');
   await expect(size).toHaveValue('Gulungan selebar mesin');
   await expect(page.getByText('Taruh klip di angka 11,5 cm, 39,5 cm, dan 67 cm')).toBeVisible();
@@ -539,11 +564,13 @@ test('a sheet size is chosen by name, with advice for the clamps', async ({ page
   await expect(page.getByText(/^22,[67]\d? cm$/)).toBeVisible();
   const loose = page.getByText('2 cm terakhir lembaran');
   await expect(loose).toBeHidden();
+  await tab(page, 'Objek');
   await page.getByLabel('Dari tepi depan').fill('24');
   await expect(loose).toBeVisible();
   // Only a warning: a longer carrier sheet can still hold it.
   await expect(button(page, 'Unduh .plt')).toBeEnabled();
   await page.getByLabel('Dari tepi depan').fill('0.5');
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('20');
   await expect(size).toHaveValue('Ukuran sendiri');
   // Around the gap between the rollers the clamps move aside.
@@ -555,6 +582,7 @@ test('a sheet size is chosen by name, with advice for the clamps', async ({ page
 });
 
 test('objects can be moved in the 3D view of the machine', async ({ page }) => {
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await page.getByRole('radio', { name: 'Mesin 3D' }).check();
   await openSample(page);
@@ -738,7 +766,9 @@ test('the image lies under its cut lines, however it is turned or mirrored', asy
     return isSamePlace && isSameWay;
   };
   for (const isMirrored of [false, true]) {
+    await tab(page, 'Bahan');
     await page.getByLabel('Cermin').setChecked(isMirrored);
+    await tab(page, 'Objek');
     for (const angle of ['0°', '90°', '180°', '270°']) {
       await page.getByRole('radio', { name: angle, exact: true }).check();
       await expect.poll(matches, `${angle}, cermin ${isMirrored}`).toBe(true);
@@ -860,6 +890,7 @@ test('the theme can be switched and is remembered', async ({ page }) => {
 
 test('objects and copies are arranged to use less material, and it can be undone', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('12');
   await page.getByLabel('Jumlah').fill('4');
   const used = page.locator('.stats dd').first();
@@ -867,6 +898,7 @@ test('objects and copies are arranged to use less material, and it can be undone
   const before = Number.parseFloat((await used.innerText()).replace(',', '.'));
   expect(before).toBeGreaterThan(19);
   await button(page, 'Susun hemat').click();
+  await tab(page, 'Objek');
   await expect(page.getByRole('radio', { name: '90°' })).toBeChecked();
   const after = Number.parseFloat((await used.innerText()).replace(',', '.'));
   expect(after).toBeLessThan(before);
@@ -876,6 +908,7 @@ test('objects and copies are arranged to use less material, and it can be undone
 
 test('a sheet is filled with as many copies as fit, held by the rollers', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await expect(button(page, 'Penuhi lembar')).toBeDisabled();
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await page.getByLabel('Kotak weeding').check();
@@ -883,7 +916,9 @@ test('a sheet is filled with as many copies as fit, held by the rollers', async 
   await expect(page.getByLabel('Jumlah')).toHaveValue('10');
   await expect(button(page, 'Unduh .plt')).toBeEnabled();
   await expect(page.getByText('2 cm terakhir lembaran')).toBeHidden();
+  await tab(page, 'Objek');
   await page.getByLabel('Lebar', { exact: true }).fill('30');
+  await tab(page, 'Bahan');
   await button(page, 'Penuhi lembar').click();
   await expect(page.getByRole('status')).toContainText('Tidak muat');
 });
@@ -891,6 +926,7 @@ test('a sheet is filled with as many copies as fit, held by the rollers', async 
 test('a weeding box goes around the design and is kept in the project', async ({ page }) => {
   await openSample(page);
   const before = cuts(await plt(page));
+  await tab(page, 'Bahan');
   await page.getByLabel('Kotak weeding').check();
   expect(cuts(await plt(page))).toBe(before + 1);
   const download = page.waitForEvent('download');
@@ -898,11 +934,13 @@ test('a weeding box goes around the design and is kept in the project', async ({
   const saved = readFileSync(await (await download).path());
   await page.getByLabel('Kotak weeding').uncheck();
   await page.getByTestId('project-file').setInputFiles({ name: 'a.jinka', mimeType: '', buffer: saved });
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Kotak weeding')).toBeChecked();
 });
 
 test('the next job starts behind the last one', async ({ page }) => {
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await disablePacing(page);
   await connect(page);
@@ -929,22 +967,30 @@ test('the next job starts behind the last one', async ({ page }) => {
 test('every kind of material has its own panel values, and polyflex asks for a mirror', async ({ page }) => {
   await openSample(page);
   const kind = page.getByLabel('Jenis bahan');
+  await tab(page, 'Mesin');
   const force = page.getByLabel('Tekanan di panel');
   await expect(page.getByText('Belum ada catatan tekanan untuk vinyl')).toBeVisible();
   await force.fill('85');
   await page.getByLabel('Kecepatan di panel').fill('57');
+  await tab(page, 'Bahan');
   await kind.selectOption('Polyflex');
+  await tab(page, 'Mesin');
   await expect(force).toHaveValue('0');
   await expect(page.getByText('harus dicerminkan')).toBeVisible();
   await button(page, 'Cerminkan desain').click();
   await expect(page.getByText('harus dicerminkan')).toBeHidden();
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Cermin seluruh desain')).toBeChecked();
+  await tab(page, 'Mesin');
   await force.fill('120');
   await page.waitForTimeout(600);
   await page.reload();
-  await expect(kind).toHaveValue('polyflex');
+  await tab(page, 'Mesin');
   await expect(force).toHaveValue('120');
+  await tab(page, 'Bahan');
+  await expect(kind).toHaveValue('polyflex');
   await kind.selectOption('Vinyl');
+  await tab(page, 'Mesin');
   await expect(force).toHaveValue('85');
   await expect(page.getByLabel('Kecepatan di panel')).toHaveValue('57');
   await expect(page.getByText('bahannya bukan polyflex')).toBeVisible();
@@ -997,6 +1043,7 @@ async function openPrintable(page: Page) {
     .getByTestId('file')
     .setInputFiles({ name: 'L.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') });
   await page.getByLabel('Garis tepi').fill('0');
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await page.getByLabel('Cetak gambar dulu').check();
 }
@@ -1006,11 +1053,16 @@ test('a sheet is printed at real size, exactly where it will be cut', async ({ p
     window.print = () => document.body.setAttribute('data-printed', '');
   });
   await openPrintable(page);
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Jarak dari tepi bahan')).toHaveValue('1.2');
+  await tab(page, 'Objek');
   await page.getByRole('radio', { name: '90°' }).check();
+  await tab(page, 'Bahan');
   await page.getByLabel('Cermin seluruh desain').check();
+  await tab(page, 'Objek');
   await page.getByLabel('Dari tepi kanan').fill('4');
   await page.getByLabel('Dari tepi depan').fill('7');
+  await tab(page, 'Mesin');
   await page.getByLabel('Overcut').fill('0');
   await page.getByLabel('Offset pisau').fill('0');
   // The L is one closed line. Its center of gravity tells place, turn and mirror at once.
@@ -1026,6 +1078,7 @@ test('a sheet is printed at real size, exactly where it will be cut', async ({ p
     cy += (y + ny) * cross;
   });
 
+  await tab(page, 'Bahan');
   await button(page, 'Cetak lembar').click();
   await expect(page.locator('body[data-printed]')).toBeAttached();
   await expect(page.locator('.print-sheet .mark')).toHaveCount(3);
@@ -1079,6 +1132,7 @@ test('a sheet is printed at real size, exactly where it will be cut', async ({ p
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(page.locator('.print-sheet')).toHaveCount(0);
   await expect(page.getByText('berubah sejak terakhir dicetak')).toBeHidden();
+  await tab(page, 'Objek');
   await page.getByLabel('Dari tepi depan').fill('8');
   await expect(page.getByText('berubah sejak terakhir dicetak')).toBeVisible();
 });
@@ -1127,6 +1181,7 @@ test('marks that cannot be right are refused', async ({ page }) => {
 
 test('nothing is printed over the marks, and rolls cannot be printed', async ({ page }) => {
   await openPrintable(page);
+  await tab(page, 'Bahan');
   await expect(button(page, 'Cetak lembar')).toBeEnabled();
   await page.getByLabel('Jarak dari tepi bahan').fill('0.5');
   await expect(page.getByText('menutupi tanda cetak')).toBeVisible();
@@ -1149,8 +1204,10 @@ test('stop works while the machine is not reading', async ({ page }) => {
 });
 
 test('settings and the design survive a reload', async ({ page }) => {
+  await tab(page, 'Mesin');
   await page.getByLabel('Offset pisau').fill('0.4');
   await openSample(page);
+  await tab(page, 'Bahan');
   await page.getByLabel('Jumlah').fill('2');
   await button(page, 'Tambah teks').click();
   await page.getByTestId('font-file').setInputFiles(file('apps/web/src/fonts/titanone/TitanOne-Regular.ttf'));
@@ -1159,8 +1216,11 @@ test('settings and the design survive a reload', async ({ page }) => {
   await page.waitForTimeout(800);
   const before = await plt(page);
   await page.reload();
+  await tab(page, 'Mesin');
   await expect(page.getByLabel('Offset pisau')).toHaveValue('0.4');
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Jumlah')).toHaveValue('2');
+  await tab(page, 'Objek');
   await expect(page.getByLabel('Font', { exact: true })).toHaveValue('TitanOne-Regular');
   expect(await plt(page)).toBe(before);
   // The restored text can still be edited with its own font.
@@ -1169,6 +1229,7 @@ test('settings and the design survive a reload', async ({ page }) => {
 });
 
 test('a project is saved to a file and opened again', async ({ page }) => {
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await openSample(page);
   await button(page, 'Tambah teks').click();
@@ -1183,11 +1244,13 @@ test('a project is saved to a file and opened again', async ({ page }) => {
 
   await button(page, 'Baru').click();
   await expect(page.getByText('Jatuhkan SVG, PNG, atau JPG di sini')).toBeVisible();
+  await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('Gulungan selebar mesin');
   await page
     .getByTestId('project-file')
     .setInputFiles({ name: 'a.jinka', mimeType: '', buffer: readFileSync(path) });
   await expect(objects(page)).toHaveText([/contoh\.svg/, /Budi/]);
+  await tab(page, 'Bahan');
   await expect(page.getByLabel('Ukuran bahan')).toHaveValue('A4 tegak');
   await expect.poll(() => plt(page)).toBe(before);
 
@@ -1234,6 +1297,7 @@ test('steps can be undone and redone', async ({ page }) => {
 });
 
 test('a value outside its limits is not used', async ({ page }) => {
+  await tab(page, 'Mesin');
   const field = page.getByLabel('Offset pisau');
   await field.fill('99');
   await expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -1242,6 +1306,7 @@ test('a value outside its limits is not used', async ({ page }) => {
 });
 
 test('works without a machine through the simulator', async ({ page }) => {
+  await tab(page, 'Mesin');
   await page.getByText('Pengaturan mesin', { exact: true }).click();
   await page.getByLabel('Koneksi').selectOption('simulator');
   await connect(page);
@@ -1252,7 +1317,7 @@ test('works without a machine through the simulator', async ({ page }) => {
 
 for (const [colorScheme, material, blade] of [
   ['light', '255,255,255', '196,0,107'],
-  ['dark', '29,39,60', '255,98,178'],
+  ['dark', '28,40,38', '255,98,178'],
 ] as const) {
   test(`preview shows the material and the cut line in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
@@ -1270,6 +1335,29 @@ for (const [colorScheme, material, blade] of [
     expect(colors).toContain(blade);
   });
 }
+
+test('the settings of an object show up when it is added or picked', async ({ page }) => {
+  const width = page.getByLabel('Lebar', { exact: true });
+  await tab(page, 'Bahan');
+  await expect(width).toBeHidden();
+  await openSample(page);
+  await tab(page, 'Mesin');
+  await expect(width).toBeHidden();
+  // What stops or allows the cut is visible next to every tab.
+  await expect(button(page, 'Potong sekarang')).toBeVisible();
+  await button(page, 'contoh.svg').click();
+  await expect(width).toHaveValue('9.22');
+});
+
+test('nothing sticks out of the window, large or small', async ({ page }) => {
+  await openSample(page);
+  for (const width of [1440, 1280, 1000, 420]) {
+    await page.setViewportSize({ width, height: 800 });
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `${width} px`).toBeLessThanOrEqual(width);
+    await expect(button(page, 'Urungkan')).toBeInViewport({ ratio: 1 });
+  }
+});
 
 test('explains files it cannot use', async ({ page }) => {
   const open = (name: string, content: string) =>
