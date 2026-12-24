@@ -1,39 +1,34 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
-import { type Change, type Placement, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
+import { type Change, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
+import type { Design } from './useDesign';
 
 interface InspectorProps {
   settings: Settings;
   onSettings: Change<Settings>;
-  placement: Placement;
-  onPlacement: Change<Placement>;
-  onResize: (side: 'width' | 'height', mm: number) => void;
-  hasDesign: boolean;
+  design: Design;
   connected: boolean;
 }
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-export function Inspector(props: InspectorProps) {
-  const {
-    settings: s,
-    onSettings: set,
-    placement: p,
-    onPlacement: place,
-    onResize,
-    hasDesign,
-    connected,
-  } = props;
+export function Inspector({ settings: s, onSettings: set, design, connected }: InspectorProps) {
+  const p = design.selected;
+  const id = p?.id ?? 0;
   return (
     <>
       <section>
         <div className="heading">
-          <h2>Ukuran</h2>
+          <h2>Ukuran dan posisi</h2>
           <Info topic="Ukuran">
-            <p>Lebar dan tinggi berlaku sebelum desain diputar. Perbandingannya terkunci.</p>
             <p>
-              Cermin membalik desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi belakang.
+              Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar.
+              Perbandingannya terkunci.
+            </p>
+            <p>
+              Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung di
+              pratinjau.
             </p>
           </Info>
           <SelectField
@@ -50,39 +45,56 @@ export function Inspector(props: InspectorProps) {
           <LengthField
             unit={s.displayUnit}
             label="Lebar"
-            value={p.width}
+            value={p?.width ?? 0}
             min={0.1}
             max={5000}
-            disabled={!hasDesign}
-            onChange={(mm) => onResize('width', mm)}
+            disabled={!p}
+            onChange={(mm) => design.resize(id, 'width', mm)}
           />
           <LengthField
             unit={s.displayUnit}
             label="Tinggi"
-            value={p.height}
+            value={p?.height ?? 0}
             min={0.1}
             max={5000}
-            disabled={!hasDesign}
-            onChange={(mm) => onResize('height', mm)}
+            disabled={!p}
+            onChange={(mm) => design.resize(id, 'height', mm)}
           />
         </div>
-        <fieldset className="segments">
+        <fieldset className="segments" disabled={!p}>
           <legend>Putar</legend>
           {ROTATIONS.map((rotate) => (
             <label key={rotate}>
               <input
                 type="radio"
                 name="rotate"
-                checked={p.rotate === rotate}
-                onChange={() => place({ rotate })}
+                checked={(p?.rotate ?? 0) === rotate}
+                onChange={() => design.place(id, { rotate })}
               />
               <span>{rotate}°</span>
             </label>
           ))}
         </fieldset>
-        <CheckField checked={p.mirror} onChange={(mirror) => place({ mirror })}>
-          Cermin (wajib untuk polyflex)
-        </CheckField>
+        <div className="grid">
+          <LengthField
+            unit={s.displayUnit}
+            label="Dari tepi kanan"
+            value={s.margin + (p?.across ?? 0)}
+            min={s.margin}
+            max={5000}
+            disabled={!p}
+            onChange={(mm) => design.place(id, { across: mm - s.margin })}
+          />
+          <LengthField
+            unit={s.displayUnit}
+            label="Dari tepi depan"
+            value={s.margin + (p?.along ?? 0)}
+            min={s.margin}
+            max={5000}
+            disabled={!p}
+            onChange={(mm) => design.place(id, { along: mm - s.margin })}
+          />
+        </div>
       </section>
 
       <section>
@@ -148,17 +160,24 @@ export function Inspector(props: InspectorProps) {
         <div className="heading">
           <h2>Susunan</h2>
           <Info topic="Susunan">
-            <p>Salinan disusun dari kanan ke kiri, lalu pindah baris kalau lebar bahan tidak cukup.</p>
+            <p>
+              Jumlah menyalin seluruh desain. Salinan disusun dari kanan ke kiri, lalu pindah baris kalau
+              lebar bahan tidak cukup.
+            </p>
+            <p>
+              Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi
+              belakang.
+            </p>
           </Info>
         </div>
         <div className="grid">
           <NumberField
             label="Jumlah"
             unit="buah"
-            value={p.copies}
+            value={design.copies}
             min={1}
             max={500}
-            onChange={(copies) => place({ copies: Math.floor(copies) })}
+            onChange={(copies) => design.setCopies(Math.floor(copies))}
           />
           <LengthField
             unit={s.displayUnit}
@@ -169,6 +188,9 @@ export function Inspector(props: InspectorProps) {
             onChange={(gap) => set({ gap })}
           />
         </div>
+        <CheckField checked={design.mirror} onChange={design.toggleMirror}>
+          Cermin seluruh desain (wajib untuk polyflex)
+        </CheckField>
       </section>
 
       <section>

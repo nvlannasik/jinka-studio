@@ -2,10 +2,12 @@ import { useEffect, useRef } from 'react';
 import { CheckField, NumberField } from './fields';
 import { canReadLocalFonts, type FontChoice, readLocalFonts, readUploadedFont } from './fonts';
 import { Info } from './Info';
-import type { useTextDesign } from './useTextDesign';
+import type { Design, TextSpec } from './useDesign';
 
 interface TextPanelProps {
-  design: ReturnType<typeof useTextDesign>;
+  id: number;
+  spec: TextSpec;
+  design: Design;
   onError: (e: unknown) => void;
 }
 
@@ -16,15 +18,17 @@ const ALIGN = [
   ['right', 'Kanan'],
 ] as const;
 
-export function TextPanel({ design, onError }: TextPanelProps) {
-  const { spec, fonts, change, addFonts } = design;
+export function TextPanel({ id, spec, design, onError }: TextPanelProps) {
+  const { fonts, addFonts, isNew } = design;
+  const change = (to: Partial<TextSpec>) => design.changeText(id, to);
   const text = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const hasLocal = fonts.some((f) => f.group === 'Di komputer ini');
   const isMultiLine = spec.text.includes('\n');
 
-  // The panel appears when the user asks to write, so typing should work right away.
-  useEffect(() => text.current?.select(), []);
+  useEffect(() => {
+    if (isNew) text.current?.select();
+  }, [isNew]);
 
   async function openFont(file: File | undefined) {
     if (!file) return;

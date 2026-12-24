@@ -1,4 +1,4 @@
-import type { JobOptions, Machine, Point, Rotation } from '@jinka/core';
+import type { JobOptions, Machine, Point } from '@jinka/core';
 import type { Pacing } from '@jinka/transport';
 
 export type LengthUnit = 'mm' | 'cm';
@@ -44,15 +44,6 @@ export const DEFAULT_SETTINGS = {
 export type Settings = typeof DEFAULT_SETTINGS;
 export type Change<T> = (change: Partial<T>) => void;
 
-/** Belongs to the opened design. */
-export interface Placement {
-  width: number;
-  height: number;
-  rotate: Rotation;
-  mirror: boolean;
-  copies: number;
-}
-
 const KEY = 'jinka-studio';
 
 export function loadSettings(): Settings {
@@ -87,8 +78,13 @@ export const toMachine = (s: Settings): Machine => ({
   areaWidth: reachOf(s),
 });
 
-export const toJobOptions = (s: Settings, p: Placement, origin: Point): JobOptions => ({
-  ...p,
+export const toJobOptions = (
+  s: Settings,
+  { mirror, copies }: Pick<JobOptions, 'mirror' | 'copies'>,
+  origin: Point,
+): JobOptions => ({
+  mirror,
+  copies,
   gap: s.gap,
   margin: s.margin,
   offset: s.offset,

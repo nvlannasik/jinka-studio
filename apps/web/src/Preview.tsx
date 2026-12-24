@@ -1,10 +1,15 @@
-import { bounds, dist, type Job, type Point } from '@jinka/core';
-import { memo, useEffect, useRef } from 'react';
+import { type Box, bounds, dist, footprint, type Job, type Point } from '@jinka/core';
+import { memo, type PointerEvent, useEffect, useRef } from 'react';
 import type { LengthUnit } from './settings';
 import { formatLength } from './text';
+import type { Design, DesignObject } from './useDesign';
 
 interface PreviewProps {
   job: Job | null;
+  objects: DesignObject[];
+  selectedId: number | undefined;
+  onSelect: Design['select'];
+  onMove: Design['place'];
   unit: LengthUnit;
   /** How far the head can go from the machine origin. */
   reach: number;
@@ -26,9 +31,54 @@ const STEPS = [1, 5, 10, 20, 50, 100, 200];
 export const Preview = memo(function Preview(props: PreviewProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const redraw = useRef(() => {});
+  /** The object being dragged. The view stays as it was when the drag began, so nothing slides under the pointer. */
+  const drag = useRef<{ object: DesignObject; from: Point; view: View } | null>(null);
+
+  const viewOf = (canvas: HTMLCanvasElement) => drag.current?.view ?? fit(canvas, props);
+  /** Position on the material, in mm from the start of the cut. */
+  const pointOf = (e: PointerEvent<HTMLCanvasElement>, { s }: View): Point => {
+    const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+    const px = props.frontView
+      ? [right - e.clientX, bottom - e.clientY]
+      : [e.clientX - left, e.clientY - top];
+    return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s - props.origin[1]];
+  };
+  /** The smallest one, so an object inside another can be picked. */
+  const objectAt = ([x, y]: Point) =>
+    props.objects
+      .map((object) => ({ object, box: boxOf(object, props.margin) }))
+      .filter(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+      .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0]?.object;
+
+  function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
+    const view = viewOf(e.currentTarget);
+    const from = pointOf(e, view);
+    const object = objectAt(from);
+    if (!object || e.button) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { object, from, view };
+    props.onSelect(object.id);
+  }
+  function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
+    const [x, y] = pointOf(e, viewOf(e.currentTarget));
+    if (!drag.current) {
+      e.currentTarget.style.cursor = objectAt([x, y]) ? 'grab' : '';
+      return;
+    }
+    const { object, from } = drag.current;
+    const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
+    props.onMove(object.id, {
+      across: place(object.across, x - from[0]),
+      along: place(object.along, y - from[1]),
+    });
+  }
+  function endDrag() {
+    drag.current = null;
+    redraw.current();
+  }
 
   useEffect(() => {
-    redraw.current = () => draw(ref.current!, props);
+    redraw.current = () => draw(ref.current!, props, drag.current?.view ?? fit(ref.current!, props));
     redraw.current();
   }, [props]);
 
@@ -44,24 +94,32 @@ export const Preview = memo(function Preview(props: PreviewProps) {
     };
   }, []);
 
-  return <canvas ref={ref} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />;
+  return (
+    <canvas
+      ref={ref}
+      className="preview"
+      role="img"
+      aria-label="Pratinjau jalur potong di bahan"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onLostPointerCapture={endDrag}
+    />
+  );
 });
 
-function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
-  const { width: w, height: h } = canvas.getBoundingClientRect();
-  if (!w || !h) return;
-  const dpr = devicePixelRatio || 1;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const g = canvas.getContext('2d')!;
-  g.scale(dpr, dpr);
-  const css = getComputedStyle(canvas);
-  // A custom property reads back as written, and canvas cannot parse light-dark(). `color` reads back resolved.
-  const color = (name: string) => {
-    canvas.style.color = `var(${name})`;
-    return css.color;
-  };
+/** What the object covers, in mm from the start of the cut. */
+function boxOf(object: DesignObject, margin: number): Box {
+  const b = footprint(object);
+  return { ...b, x: b.x + margin, y: b.y + margin };
+}
 
+interface View {
+  /** Pixels per mm. */
+  s: number;
+  materialEnd: number;
+}
+function fit(canvas: HTMLCanvasElement, p: PreviewProps): View {
+  const { width: w, height: h } = canvas.getBoundingClientRect();
   const usableW = w - RULER - EDGE;
   const usableH = h - RULER - EDGE;
   const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
@@ -78,7 +136,24 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
       (p.head?.[1] ?? 0) + 10,
     );
   }
-  const s = viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW;
+  return { s: viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW, materialEnd };
+}
+
+function draw(canvas: HTMLCanvasElement, p: PreviewProps, { s, materialEnd }: View) {
+  const { width: w, height: h } = canvas.getBoundingClientRect();
+  if (!w || !h) return;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d')!;
+  g.scale(dpr, dpr);
+  const css = getComputedStyle(canvas);
+  // A custom property reads back as written, and canvas cannot parse light-dark(). `color` reads back resolved.
+  const color = (name: string) => {
+    canvas.style.color = `var(${name})`;
+    return css.color;
+  };
+
   const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
   const toY = (along: number) => (p.frontView ? h - RULER - along * s : RULER + along * s);
   const farY = p.frontView ? 0 : h;
@@ -161,6 +236,17 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
       if (closed) g.closePath();
       g.stroke();
     }
+  }
+
+  // With a single object there is nothing to tell apart.
+  const selected = p.objects.length > 1 && p.objects.find((o) => o.id === p.selectedId);
+  if (selected) {
+    const b = boxOf(selected, p.margin);
+    const [x0, x1] = [toX(b.x + p.origin[0]), toX(b.x + b.w + p.origin[0])];
+    const [y0, y1] = [toY(b.y + p.origin[1]), toY(b.y + b.h + p.origin[1])];
+    g.strokeStyle = color('--focus');
+    g.lineWidth = 1.5;
+    g.strokeRect(Math.min(x0, x1) - 4, Math.min(y0, y1) - 4, Math.abs(x1 - x0) + 8, Math.abs(y1 - y0) + 8);
   }
 
   if (p.head) {

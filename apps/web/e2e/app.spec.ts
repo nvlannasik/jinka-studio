@@ -218,7 +218,7 @@ test('help is opened and closed per section', async ({ page }) => {
 test('a name in a script font is joined and cut', async ({ page }) => {
   await disablePacing(page);
   await connect(page);
-  await button(page, 'Tulis teks').click();
+  await button(page, 'Tambah teks').click();
   const text = page.getByLabel('Teks', { exact: true });
   await expect(text).toBeFocused();
   await text.fill('mum');
@@ -226,7 +226,6 @@ test('a name in a script font is joined and cut', async ({ page }) => {
   await expect(button(page, 'Potong sekarang')).toBeEnabled();
   await button(page, 'Potong sekarang').click();
   await expect(page.getByRole('status')).toContainText('Semua data terkirim');
-  const cuts = (plt: string) => plt.split('PU;').filter((part) => part.includes('PD')).length;
   const joined = await received(page);
   expect(cuts(joined)).toBe(1);
 
@@ -236,7 +235,7 @@ test('a name in a script font is joined and cut', async ({ page }) => {
 });
 
 test('editing text keeps the letter size', async ({ page }) => {
-  await button(page, 'Tulis teks').click();
+  await button(page, 'Tambah teks').click();
   await page.getByLabel('Teks', { exact: true }).fill('H');
   await page.getByLabel('Font', { exact: true }).selectOption('Bebas Neue');
   const height = page.getByLabel('Tinggi', { exact: true });
@@ -251,18 +250,116 @@ test('editing text keeps the letter size', async ({ page }) => {
   await page.getByRole('radio', { name: 'Tengah' }).check();
 });
 
-test('text is kept while an SVG is open', async ({ page }) => {
+const cuts = (plt: string) => plt.split('PU;').filter((part) => part.includes('PD')).length;
+async function plt(page: Page) {
+  const download = page.waitForEvent('download');
+  await button(page, 'Unduh .plt').click();
+  return readFileSync(await (await download).path(), 'utf8');
+}
+const objects = (page: Page) => page.getByRole('list', { name: 'Objek' }).getByRole('listitem');
+
+test('text and SVG are cut together in one job', async ({ page }) => {
   await openSample(page);
-  await button(page, 'Tulis teks').click();
-  await page.getByLabel('Teks', { exact: true }).fill('Budi');
-  await openSample(page);
+  await button(page, 'Tambah teks').click();
+  await page.getByLabel('Teks', { exact: true }).fill('mum');
+  await expect(objects(page)).toHaveText([/contoh\.svg/, /mum/]);
+  await expect.poll(async () => cuts(await plt(page))).toBe(cuts(golden('contoh-1x.plt')) + 1);
+
+  await expect(page.getByText('contoh.svg: Ada teks yang belum diubah')).toBeVisible();
+
+  // Beside the SVG, not on top of it: 0.5 margin + 9.22 + 0.3 gap.
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('10.02');
+  await expect(page.getByLabel('Dari tepi depan')).toHaveValue('0.5');
+
+  // Each object keeps its own size and turn.
+  await page.getByLabel('Tinggi', { exact: true }).fill('2');
+  await page.getByRole('radio', { name: '90°' }).check();
+  await button(page, 'contoh.svg').click();
   await expect(page.getByLabel('Teks', { exact: true })).toHaveCount(0);
-  await button(page, 'Tulis teks').click();
-  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Budi');
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
+  await expect(page.getByRole('radio', { name: '0°', exact: true })).toBeChecked();
+  await button(page, 'mum').click();
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('mum');
+  await expect(page.getByLabel('Tinggi', { exact: true })).toHaveValue('2');
+  await expect(page.getByRole('radio', { name: '90°' })).toBeChecked();
+});
+
+test('two texts can each have their own font', async ({ page }) => {
+  const [text, font] = [page.getByLabel('Teks', { exact: true }), page.getByLabel('Font', { exact: true })];
+  await button(page, 'Tambah teks').click();
+  await text.fill('Satu');
+  await font.selectOption('Lobster');
+  await button(page, 'Tambah teks').click();
+  await expect(objects(page)).toHaveCount(2);
+  await expect(text).toBeFocused();
+  await text.fill('Dua');
+  await font.selectOption('Bebas Neue');
+  await button(page, 'Satu').click();
+  await expect(font).toHaveValue('Lobster');
+});
+
+test('an object can be removed', async ({ page }) => {
+  await openSample(page);
+  await button(page, 'Tambah teks').click();
+  await expect(objects(page)).toHaveCount(2);
+  await button(page, 'Hapus Nama').click();
+  await expect(objects(page)).toHaveText([/contoh\.svg/]);
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
+  await button(page, 'Hapus contoh.svg').click();
+  await expect(page.getByText('Jatuhkan file SVG di sini')).toBeVisible();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+});
+
+test('an object is moved by dragging it, but not off the material', async ({ page }) => {
+  await openSample(page);
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  const before = await plt(page);
+  const canvas = (await page.locator('canvas').boundingBox())!;
+  const px = Math.min((canvas.width - 42) / (5 + 92.2 + 5 + 5), (canvas.height - 42) / (5 + 45 + 5 + 5));
+  const x = canvas.x + canvas.width - 28 - (5 + 92.2 / 2) * px;
+  const y = canvas.y + canvas.height - 28 - (5 + 45 / 2) * px;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // 20 mm to the left and 10 mm away from the front.
+  await page.mouse.move(x - 10 * px, y);
+  await page.mouse.move(x - 20 * px, y - 10 * px);
+  await page.mouse.up();
+  expect(Number(await right.inputValue())).toBeCloseTo(2.5, 1);
+  expect(Number(await front.inputValue())).toBeCloseTo(1.5, 1);
+
+  await right.fill('2.5');
+  await front.fill('1.5');
+  // 40 units per mm: 10 mm along is X, 20 mm across is Y. Only cuts count, the blade still starts at zero.
+  const box = (text: string) => {
+    const cut = [...text.matchAll(/PD(\d+),(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+    const [along, across] = [cut.map(([x]) => x), cut.map(([, y]) => y)];
+    return [Math.min(...along), Math.max(...along), Math.min(...across), Math.max(...across)];
+  };
+  const [x0, x1, y0, y1] = box(before) as [number, number, number, number];
+  expect(box(await plt(page))).toEqual([x0 + 400, x1 + 400, y0 + 800, y1 + 800]);
+
+  await right.fill('0.5');
+  await front.fill('0.5');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50 * px, y + 20 * px, { steps: 3 });
+  await page.mouse.up();
+  await expect(right).toHaveValue('0.5');
+  await expect(front).toHaveValue('0.5');
+});
+
+test('mirroring swaps the places of the objects too', async ({ page }) => {
+  await openSample(page);
+  await button(page, 'Tambah teks').click();
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('10.02');
+  await page.getByLabel('Cermin seluruh desain').check();
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('0.5');
+  await page.getByLabel('Cermin seluruh desain').uncheck();
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue('10.02');
 });
 
 test('an uploaded font is used, and an unusable one explained', async ({ page }) => {
-  await button(page, 'Tulis teks').click();
+  await button(page, 'Tambah teks').click();
   const upload = page.getByTestId('font-file');
   await upload.setInputFiles({ name: 'rusak.ttf', mimeType: 'font/ttf', buffer: Buffer.from('bukan font') });
   await expect(page.getByRole('status')).toContainText('bukan font TTF atau OTF');
@@ -288,7 +385,7 @@ test('fonts on the computer can be used after permission', async ({ page }) => {
     Object.assign(window, { queryLocalFonts: async () => (asked++ ? [font] : []) });
   }, data);
   await page.reload();
-  await button(page, 'Tulis teks').click();
+  await button(page, 'Tambah teks').click();
   await button(page, 'Font komputer').click();
   await expect(page.getByRole('status')).toContainText('tidak memberi izin');
   await button(page, 'Font komputer').click();

@@ -1,6 +1,6 @@
 import { bounds, dist, type Path, type Point } from './geometry';
 import { type Command, EncodeError, type EncodeOptions, encode } from './hpgl';
-import { type LayoutOptions, layout } from './layout';
+import { type LayoutItem, type LayoutOptions, layout } from './layout';
 import { toolpath } from './toolpath';
 
 export interface JobOptions extends LayoutOptions, Omit<EncodeOptions, 'penUp'> {
@@ -21,7 +21,7 @@ export interface Job {
   shapeCount: number;
 }
 
-export function buildJob(design: Path[], o: JobOptions): Job {
+export function buildJob(design: LayoutItem[], o: JobOptions): Job {
   const paths = layout(design, o, o.machine.areaWidth - o.origin[0]);
   const toolpaths = paths.map((p) => toolpath(p, o.offset, o.overcut)).filter((t) => t.length > 1);
 

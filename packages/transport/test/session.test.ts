@@ -56,10 +56,8 @@ describe('sending a job', () => {
         ] as [number, number][],
       },
     ];
-    const job = buildJob(design, {
-      width: 50,
-      height: 50,
-      rotate: 0,
+    const item = { paths: design, width: 50, height: 50, rotate: 0 as const, across: 0, along: 0 };
+    const job = buildJob([item], {
       mirror: false,
       copies: 3,
       gap: 3,

@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'vitest';
+import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path, type Rotation } from '../src';
+
+/** An L shape, so that a wrong turn or a missing mirror shows. */
+const shape: Path = {
+  closed: true,
+  pts: [
+    [0, 0],
+    [4, 0],
+    [4, 6],
+    [10, 6],
+    [10, 20],
+    [0, 20],
+  ],
+};
+const item = (change: Partial<LayoutItem> = {}): LayoutItem => ({
+  paths: [shape],
+  width: 10,
+  height: 20,
+  rotate: 0,
+  across: 0,
+  along: 0,
+  ...change,
+});
+const plain = { mirror: false, copies: 1, gap: 3, margin: 5 };
+
+test('each object has its own place, size and turn', () => {
+  const [small, large] = layout(
+    [item({ width: 20, height: 40 }), item({ rotate: 90, across: 30, along: 7 })],
+    plain,
+    500,
+  );
+  // The smaller one is cut first, whichever object it belongs to.
+  expect(bounds([small!])).toEqual({ x: 35, y: 12, w: 20, h: 10 });
+  expect(bounds([large!])).toEqual({ x: 5, y: 5, w: 20, h: 40 });
+});
+
+test('copies repeat all objects together', () => {
+  const items = [item(), item({ across: 15 })];
+  const paths = layout(items, { ...plain, copies: 3 }, 65);
+  // One set is 25 wide: two fit beside each other in 65, the third starts a new row.
+  expect(paths.map((p) => bounds([p])).map(({ x, y }) => [x, y])).toEqual([
+    [5, 5],
+    [20, 5],
+    [33, 5],
+    [48, 5],
+    [5, 28],
+    [20, 28],
+  ]);
+});
+
+test('copies count columns from where the objects are, not from the margin', () => {
+  const paths = layout([item({ across: 40 })], { ...plain, copies: 2 }, 60);
+  expect(bounds(paths)).toEqual({ x: 45, y: 5, w: 10, h: 43 });
+});
+
+describe('mirroring', () => {
+  const items = ([0, 90, 180, 270] as Rotation[]).map((rotate, i) =>
+    item({ rotate, across: 12 + i * 25, along: i * 4 }),
+  );
+  test('turns the whole design into its mirror image, in the same place', () => {
+    const before = layout(items, plain, 500);
+    const after = layout(mirrorItems(items), { ...plain, mirror: true }, 500);
+    const box = bounds(before);
+    expect(bounds(after)).toEqual(box);
+    before.forEach((path, i) => {
+      path.pts.forEach(([x, y], j) => {
+        expect(after[i]!.pts[j]![0]).toBeCloseTo(2 * box.x + box.w - x, 9);
+        expect(after[i]!.pts[j]![1]).toBeCloseTo(y, 9);
+      });
+    });
+  });
+  test('twice gives the original', () => {
+    expect(mirrorItems(mirrorItems(items))).toEqual(items);
+  });
+});
+
+describe('a new object', () => {
+  const size = { width: 30, height: 10, rotate: 0 as const };
+  test('starts at the corner when it is the first', () => {
+    expect(findSpot([], size, 3, 100)).toEqual({ across: 0, along: 0 });
+  });
+  test('goes beside the others when the material is wide enough', () => {
+    expect(findSpot([item()], size, 3, 43)).toEqual({ across: 13, along: 0 });
+  });
+  test('goes behind the others when it is not', () => {
+    expect(findSpot([item({ along: 2 })], size, 3, 42)).toEqual({ across: 0, along: 25 });
+  });
+});

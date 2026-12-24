@@ -40,7 +40,12 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - `packages/text`: huruf menjadi `Path[]` dengan HarfBuzz (harfbuzzjs, MIT). Dipilih daripada opentype.js karena menangani sambungan huruf script seperti Chrome. Baru dimuat saat teks dipakai. CSP perlu `wasm-unsafe-eval`.
 - `weld()` di `core` memakai clipper2-ts (BSL-1.0), yang juga bisa membuat garis tepi untuk Fase 2.
 - Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font unggahan belum disimpan.
-- Teks atau SVG, belum bisa keduanya dalam satu desain. Itu bagian Fase 1 berikutnya.
+
+## Objek (Fase 1)
+- Desain adalah daftar objek, teks atau SVG. Tiap objek punya ukuran, putaran, dan posisi (`LayoutItem` di `core/layout.ts`). Satu objek di posisi 0,0 menghasilkan HPGL yang sama dengan v1.
+- Posisi dihitung dari pojok kanan depan bahan, sesudah margin, searah gerak mesin.
+- Cermin dan jumlah berlaku untuk seluruh desain. Menyalakan cermin juga menukar posisi dan arah putar tiap objek (`mirrorItems`).
+- Garis antarobjek belum digabung. Kalau bersilangan, keduanya tetap dipotong.
 
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font

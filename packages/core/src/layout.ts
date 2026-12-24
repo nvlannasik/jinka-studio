@@ -1,17 +1,45 @@
-import { areaOf, bounds, type Path, type Point } from './geometry';
+import { areaOf, type Box, bounds, type Path, type Point } from './geometry';
 
 export type Rotation = 0 | 90 | 180 | 270;
-export interface LayoutOptions {
-  /** Size of the design before rotation. */
+/** One object of the design. */
+export interface LayoutItem {
+  paths: Path[];
+  /** Size before rotation. */
   width: number;
   height: number;
   /** Clockwise, as seen from the front of the machine. */
   rotate: Rotation;
+  /** Place of the corner nearest to the start of the cut, not counting the margin. */
+  across: number;
+  along: number;
+}
+type Placed = Omit<LayoutItem, 'paths'>;
+/** For the whole design. */
+export interface LayoutOptions {
+  /** Mirrors every object in itself, before rotation. See `mirrorItems`. */
   mirror: boolean;
   copies: number;
   gap: number;
   /** Distance from the machine origin. */
   margin: number;
+}
+
+/** What the object covers on the material: x is across, y is along, not counting the margin. */
+export function footprint(o: Placed): Box {
+  const [w, h] = o.rotate % 180 ? [o.height, o.width] : [o.width, o.height];
+  return { x: o.across, y: o.along, w, h };
+}
+
+function extent(items: Placed[]): Box {
+  const boxes = items.map(footprint);
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x,
+    y,
+    w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+    h: Math.max(...boxes.map((b) => b.y + b.h)) - y,
+  };
 }
 
 /**
@@ -20,33 +48,69 @@ export interface LayoutOptions {
  * Seen from the front the machine origin is at the bottom right, across grows to the left and along grows up.
  * An upright document (x right, y down) is therefore turned by 180 degrees, which v1 did not do.
  */
-export function layout(design: Path[], o: LayoutOptions, availableWidth: number): Path[] {
-  const box = bounds(design);
-  const sx = o.width / (box.w || 1);
-  const sy = o.height / (box.h || 1);
-  const turn = (o.rotate + 180) % 360;
-  const placed = design
-    .map((p) => ({
-      closed: p.closed,
-      pts: p.pts.map(([px, py]): Point => {
-        const x = o.mirror ? o.width - (px - box.x) * sx : (px - box.x) * sx;
-        const y = (py - box.y) * sy;
-        if (turn === 90) return [o.height - y, x];
-        if (turn === 180) return [o.width - x, o.height - y];
-        if (turn === 270) return [y, o.width - x];
-        return [x, y];
-      }),
-    }))
+export function layout(items: LayoutItem[], o: LayoutOptions, availableWidth: number): Path[] {
+  const placed = items
+    .flatMap((item) => place(item, o.mirror))
     // Small shapes (holes) are cut before what surrounds them, while the material is still held.
     .map((path) => ({ path, area: areaOf(path) }))
     .sort((a, b) => a.area - b.area)
-    .map((item) => item.path);
+    .map((sorted) => sorted.path);
 
-  const [w, h] = turn % 180 ? [o.height, o.width] : [o.width, o.height];
-  const columns = Math.max(1, Math.floor((availableWidth - o.margin + o.gap + 1e-6) / (w + o.gap)));
+  const { x: start, w, h } = extent(items);
+  const columns = Math.max(1, Math.floor((availableWidth - o.margin - start + o.gap + 1e-6) / (w + o.gap)));
   return Array.from({ length: o.copies }, (_, i) => {
     const dx = o.margin + (i % columns) * (w + o.gap);
     const dy = o.margin + Math.floor(i / columns) * (h + o.gap);
     return placed.map((p) => ({ closed: p.closed, pts: p.pts.map(([x, y]): Point => [x + dx, y + dy]) }));
   }).flat();
+}
+
+function place(item: LayoutItem, mirror: boolean): Path[] {
+  const { width, height, across, along } = item;
+  const box = bounds(item.paths);
+  const sx = width / (box.w || 1);
+  const sy = height / (box.h || 1);
+  const turn = (item.rotate + 180) % 360;
+  return item.paths.map((p) => ({
+    closed: p.closed,
+    pts: p.pts.map(([px, py]): Point => {
+      const x = mirror ? width - (px - box.x) * sx : (px - box.x) * sx;
+      const y = (py - box.y) * sy;
+      if (turn === 90) return [height - y + across, x + along];
+      if (turn === 180) return [width - x + across, height - y + along];
+      if (turn === 270) return [y + across, width - x + along];
+      return [x + across, y + along];
+    }),
+  }));
+}
+
+/**
+ * New places and turns for when mirroring is switched on or off. Together with `LayoutOptions.mirror` the whole design
+ * becomes its mirror image, and stays where it was.
+ */
+export function mirrorItems<T extends Placed>(items: T[]): T[] {
+  const all = extent(items);
+  return items.map((item) => {
+    const { x, w } = footprint(item);
+    return {
+      ...item,
+      across: 2 * all.x + all.w - x - w,
+      rotate: ((360 - item.rotate) % 360) as Rotation,
+    };
+  });
+}
+
+/** Where a new object does not cover the others: beside them, or behind them when the material is too narrow. */
+export function findSpot(
+  items: Placed[],
+  size: Pick<Placed, 'width' | 'height' | 'rotate'>,
+  gap: number,
+  availableWidth: number,
+): { across: number; along: number } {
+  if (!items.length) return { across: 0, along: 0 };
+  const all = extent(items);
+  const across = all.x + all.w + gap;
+  const { w } = footprint({ ...size, across, along: 0 });
+  if (across + w <= availableWidth) return { across, along: 0 };
+  return { across: 0, along: all.y + all.h + gap };
 }

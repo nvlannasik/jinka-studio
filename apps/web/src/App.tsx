@@ -1,5 +1,4 @@
 import {
-  type Box,
   bounds,
   buildJob,
   type Command,
@@ -8,7 +7,6 @@ import {
   encode,
   frameToolpath,
   MAX_FEED_MM,
-  type Path,
   type Point,
   testShape,
   toolpath,
@@ -27,10 +25,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
+import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
 import {
   loadSettings,
-  type Placement,
   reachOf,
   type Settings,
   saveSettings,
@@ -40,26 +38,14 @@ import {
 } from './settings';
 import { TextPanel } from './TextPanel';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
-import { useTextDesign } from './useTextDesign';
+import { nameOf, useDesign } from './useDesign';
 
-interface Design {
-  name: string;
-  paths: Path[];
-  notes: string[];
-  box: Box;
-}
-const EMPTY: Placement = { width: 0, height: 0, rotate: 0, mirror: false, copies: 1 };
-const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
-  const [mode, setMode] = useState<'svg' | 'text'>('svg');
-  const [svg, setSvg] = useState<Design | null>(null);
-  const [svgPlacement, setPlacement] = useState(EMPTY);
-  const [textScale, setTextScale] = useState(1);
   const [status, setStatus] = useState({
-    text: 'Buka file SVG, atau hubungkan mesin lalu tes huruf F.',
+    text: 'Tambah SVG atau teks, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
   });
   const [progress, setProgress] = useState(0);
@@ -112,41 +98,12 @@ export function App() {
   }, [session]);
 
   const fail = (e: unknown) => say(messageOf(e), true);
-  const text = useTextDesign(mode === 'text', fail);
-  const textDesign = useMemo((): Design | null => {
-    if (!text.outlines?.paths.length) return null;
-    const { paths, missing } = text.outlines;
-    const notes = missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [];
-    return { name: 'teks', paths, notes, box: bounds(paths) };
-  }, [text.outlines]);
-  const design = mode === 'text' ? textDesign : svg;
-  // Text keeps its letter size while it is edited, so its measures follow from the scale.
-  const placement = useMemo(
-    () =>
-      mode === 'text' && textDesign
-        ? {
-            ...svgPlacement,
-            width: round1(textDesign.box.w * textScale),
-            height: round1(textDesign.box.h * textScale),
-          }
-        : svgPlacement,
-    [mode, textDesign, textScale, svgPlacement],
-  );
-
-  /** Changes one measure; the other follows, so the design is never stretched. */
-  function resize(side: 'width' | 'height', mm: number) {
-    if (!design) return;
-    const { w, h } = design.box;
-    if (mode === 'text') setTextScale(mm / (side === 'width' ? w : h));
-    else if (w <= 0 || h <= 0) setPlacement((p) => ({ ...p, [side]: mm }));
-    else if (side === 'width') setPlacement((p) => ({ ...p, width: mm, height: round1((mm * h) / w) }));
-    else setPlacement((p) => ({ ...p, height: mm, width: round1((mm * w) / h) }));
-  }
-
-  const job = useMemo(
-    () => (design ? buildJob(design.paths, toJobOptions(settings, placement, machine.origin)) : null),
-    [design, settings, placement, machine.origin],
-  );
+  const design = useDesign(fail);
+  const { objects, selected, mirror, copies } = design;
+  const job = useMemo(() => {
+    const cut = objects.filter((o) => o.paths.length);
+    return cut.length ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin)) : null;
+  }, [objects, mirror, copies, settings, machine.origin]);
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
@@ -157,6 +114,10 @@ export function App() {
       settings.isSheet && machine.origin[1] + settings.materialLength <= MAX_FEED_MM ? 'material' : 'machine',
   };
 
+  /** Width left for objects, from the margin to the end of the material or the reach of the head. */
+  const room = Math.min(settings.materialWidth, reach - machine.origin[0]) - settings.margin;
+  const addText = () => design.addText(settings.gap, room).catch(fail);
+
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
     try {
@@ -164,10 +125,8 @@ export function App() {
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
       const box = bounds(paths);
       if (box.w <= 0 && box.h <= 0) throw new Error('Desain kosong.');
-      setSvg({ name: file.name, paths, notes, box });
-      setMode('svg');
-      setPlacement((p) => ({ ...p, width: round1(box.w), height: round1(box.h) }));
-      say('Desain siap. Periksa ukurannya sebelum memotong.');
+      design.addSvg(file.name, { paths, notes }, settings.gap, room);
+      say('SVG ditambahkan. Periksa ukurannya sebelum memotong.');
     } catch (e) {
       say(messageOf(e), true);
     }
@@ -233,7 +192,7 @@ export function App() {
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
   function sendShape(shape: Point[], done: string, penUp = false) {
-    const options: EncodeOptions = { ...toJobOptions(settings, placement, machine.origin), penUp };
+    const options: EncodeOptions = { ...toJobOptions(settings, design, machine.origin), penUp };
     try {
       send(encode([shape], options), done);
     } catch (e) {
@@ -246,16 +205,19 @@ export function App() {
   function download() {
     if (!ready) return;
     const url = URL.createObjectURL(new Blob([toPlt(job.commands)], { type: 'application/octet-stream' }));
-    const firstLine = text.spec.text
-      .trim()
-      .split('\n')[0]!
-      .replace(/[^\p{L}\p{N} _-]/gu, '');
-    const name = `${mode === 'text' ? firstLine || 'teks' : svg!.name.replace(/\.svg$/i, '')}.plt`;
+    const name = `${nameOf(objects[0]!)
+      .replace(/\.svg$/i, '')
+      .replace(/[^\p{L}\p{N} _-]/gu, '')}.plt`;
     Object.assign(document.createElement('a'), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
-  const notes = design?.notes ?? [];
+  const notes = objects.flatMap((o) =>
+    o.notes.map((note) => ({
+      key: `${o.id} ${note}`,
+      text: objects.length > 1 ? `${nameOf(o)}: ${note}` : note,
+    })),
+  );
   const seconds = job ? ((job.cutLength + job.travelLength) / pacing.speed) * SLOWDOWN : 0;
 
   return (
@@ -263,10 +225,10 @@ export function App() {
       <header>
         <h1>Jinka Studio</h1>
         <button type="button" disabled={machine.busy} onClick={() => fileInput.current?.click()}>
-          Buka SVG
+          Tambah SVG
         </button>
-        <button type="button" disabled={machine.busy} onClick={() => setMode('text')}>
-          Tulis teks
+        <button type="button" disabled={machine.busy} onClick={addText}>
+          Tambah teks
         </button>
         <input
           ref={fileInput}
@@ -279,7 +241,6 @@ export function App() {
             e.target.value = '';
           }}
         />
-        <span className="filename">{mode === 'svg' && svg?.name}</span>
         <span className="connection" data-on={machine.connected}>
           {!machine.connected
             ? 'Mesin belum terhubung'
@@ -309,6 +270,10 @@ export function App() {
           <Preview
             unit={unit}
             job={job}
+            objects={objects}
+            selectedId={selected?.id}
+            onSelect={design.select}
+            onMove={design.place}
             reach={reach}
             materialWidth={settings.materialWidth}
             materialLength={settings.isSheet ? settings.materialLength : null}
@@ -317,14 +282,14 @@ export function App() {
             head={machine.connected ? machine.head : null}
             frontView={settings.frontView}
           />
-          {!design && mode === 'svg' && (
+          {!objects.length && (
             <div className="empty">
               <p>Jatuhkan file SVG di sini</p>
               <div className="pair">
                 <button type="button" onClick={() => fileInput.current?.click()}>
                   Pilih file
                 </button>
-                <button type="button" onClick={() => setMode('text')}>
+                <button type="button" onClick={addText}>
                   Mulai dari teks
                 </button>
               </div>
@@ -358,14 +323,20 @@ export function App() {
 
       <aside>
         <div className="settings">
-          {mode === 'text' && <TextPanel design={text} onError={fail} />}
+          {objects.length > 0 && <ObjectList design={design} />}
+          {selected?.text && (
+            <TextPanel
+              key={selected.id}
+              id={selected.id}
+              spec={selected.text.spec}
+              design={design}
+              onError={fail}
+            />
+          )}
           <Inspector
             settings={settings}
             onSettings={changeSettings}
-            placement={placement}
-            onPlacement={(change) => setPlacement((p) => ({ ...p, ...change }))}
-            onResize={resize}
-            hasDesign={!!design}
+            design={design}
             connected={machine.connected}
           />
         </div>
@@ -389,9 +360,9 @@ export function App() {
             </dl>
           )}
           {job?.problem && <p className="problem">{explainProblem(job.problem, unit, limits)}</p>}
-          {notes.map((note) => (
-            <p key={note} className="note">
-              {note}
+          {notes.map(({ key, text }) => (
+            <p key={key} className="note">
+              {text}
             </p>
           ))}
           {machine.busy ? (

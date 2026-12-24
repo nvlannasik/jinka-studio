@@ -8,6 +8,8 @@ import {
   encodeMove,
   frameToolpath,
   type JobOptions,
+  type LayoutItem,
+  type Path,
   type Point,
   type Rotation,
   testShape,
@@ -20,7 +22,10 @@ const text = (commands: Command[]) => commands.map((c) => c.text).join('');
 const box = bounds(samplePaths);
 
 // rotate 180: v1 drew the document upside down as seen from the machine front.
-const defaults: JobOptions = {
+type Options = JobOptions & Omit<LayoutItem, 'paths'>;
+const defaults: Options = {
+  across: 0,
+  along: 0,
   width: 92.2,
   height: 45,
   rotate: 180,
@@ -33,7 +38,9 @@ const defaults: JobOptions = {
   origin: [0, 0],
   machine: { unitX: 40, unitY: 40, feedAxis: 'x', language: 'hpgl', init: 'IN;', areaWidth: 630 },
 };
-const v1Options = (o: JobOptions) => ({
+/** One object, the way v1 worked. */
+const build = (paths: Path[], o: Options) => buildJob([{ ...o, paths }], o);
+const v1Options = (o: Options) => ({
   w: o.width,
   h: o.height,
   rot: (o.rotate + 180) % 360,
@@ -55,7 +62,7 @@ const v1Options = (o: JobOptions) => ({
   fs: o.control?.force,
   vu: o.control?.speedUnit,
 });
-const v1Job = (o: JobOptions) => {
+const v1Job = (o: Options) => {
   const opts = v1Options(o);
   const paths = v1.layout({ box, paths: samplePaths }, opts).paths;
   return v1.toHPGL(
@@ -78,10 +85,10 @@ describe('golden files', () => {
     expect(text(commands)).toBe(golden('tes-huruf-f.plt'));
   });
   test('sample, 1 copy', () => {
-    expect(text(buildJob(samplePaths, defaults).commands)).toBe(golden('contoh-1x.plt'));
+    expect(text(build(samplePaths, defaults).commands)).toBe(golden('contoh-1x.plt'));
   });
   test('sample, 8 copies with speed and force', () => {
-    const job = buildJob(samplePaths, {
+    const job = build(samplePaths, {
       ...defaults,
       copies: 8,
       control: { speed: 100, force: 60, speedUnit: 1 },
@@ -92,8 +99,8 @@ describe('golden files', () => {
 
 describe('same commands and distances as v1', () => {
   const m = defaults.machine;
-  const cases: [string, Partial<JobOptions>][] = [
-    ...([0, 90, 180, 270] as Rotation[]).flatMap((rotate): [string, Partial<JobOptions>][] => [
+  const cases: [string, Partial<Options>][] = [
+    ...([0, 90, 180, 270] as Rotation[]).flatMap((rotate): [string, Partial<Options>][] => [
       [`rotate ${rotate}`, { rotate, copies: 7 }],
       [`rotate ${rotate} mirrored`, { rotate, mirror: true }],
     ]),
@@ -108,7 +115,7 @@ describe('same commands and distances as v1', () => {
   ];
   test.each(cases)('%s', (_name, change) => {
     const o = { ...defaults, ...change };
-    const job = buildJob(samplePaths, o);
+    const job = build(samplePaths, o);
     expect(job.problem).toBeUndefined();
     expect(job.commands.map((c) => [c.text, c.mm])).toEqual(v1Job(o).map((c) => [c.s, c.mm]));
   });
@@ -126,7 +133,7 @@ test('rotate 0 looks upright from the machine front', () => {
       ] as Point[],
     },
   ];
-  const job = buildJob(corner, { ...defaults, rotate: 0, width: 10, height: 20, margin: 5 });
+  const job = build(corner, { ...defaults, rotate: 0, width: 10, height: 20, margin: 5 });
   expect(job.paths[0]!.pts).toEqual([
     [15, 25],
     [5, 25],
@@ -136,7 +143,7 @@ test('rotate 0 looks upright from the machine front', () => {
 
 test('copies wrap within what is left beside a moved origin', () => {
   // v1 counted columns over the full width, so moving the origin blocked the job.
-  const job = buildJob(samplePaths, { ...defaults, copies: 6, origin: [400, 0] });
+  const job = build(samplePaths, { ...defaults, copies: 6, origin: [400, 0] });
   expect(job.problem).toBeUndefined();
   expect(bounds(job.paths).w).toBeCloseTo(2 * 92.2 + 3, 1);
 });
@@ -151,7 +158,7 @@ test('job statistics', () => {
       ] as Point[],
     },
   ];
-  const job = buildJob(line, {
+  const job = build(line, {
     ...defaults,
     rotate: 180,
     width: 100,
@@ -165,12 +172,12 @@ test('job statistics', () => {
 
 describe('nothing outside the cutting area is ever encoded', () => {
   test('negative position is refused, where v1 silently bent the shape', () => {
-    const job = buildJob(samplePaths, { ...defaults, margin: 0 });
+    const job = build(samplePaths, { ...defaults, margin: 0 });
     expect(job.problem?.code).toBe('before-origin');
     expect(job.commands).toEqual([]);
   });
   test('too wide', () => {
-    const job = buildJob(samplePaths, { ...defaults, origin: [560, 0] });
+    const job = build(samplePaths, { ...defaults, origin: [560, 0] });
     expect(job.problem?.code).toBe('beyond-width');
     expect(job.commands).toEqual([]);
   });
@@ -196,9 +203,9 @@ describe('nothing outside the cutting area is ever encoded', () => {
   });
   test('past the end of a sheet', () => {
     const machine = { ...defaults.machine, areaLength: 40 };
-    expect(buildJob(samplePaths, { ...defaults, machine }).problem?.code).toBe('beyond-length');
+    expect(build(samplePaths, { ...defaults, machine }).problem?.code).toBe('beyond-length');
     expect(
-      buildJob(samplePaths, { ...defaults, machine: { ...machine, areaLength: 55 } }).problem,
+      build(samplePaths, { ...defaults, machine: { ...machine, areaLength: 55 } }).problem,
     ).toBeUndefined();
   });
   test('a sheet cannot raise the limit along the roll', () => {
@@ -298,12 +305,12 @@ test('jog: left arrow is HPGL Y, up arrow is HPGL X', () => {
 });
 
 test('only the init command is marked, so it can be sent once per connection', () => {
-  const init = buildJob(samplePaths, defaults).commands.filter((c) => c.init);
+  const init = build(samplePaths, defaults).commands.filter((c) => c.init);
   expect(init.map((c) => c.text)).toEqual(['IN;']);
 });
 
 test('framing keeps the blade up', () => {
-  const job = buildJob(samplePaths, defaults);
+  const job = build(samplePaths, defaults);
   const out = text(encode([frameToolpath(job.paths)], { ...defaults, penUp: true }));
   expect(out).not.toContain('PD');
   expect(out).toContain('PU200,200;PU200,3888;PU2000,3888;PU2000,200;PU200,200;');
