@@ -12,12 +12,21 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
   - Panah atas menambah HPGL **X** (arah gulungan bahan).
 - Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
 
+### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
+- Penggaris depan 0 sampai 72 cm, angka 0 di kanan.
+- Pisau di titik nol (paling kanan) ada di angka 9,5 cm, dan mentok kiri di 69 cm. Jarak jangkau kepala: **59,5 cm**, bukan 63 cm seperti bawaan v1.
+- Angka penggaris = 9,5 cm + posisi melintang dari titik nol paling kanan. Kalau Origin digeser ke kiri, lebar yang tersisa = 69 cm - angka penggaris di posisi Origin.
+- Ada roller penarik bahan dan 3 roda penjepit.
+- Roller penarik terbagi dua dengan pemisah di sekitar angka 37 cm (sekitar 27,5 cm dari titik nol). Roda penjepit di atas celah itu tidak menekan bahan ke roller, jadi letakkan di luar celah.
+
 ## Belum terbukti (tanyakan atau tes)
 - Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm).
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
-- Lebar potong 630 mm. Varian XL-721 tercatat 610 mm.
+- Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
+- Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
+- Posisi dan lebar pasti celah roller di sekitar 37 cm.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.
