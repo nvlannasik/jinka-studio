@@ -54,6 +54,14 @@ test('copies count columns from where the objects are, not from the margin', () 
   expect(bounds(paths)).toEqual({ x: 45, y: 5, w: 10, h: 43 });
 });
 
+test('copies keep the margin on the other side too', () => {
+  const across = (width: number) =>
+    Math.max(...layout([item()], { ...plain, copies: 3 }, width).map((p) => bounds([p]).x));
+  // Three of 10 and two gaps are 36. The blade offset would cross an edge right beside the last one.
+  expect(across(46)).toBe(31);
+  expect(across(45)).toBe(18);
+});
+
 describe('mirroring', () => {
   const items = ([0, 90, 180, 270] as Rotation[]).map((rotate, i) =>
     item({ rotate, across: 12 + i * 25, along: i * 4 }),

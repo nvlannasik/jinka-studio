@@ -315,3 +315,33 @@ test('framing keeps the blade up', () => {
   expect(out).not.toContain('PD');
   expect(out).toContain('PU200,200;PU200,3888;PU2000,3888;PU2000,200;PU200,200;');
 });
+
+describe('weeding box', () => {
+  const lined = { ...defaults, weedBox: true };
+  const around = (o: Options) => bounds([build(samplePaths, o).paths.at(-1)!]);
+  test('goes around everything at the distance between stickers, and is cut last', () => {
+    const plain = build(samplePaths, { ...defaults, copies: 3 });
+    const job = build(samplePaths, { ...lined, copies: 3 });
+    expect(job.paths.slice(0, -1)).toEqual(plain.paths);
+    const b = bounds(plain.paths);
+    expect(bounds([job.paths.at(-1)!])).toEqual({ x: b.x - 3, y: b.y - 3, w: b.w + 6, h: b.h + 6 });
+    expect(job.problem).toBeUndefined();
+    expect(job.shapeCount).toBe(plain.shapeCount + 1);
+  });
+  test('comes closer rather than leave the material', () => {
+    const narrow = {
+      ...lined,
+      margin: 2,
+      machine: { ...defaults.machine, areaWidth: 95, areaLength: 48 },
+    };
+    expect(build(samplePaths, narrow).problem).toBeUndefined();
+    const { x, y, w, h } = around(narrow);
+    expect([x, y]).toEqual([0.25, 0.25]);
+    expect(x + w).toBeCloseTo(94.75, 9);
+    expect(y + h).toBeCloseTo(47.75, 9);
+  });
+  test('does not hide that the design itself is too large', () => {
+    const small = { ...lined, machine: { ...defaults.machine, areaWidth: 60 } };
+    expect(build(samplePaths, small).problem?.code).toBe('beyond-width');
+  });
+});

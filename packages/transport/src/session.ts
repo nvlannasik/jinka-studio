@@ -79,6 +79,12 @@ export class MachineSession {
     this.set({ origin: this.state.head });
   }
 
+  /** Starts the next cut further along the material. Nothing moves until then. */
+  advanceOrigin(mm: number) {
+    const [across, along] = this.state.origin;
+    this.set({ origin: [across, along + mm] });
+  }
+
   /** Call after the Origin button on the machine was pressed. */
   resync() {
     this.initSent = false;

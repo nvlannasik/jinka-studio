@@ -13,7 +13,7 @@ export interface LayoutItem {
   across: number;
   along: number;
 }
-type Placed = Omit<LayoutItem, 'paths'>;
+export type Placed = Omit<LayoutItem, 'paths'>;
 /** For the whole design. */
 export interface LayoutOptions {
   /** Mirrors every object in itself, before rotation. See `mirrorItems`. */
@@ -30,7 +30,7 @@ export function footprint(o: Placed): Box {
   return { x: o.across, y: o.along, w, h };
 }
 
-function extent(items: Placed[]): Box {
+export function extent(items: Placed[]): Box {
   const boxes = items.map(footprint);
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
@@ -57,13 +57,17 @@ export function layout(items: LayoutItem[], o: LayoutOptions, availableWidth: nu
     .map((sorted) => sorted.path);
 
   const { x: start, w, h } = extent(items);
-  const columns = Math.max(1, Math.floor((availableWidth - o.margin - start + o.gap + 1e-6) / (w + o.gap)));
+  const columns = columnsIn(availableWidth - 2 * o.margin - start, w, o.gap);
   return Array.from({ length: o.copies }, (_, i) => {
     const dx = o.margin + (i % columns) * (w + o.gap);
     const dy = o.margin + Math.floor(i / columns) * (h + o.gap);
     return placed.map((p) => ({ closed: p.closed, pts: p.pts.map(([x, y]): Point => [x + dx, y + dy]) }));
   }).flat();
 }
+
+/** How many copies fit beside each other. At least one: too large a design is refused by the encoder. */
+export const columnsIn = (room: number, width: number, gap: number) =>
+  Math.max(1, Math.floor((room + gap + 1e-6) / (width + gap)));
 
 function place(item: LayoutItem, mirror: boolean): Path[] {
   const { width, height, across, along } = item;
