@@ -17,6 +17,7 @@ const project: Project = {
     {
       ...placed,
       id: 3,
+      group: 9,
       file: 'logo.svg',
       width: 10.1,
       paths: [

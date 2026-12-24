@@ -1,7 +1,20 @@
-import type { Rotation } from '@jinka/core';
-import { MousePointerClick, Paperclip } from 'lucide-react';
+import { extent, type Rotation, unitsOf } from '@jinka/core';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  Group,
+  MousePointerClick,
+  Paperclip,
+  RotateCw,
+  Ungroup,
+} from 'lucide-react';
 import { Calibration } from './Calibration';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
+import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
 import {
   type Change,
@@ -20,6 +33,10 @@ interface InspectorProps {
   settings: Settings;
   onSettings: Change<Settings>;
   design: Design;
+  /** Whether left on the screen is away from the start of the cut. */
+  isFromFront: boolean;
+  /** Room on the material, from the margin. A roll has no length. */
+  within: { x: number; y: number; w: number; h: number | null };
   connected: boolean;
   /** On the ruler of the machine. */
   clamps: number[];
@@ -27,6 +44,8 @@ interface InspectorProps {
 }
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+
+const tenth = (mm: number) => Math.round(mm * 10) / 10;
 
 const CUSTOM = 'Ukuran sendiri';
 const list = new Intl.ListFormat('id-ID');
@@ -36,12 +55,25 @@ export function Inspector({
   settings: s,
   onSettings: set,
   design,
+  isFromFront,
+  within,
   connected,
   clamps,
   onArrange,
 }: InspectorProps) {
-  const p = design.selected;
+  const { chosen, selected: p } = design;
   const id = p?.id ?? 0;
+  const all = chosen.length ? extent(chosen) : { x: 0, y: 0, w: 0, h: 0 };
+  const units = unitsOf(chosen).length;
+  /** The width or height of several objects together. */
+  const resizeAll = (scale: number) =>
+    design.resizeCorner(chosen, { x: 1, y: 1 }, scale, `size ${chosen.map((o) => o.id)}`);
+  const align = (axis: 'x' | 'y', side: 'start' | 'center' | 'end') => {
+    // Left and up are away from the start of the cut when seen from the front.
+    const edge = side === 'center' ? 'center' : (side === 'start') === isFromFront ? 'max' : 'min';
+    design.align(axis, edge, units > 1 ? all : { ...within, h: within.h ?? 0 });
+  };
+  const isRoll = units < 2 && within.h === null;
   const known = MATERIALS.find(
     ([, width, length]) =>
       s.materialWidth === width && (s.isSheet ? s.materialLength === length : length === undefined),
@@ -50,13 +82,76 @@ export function Inspector({
   const size = (mm: number) => formatLength(mm, s.displayUnit);
   return (
     <>
-      {tab === 'object' && !p && (
+      {tab === 'object' && !chosen.length && (
         <section className="nothing">
           <MousePointerClick size={28} strokeWidth={1.5} aria-hidden="true" />
           <p>Tambahkan gambar atau teks, lalu atur ukuran dan posisinya di sini.</p>
         </section>
       )}
-      {tab === 'object' && p && (
+      {tab === 'object' && chosen.length > 0 && (
+        <section>
+          <div className="heading">
+            <h2>{chosen.length > 1 ? `${chosen.length} objek dipilih` : 'Rata dan grup'}</h2>
+            <Info topic="Rata dan grup">
+              <p>
+                Shift + klik untuk memilih beberapa objek, atau tarik kotak di area kosong. Saat tampilan
+                diperbesar, tahan Shift sambil menarik.
+              </p>
+              <p>
+                Satu objek atau satu grup diratakan terhadap bahan. Beberapa objek diratakan satu sama lain.
+              </p>
+              <p>
+                Grup bergerak dan disusun sebagai satu gambar. Klik dua kali, atau pilih lewat daftar, untuk
+                mengubah satu objek di dalamnya.
+              </p>
+            </Info>
+          </div>
+          <div className="aligns">
+            <IconButton icon={AlignStartVertical} label="Rata kiri" onClick={() => align('x', 'start')} />
+            <IconButton icon={AlignCenterVertical} label="Rata tengah" onClick={() => align('x', 'center')} />
+            <IconButton icon={AlignEndVertical} label="Rata kanan" onClick={() => align('x', 'end')} />
+            <span className="divider" />
+            <IconButton
+              icon={AlignStartHorizontal}
+              label="Rata atas"
+              disabled={isRoll}
+              onClick={() => align('y', 'start')}
+            />
+            <IconButton
+              icon={AlignCenterHorizontal}
+              label="Rata tengah tegak"
+              disabled={isRoll}
+              onClick={() => align('y', 'center')}
+            />
+            <IconButton
+              icon={AlignEndHorizontal}
+              label="Rata bawah"
+              disabled={isRoll}
+              onClick={() => align('y', 'end')}
+            />
+          </div>
+          {chosen.length > 1 && (
+            <div className="pair">
+              {units > 1 ? (
+                <button type="button" title={shortcut('G')} onClick={design.group}>
+                  <Group size={17} aria-hidden="true" />
+                  Jadikan grup
+                </button>
+              ) : (
+                <button type="button" title={`⇧${shortcut('G')}`} onClick={design.ungroup}>
+                  <Ungroup size={17} aria-hidden="true" />
+                  Pisahkan grup
+                </button>
+              )}
+              <button type="button" onClick={design.turn}>
+                <RotateCw size={17} aria-hidden="true" />
+                Putar 90°
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {tab === 'object' && chosen.length > 0 && (
         <section>
           <div className="heading">
             <h2>Ukuran dan posisi</h2>
@@ -75,54 +170,52 @@ export function Inspector({
             <LengthField
               unit={s.displayUnit}
               label="Lebar"
-              value={p?.width ?? 0}
+              value={p ? p.width : tenth(all.w)}
               min={0.1}
               max={5000}
-              disabled={!p}
-              onChange={(mm) => design.resize(id, 'width', mm)}
+              onChange={(mm) => (p ? design.resize(id, 'width', mm) : resizeAll(mm / all.w))}
             />
             <LengthField
               unit={s.displayUnit}
               label="Tinggi"
-              value={p?.height ?? 0}
+              value={p ? p.height : tenth(all.h)}
               min={0.1}
               max={5000}
-              disabled={!p}
-              onChange={(mm) => design.resize(id, 'height', mm)}
+              onChange={(mm) => (p ? design.resize(id, 'height', mm) : resizeAll(mm / all.h))}
             />
           </div>
-          <fieldset className="segments" disabled={!p}>
-            <legend>Putar</legend>
-            {ROTATIONS.map((rotate) => (
-              <label key={rotate}>
-                <input
-                  type="radio"
-                  name="rotate"
-                  checked={(p?.rotate ?? 0) === rotate}
-                  onChange={() => design.place(id, { rotate })}
-                />
-                <span>{rotate}°</span>
-              </label>
-            ))}
-          </fieldset>
+          {p && (
+            <fieldset className="segments">
+              <legend>Putar</legend>
+              {ROTATIONS.map((rotate) => (
+                <label key={rotate}>
+                  <input
+                    type="radio"
+                    name="rotate"
+                    checked={p.rotate === rotate}
+                    onChange={() => design.rotate(id, rotate)}
+                  />
+                  <span>{rotate}°</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="grid">
             <LengthField
               unit={s.displayUnit}
               label="Dari tepi kanan"
-              value={s.margin + (p?.across ?? 0)}
+              value={s.margin + all.x}
               min={s.margin}
               max={5000}
-              disabled={!p}
-              onChange={(mm) => design.place(id, { across: mm - s.margin })}
+              onChange={(mm) => design.move(chosen, { across: mm - s.margin })}
             />
             <LengthField
               unit={s.displayUnit}
               label="Dari tepi depan"
-              value={s.margin + (p?.along ?? 0)}
+              value={s.margin + all.y}
               min={s.margin}
               max={5000}
-              disabled={!p}
-              onChange={(mm) => design.place(id, { along: mm - s.margin })}
+              onChange={(mm) => design.move(chosen, { along: mm - s.margin })}
             />
           </div>
         </section>

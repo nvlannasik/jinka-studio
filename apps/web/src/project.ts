@@ -79,6 +79,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     rotate: oneOf(o.rotate, [0, 90, 180, 270]),
     across: number(o.across, 0),
     along: number(o.along, 0),
+    ...(o.group !== undefined && { group: number(o.group) }),
     ...(o.text !== undefined && { text: parseText(object(o.text), fontIds) }),
     ...(o.image !== undefined && { image: parseImage(object(o.image)) }),
   };

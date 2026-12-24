@@ -3,23 +3,25 @@ import {
   type Corner,
   cornerScale,
   dist,
+  extent,
   footprint,
   type Path,
   type Point,
-  type Rotation,
   type SnapLines,
   type Snapped,
   snap,
 } from '@jinka/core';
-import { type PointerEvent, useEffect, useRef } from 'react';
-import type { Design, DesignObject } from './useDesign';
+import { type MouseEvent, type PointerEvent, useEffect, useRef } from 'react';
+import { type Design, type DesignObject, unitOf } from './useDesign';
 
 /** What both views show and change. */
 export interface ObjectViewProps {
   objects: DesignObject[];
-  selectedId: number | undefined;
+  chosen: DesignObject[];
   onSelect: Design['select'];
-  onMove: Design['place'];
+  onMove: Design['move'];
+  /** Turns what is chosen by 90 degrees. */
+  onRotate: () => void;
   onResize: Design['resizeCorner'];
   margin: number;
   /** Not read here: a new theme only has to draw the picture again. */
@@ -38,6 +40,8 @@ export interface Pen {
   color: (name: string) => string;
   /** What the dragged object is aligned to, counted from the margin. */
   guides: Snapped['guides'];
+  /** Drawn to choose what it touches, in mm from the start of the cut. */
+  marquee: Box | null;
 }
 /** What can be dragged or clicked around the selected object. */
 export type Handle = Corner | 'turn';
@@ -48,6 +52,8 @@ interface CanvasView<V> {
   toMaterial: (px: Point, view: V, w: number, h: number) => Point;
   mmPerPixel: (view: V) => number;
   handleAt?: (px: Point, view: V, w: number, h: number) => { handle: Handle; cursor: string } | undefined;
+  /** Dragging beside the objects draws a marquee, unless it already means `onTurn`. With Shift it always does. */
+  hasMarquee?: boolean;
   /** Dragging beside the objects, in pixels since the last call. */
   onTurn?: (dx: number, dy: number) => void;
   /** Scrolling or pinching at a point of the canvas. Above 1 is larger. */
@@ -62,25 +68,41 @@ export function boxOf(object: DesignObject, margin: number): Box {
   return { ...b, x: b.x + margin, y: b.y + margin };
 }
 
+const boxBetween = (a: Point, b: Point): Box => ({
+  x: Math.min(a[0], b[0]),
+  y: Math.min(a[1], b[1]),
+  w: Math.abs(a[0] - b[0]),
+  h: Math.abs(a[1] - b[1]),
+});
+/** What several objects cover, as `boxOf`. */
+export function boxAround(objects: DesignObject[], margin: number): Box {
+  const b = extent(objects);
+  return { ...b, x: b.x + margin, y: b.y + margin };
+}
+
 /** A canvas on which objects can be picked and dragged. Redraws on resize and theme change. */
 export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   const ref = useRef<HTMLCanvasElement>(null);
   const redraw = useRef(() => {});
   /** The view stays as it was when the drag began, so nothing slides under the pointer. */
   const drag = useRef<{
-    object: DesignObject;
+    objects: DesignObject[];
+    /** Chosen when it turns out to be a click, because then only this was meant. */
+    clicked: number[];
     /** Only while resizing. */
     corner?: Corner;
     from: Point;
     view: V;
     key: string;
+    hasMoved: boolean;
   } | null>(null);
+  const marquee = useRef<{ from: Point; to: Point; view: V; isAdding: boolean } | null>(null);
   const guides = useRef<Snapped['guides']>({});
   const turnFrom = useRef<Point | null>(null);
 
-  const pointOf = (e: PointerEvent<HTMLCanvasElement>) => {
+  const pointOf = (e: MouseEvent<HTMLCanvasElement>) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
-    const seen = drag.current?.view ?? view.fit(width, height);
+    const seen = drag.current?.view ?? marquee.current?.view ?? view.fit(width, height);
     const px: Point = [e.clientX - left, e.clientY - top];
     return {
       at: view.toMaterial(px, seen, width, height),
@@ -98,19 +120,34 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
     if (e.button) return;
     const { at, seen, handle: over } = pointOf(e);
-    const selected = p.objects.find((o) => o.id === p.selectedId);
-    const key = `drag ${e.timeStamp}`;
-    if (selected && over?.handle === 'turn') {
-      const rotate = ((selected.rotate + 90) % 360) as Rotation;
-      p.onMove(selected.id, { rotate }, key);
+    const chosenIds = p.chosen.map((o) => o.id);
+    const isAdding = e.shiftKey || e.metaKey || e.ctrlKey;
+    if (over?.handle === 'turn') return p.onRotate();
+    const object = objectAt(at);
+    if (object && isAdding && !over) {
+      const unit = unitOf(p.objects, object);
+      const rest = chosenIds.filter((id) => !unit.includes(id));
+      // The last one cannot be taken away, because something is always chosen.
+      p.onSelect(rest.length === chosenIds.length ? [...chosenIds, ...unit] : rest.length ? rest : unit);
       return;
     }
-    const object = selected && over ? selected : objectAt(at);
-    if (object) {
-      drag.current = { object, from: at, view: seen, key };
-      if (over && over.handle !== 'turn') drag.current.corner = over.handle;
-      p.onSelect(object.id);
-    } else if (view.onTurn) turnFrom.current = [e.clientX, e.clientY];
+    if (over || object) {
+      const clicked = object ? unitOf(p.objects, object) : chosenIds;
+      const isChosen = over || chosenIds.includes(object!.id);
+      const objects = isChosen ? p.chosen : p.objects.filter((o) => clicked.includes(o.id));
+      drag.current = {
+        objects,
+        clicked,
+        from: at,
+        view: seen,
+        key: `drag ${e.timeStamp}`,
+        hasMoved: false,
+      };
+      if (over) drag.current.corner = over.handle as Corner;
+      if (!isChosen) p.onSelect(clicked);
+    } else if (view.hasMarquee && (isAdding || !view.onTurn))
+      marquee.current = { from: at, to: at, view: seen, isAdding };
+    else if (view.onTurn) turnFrom.current = [e.clientX, e.clientY];
     else return;
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -122,32 +159,59 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
       return;
     }
     const { at, handle } = pointOf(e);
+    if (marquee.current) {
+      marquee.current.to = at;
+      redraw.current();
+      return;
+    }
     if (!drag.current) {
       e.currentTarget.style.cursor = handle?.cursor ?? (objectAt(at) ? 'grab' : '');
       return;
     }
-    const { object, corner, from, key, view: seen } = drag.current;
+    const { objects, corner, from, key, view: seen } = drag.current;
     const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
-    const box = footprint(object);
+    if (dx || dy) drag.current.hasMoved = true;
+    const box = extent(objects);
     if (corner) {
       const to: Point = [box.x + corner.x * box.w + dx, box.y + corner.y * box.h + dy];
-      p.onResize(object, corner, cornerScale(box, corner, to), key);
+      p.onResize(objects, corner, cornerScale(box, corner, to), key);
       return;
     }
     const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
     const moved = { ...box, x: place(box.x, dx), y: place(box.y, dy) };
-    const others = p.objects.filter((o) => o.id !== object.id).map(footprint);
+    const others = p.objects.filter((o) => !objects.some((moving) => moving.id === o.id)).map(footprint);
     const to = e.altKey
       ? { ...moved, guides: {} }
       : snap(moved, others, p.snapLines, p.gap, SNAP_PIXELS * view.mmPerPixel(seen));
     guides.current = to.guides;
-    p.onMove(object.id, { across: to.x, along: to.y }, key);
+    p.onMove(objects, { across: to.x, along: to.y }, key);
   }
   function onLostPointerCapture() {
+    const { current: area } = marquee;
+    if (area) {
+      const box = boxBetween(area.from, area.to);
+      const touched = p.objects.filter((o) => {
+        const b = boxOf(o, p.margin);
+        return (
+          box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h && box.w > 0
+        );
+      });
+      const ids = new Set(touched.flatMap((o) => unitOf(p.objects, o)));
+      if (ids.size)
+        p.onSelect(area.isAdding ? [...new Set([...p.chosen.map((o) => o.id), ...ids])] : [...ids]);
+    }
+    marquee.current = null;
+    if (drag.current && !drag.current.hasMoved && !drag.current.corner) p.onSelect(drag.current.clicked);
     drag.current = null;
     guides.current = {};
     turnFrom.current = null;
     redraw.current();
+  }
+
+  /** One object out of its group. */
+  function onDoubleClick(e: MouseEvent<HTMLCanvasElement>) {
+    const object = objectAt(pointOf(e).at);
+    if (object) p.onSelect([object.id]);
   }
 
   // The views are memoised, so a render means that something in the picture changed.
@@ -168,8 +232,16 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
         return css.color;
       };
       view.draw(
-        { g, w, h, font: css.fontFamily, color, guides: guides.current },
-        drag.current?.view ?? view.fit(w, h),
+        {
+          g,
+          w,
+          h,
+          font: css.fontFamily,
+          color,
+          guides: guides.current,
+          marquee: marquee.current && boxBetween(marquee.current.from, marquee.current.to),
+        },
+        drag.current?.view ?? marquee.current?.view ?? view.fit(w, h),
       );
     };
     redraw.current();
@@ -203,7 +275,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     };
   }, []);
 
-  return { ref, onPointerDown, onPointerMove, onLostPointerCapture };
+  return { ref, onPointerDown, onPointerMove, onLostPointerCapture, onDoubleClick };
 }
 
 /** Skips points closer than half a pixel: 500 copies are 250,000 points. */

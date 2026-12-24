@@ -1,7 +1,9 @@
 import {
+  alignItems,
   type Box,
   bounds,
   type Corner,
+  extent,
   findSpot,
   footprint,
   type LayoutItem,
@@ -9,8 +11,12 @@ import {
   type PackOptions,
   type Path,
   pack,
+  type Rotation,
   type TraceMode,
   type TraceOptions,
+  tidy,
+  turnItems,
+  unitsOf,
 } from '@jinka/core';
 import type { TextFont, TextOptions } from '@jinka/text';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -98,6 +104,23 @@ function resized(
 export const nameOf = (o: DesignObject) =>
   o.text ? o.text.spec.text.trim().split('\n')[0] || 'Teks kosong' : o.file;
 
+/** The ids of what moves together with this object: its group, or only itself. */
+export const unitOf = (objects: DesignObject[], object: DesignObject) =>
+  unitsOf(objects)
+    .find((unit) => unit.includes(object))!
+    .map((o) => o.id);
+
+/** Objects from another place, such as a file or a copy, must not end up in a group that is already there. */
+function regroup(objects: DesignObject[], newId: () => number): DesignObject[] {
+  const groups = new Map(
+    unitsOf(objects).map(([first, second]) => [first!.group, second ? newId() : undefined]),
+  );
+  return objects.map(({ group, ...o }) => {
+    const next = group === undefined ? undefined : groups.get(group);
+    return { ...o, id: newId(), ...(next !== undefined && { group: next }) };
+  });
+}
+
 const loaded = new WeakMap<FontChoice, TextFont>();
 async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
   // The font engine is only loaded once there is text.
@@ -112,7 +135,7 @@ async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
 export function useDesign(onError: (e: unknown) => void) {
   const [history, setHistory] = useState(() => start(EMPTY));
   const { objects, mirror, copies } = history.present;
-  const [selection, setSelection] = useState({ id: 0, isNew: false });
+  const [selection, setSelection] = useState({ ids: [] as number[], isNew: false });
   const [fonts, setFonts] = useState(BUILT_IN_FONTS);
   const lastId = useRef(0);
   const outlined = useRef(new WeakSet<TextSpec | ImageSpec>());
@@ -167,13 +190,33 @@ export function useDesign(onError: (e: unknown) => void) {
       const spot = findSpot(c.objects, size, gap, availableWidth);
       return { ...c, objects: [...c.objects, { ...outlines, ...content, ...size, ...spot, id, box }] };
     });
-    setSelection({ id, isNew: true });
+    setSelection({ ids: [id], isNew: true });
   }
 
-  const selected = objects.find((o) => o.id === selection.id) ?? objects.at(-1) ?? null;
+  const newId = () => ++lastId.current;
+  const chosen = objects.filter((o) => selection.ids.includes(o.id));
+  const last = objects.at(-1);
+  // Never nothing, so the settings of an object are always at hand.
+  if (!chosen.length && last) chosen.push(...objects.filter((o) => unitOf(objects, last).includes(o.id)));
+  const chosenIds = chosen.map((o) => o.id);
+  /** Changes the chosen objects together, in one step. */
+  const changeChosen = (update: (chosen: DesignObject[]) => DesignObject[]) =>
+    step((c) => {
+      const before = c.objects.filter((o) => chosenIds.includes(o.id));
+      const after = update(before);
+      const isSame = (['across', 'along', 'rotate', 'group'] as const).every((name) =>
+        after.every((o, i) => o[name] === before[i]![name]),
+      );
+      if (isSame) return c;
+      const changed = new Map(after.map((o) => [o.id, o]));
+      return { ...c, objects: c.objects.map((o) => changed.get(o.id) ?? o) };
+    });
   return {
     objects,
-    selected,
+    /** Everything that is chosen, in the order of the list. */
+    chosen,
+    /** Only when a single object is chosen. */
+    selected: chosen.length === 1 ? chosen[0]! : null,
     /** Just added, so typing should work right away. */
     isNew: selection.isNew,
     fonts,
@@ -204,45 +247,97 @@ export function useDesign(onError: (e: unknown) => void) {
       );
     },
     /** Placed beside the design, because objects on top of each other would be cut twice. */
-    duplicate(from: DesignObject, gap: number, availableWidth: number) {
-      const id = ++lastId.current;
-      step((c) => ({
-        ...c,
-        objects: [...c.objects, { ...from, id, ...findSpot(c.objects, from, gap, availableWidth) }],
-      }));
-      setSelection({ id, isNew: false });
+    duplicate(from: DesignObject[], gap: number, availableWidth: number) {
+      const all = extent(from);
+      const copies = regroup(from, newId);
+      step((c) => {
+        const size = { width: all.w, height: all.h, rotate: 0 as const };
+        const spot = findSpot(c.objects, size, gap, availableWidth);
+        const placed = copies.map((o) => ({
+          ...o,
+          across: tidy(o.across + spot.across - all.x),
+          along: tidy(o.along + spot.along - all.y),
+        }));
+        return { ...c, objects: [...c.objects, ...placed] };
+      });
+      setSelection({ ids: copies.map((o) => o.id), isNew: false });
     },
-    remove: (id: number) => step((c) => ({ ...c, objects: c.objects.filter((o) => o.id !== id) })),
-    select: useCallback((id: number) => setSelection({ id, isNew: false }), []),
-    /** `key` tells one drag from the next. */
-    place: useCallback(
-      (id: number, to: Partial<Pick<LayoutItem, 'across' | 'along' | 'rotate'>>, key = `place ${id}`) =>
-        step((c) => {
-          const o = c.objects.find((one) => one.id === id);
-          if (!o || Object.entries(to).every(([name, value]) => o[name as keyof typeof to] === value))
-            return c;
-          return { ...c, objects: c.objects.map((one) => (one === o ? { ...o, ...to } : one)) };
-        }, key),
+    remove: (ids: number[]) => step((c) => ({ ...c, objects: c.objects.filter((o) => !ids.includes(o.id)) })),
+    select: useCallback((ids: number[]) => setSelection({ ids, isNew: false }), []),
+    /** The members are listed together from now on, at the place of the first. */
+    group() {
+      const group = newId();
+      step((c) => {
+        const members = c.objects.filter((o) => chosenIds.includes(o.id)).map((o) => ({ ...o, group }));
+        const objects = c.objects.filter((o) => !chosenIds.includes(o.id));
+        objects.splice(
+          c.objects.findIndex((o) => chosenIds.includes(o.id)),
+          0,
+          ...members,
+        );
+        return { ...c, objects };
+      });
+    },
+    ungroup: () => changeChosen((all) => all.map(({ group: _, ...o }) => o)),
+    rotate: (id: number, rotate: Rotation) => change(id, 'rotate', () => ({ rotate })),
+    turn: () => changeChosen(turnItems),
+    align: (axis: 'x' | 'y', edge: 'min' | 'center' | 'max', within: Box) =>
+      changeChosen((all) => alignItems(all, axis, edge, within)),
+    /**
+     * Brings the corner nearest to the start of the cut to a place, and all objects along. `from` is how they were
+     * when the drag began, so rounding does not add up. `key` tells one drag from the next.
+     */
+    move: useCallback(
+      (from: DesignObject[], to: { across?: number; along?: number }, key?: string) => {
+        const all = extent(from);
+        const [dx, dy] = [(to.across ?? all.x) - all.x, (to.along ?? all.y) - all.y];
+        const places = new Map(
+          from.map((o) => [o.id, { across: tidy(o.across + dx), along: tidy(o.along + dy) }]),
+        );
+        step(
+          (c) => {
+            const isSame = (o: DesignObject) => {
+              const place = places.get(o.id);
+              return !place || (place.across === o.across && place.along === o.along);
+            };
+            if (c.objects.every(isSame)) return c;
+            return { ...c, objects: c.objects.map((o) => ({ ...o, ...places.get(o.id) })) };
+          },
+          key ?? `move ${[...places.keys()]}`,
+        );
+      },
       [step],
     ),
     /** Changes one measure; the other follows, so an object is never stretched. */
     resize: (id: number, side: 'width' | 'height', mm: number) =>
       change(id, 'size', (o) => resized(o, side, mm)),
-    /** `from` is the object as it was when the drag began, so rounding does not add up. */
+    /** The opposite corner stays where it was. `from` is as for `move`. */
     resizeCorner: useCallback(
-      (from: DesignObject, corner: Corner, scale: number, key: string) =>
-        step((c) => {
-          const side = from.width >= from.height ? 'width' : 'height';
-          const larger = { ...from, ...resized(from, side, round1(from[side] * scale)) };
-          const [old, now] = [footprint(from), footprint(larger)];
-          // The opposite corner stays where it was.
-          const across = corner.x ? old.x : Math.max(0, tenth(old.x + old.w - now.w));
-          const along = corner.y ? old.y : Math.max(0, tenth(old.y + old.h - now.h));
+      (from: DesignObject[], corner: Corner, scale: number, key: string) => {
+        const all = extent(from);
+        const larger = from.map((o) => {
+          const side = o.width >= o.height ? 'width' : 'height';
+          // Alone it gets a round size. Together that would shift the objects against each other.
+          const mm = from.length === 1 ? round1(o[side] * scale) : Math.max(0.1, tidy(o[side] * scale));
+          const next = { ...o, ...resized(o, side, mm) };
+          const [old, now] = [footprint(o), footprint(next)];
+          if (from.length === 1)
+            return {
+              ...next,
+              across: corner.x ? old.x : Math.max(0, tenth(old.x + old.w - now.w)),
+              along: corner.y ? old.y : Math.max(0, tenth(old.y + old.h - now.h)),
+            };
+          const place = (fixed: number, at: number, size: number, newSize: number) =>
+            Math.max(0, tidy(fixed + (at + size / 2 - fixed) * scale - newSize / 2));
           return {
-            ...c,
-            objects: c.objects.map((o) => (o.id === from.id ? { ...larger, across, along } : o)),
+            ...next,
+            across: place(corner.x ? all.x : all.x + all.w, old.x, old.w, now.w),
+            along: place(corner.y ? all.y : all.y + all.h, old.y, old.h, now.h),
           };
-        }, key),
+        });
+        const byId = new Map(larger.map((o) => [o.id, o]));
+        step((c) => ({ ...c, objects: c.objects.map((o) => byId.get(o.id) ?? o) }), key);
+      },
       [step],
     ),
     changeText: (id: number, to: Partial<TextSpec>) =>
@@ -279,10 +374,10 @@ export function useDesign(onError: (e: unknown) => void) {
     /** Replaces the design. As a step, so opening a project by mistake can be undone. */
     load: (content: Content, isRestore = false) => {
       // Ids are only unique within a session.
-      const next = { ...content, objects: content.objects.map((o) => ({ ...o, id: ++lastId.current })) };
+      const next = { ...content, objects: regroup(content.objects, () => ++lastId.current) };
       if (isRestore) setHistory((h) => (h.present === EMPTY && !h.past.length ? start(next) : h));
       else step(() => next);
-      setSelection({ id: 0, isNew: false });
+      setSelection({ ids: [], isNew: false });
     },
   };
 }

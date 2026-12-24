@@ -1,11 +1,11 @@
-import { bounds, simplify } from '@jinka/core';
-import { Copy, ImagePlus, Trash2, Type } from 'lucide-react';
-import { memo } from 'react';
+import { bounds, simplify, unitsOf } from '@jinka/core';
+import { Copy, Group, ImagePlus, Trash2, Type } from 'lucide-react';
+import { type MouseEvent, memo } from 'react';
 import { SelectField } from './fields';
 import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
 import type { LengthUnit } from './settings';
-import { type Design, type DesignObject, nameOf } from './useDesign';
+import { type Design, type DesignObject, nameOf, unitOf } from './useDesign';
 
 interface ObjectListProps {
   design: Design;
@@ -14,8 +14,8 @@ interface ObjectListProps {
   busy: boolean;
   onAddImage: () => void;
   onAddText: () => void;
-  onSelect: (id: number) => void;
-  onDuplicate: (object: DesignObject) => void;
+  onSelect: (ids: number[]) => void;
+  onDuplicate: (from: DesignObject[]) => void;
 }
 
 /** The cut lines, small. Detail that cannot be seen is left out. */
@@ -47,7 +47,44 @@ export function ObjectList({
   onSelect,
   onDuplicate,
 }: ObjectListProps) {
-  const { objects, selected, remove } = design;
+  const { objects, chosen, remove } = design;
+  const chosenIds = chosen.map((o) => o.id);
+  /** With Shift or Cmd it is added, or taken away again. */
+  function pick(e: MouseEvent, ids: number[]) {
+    if (!(e.shiftKey || e.metaKey || e.ctrlKey)) return onSelect(ids);
+    const rest = chosenIds.filter((id) => !ids.includes(id));
+    onSelect(rest.length === chosenIds.length ? [...chosenIds, ...ids] : rest.length ? rest : ids);
+  }
+  const row = (o: DesignObject) => {
+    const isChosen = chosenIds.includes(o.id);
+    return (
+      <li key={o.id} data-selected={isChosen}>
+        <button
+          type="button"
+          aria-pressed={isChosen}
+          onClick={(e) => pick(e, e.shiftKey || e.metaKey || e.ctrlKey ? unitOf(objects, o) : [o.id])}
+        >
+          <Thumbnail paths={o.paths} />
+          <span className="name">{nameOf(o)}</span>
+          <span className="type" aria-hidden="true">
+            {typeOf(o)}
+          </span>
+        </button>
+        <IconButton
+          icon={Copy}
+          label={`Duplikat ${nameOf(o)}`}
+          shortcut={shortcut('D')}
+          onClick={() => onDuplicate([o])}
+        />
+        <IconButton
+          icon={Trash2}
+          label={`Hapus ${nameOf(o)}`}
+          shortcut="Delete"
+          onClick={() => remove([o.id])}
+        />
+      </li>
+    );
+  };
   return (
     <nav className="layers" aria-label="Isi desain">
       <div className="add">
@@ -71,6 +108,10 @@ export function ObjectList({
             Objek menempel ke tepi dan tengah bahan atau objek lain. Tahan Alt (Option) untuk menggeser bebas.
           </p>
           <p>
+            Shift + klik memilih beberapa objek. {shortcut('A')} memilih semuanya, {shortcut('G')}{' '}
+            menjadikannya grup.
+          </p>
+          <p>
             Tombol panah menggeser objek terpilih 1 mm, dengan Shift 10 mm. {shortcut('D')} menduplikat,
             Delete menghapus.
           </p>
@@ -82,29 +123,28 @@ export function ObjectList({
       </div>
       {!objects.length && <p className="hint">Gambar dan teks yang kamu tambahkan muncul di sini.</p>}
       <ul className="objects" aria-labelledby="objects">
-        {objects.map((o) => (
-          <li key={o.id} data-selected={o === selected}>
-            <button type="button" aria-pressed={o === selected} onClick={() => onSelect(o.id)}>
-              <Thumbnail paths={o.paths} />
-              <span className="name">{nameOf(o)}</span>
-              <span className="type" aria-hidden="true">
-                {typeOf(o)}
-              </span>
-            </button>
-            <IconButton
-              icon={Copy}
-              label={`Duplikat ${nameOf(o)}`}
-              shortcut={shortcut('D')}
-              onClick={() => onDuplicate(o)}
-            />
-            <IconButton
-              icon={Trash2}
-              label={`Hapus ${nameOf(o)}`}
-              shortcut="Delete"
-              onClick={() => remove(o.id)}
-            />
-          </li>
-        ))}
+        {unitsOf(objects).map((unit) =>
+          unit.length === 1 ? (
+            row(unit[0]!)
+          ) : (
+            <li key={`grup ${unit[0]!.group}`} className="bundle">
+              <button
+                type="button"
+                aria-pressed={unit.every((o) => chosenIds.includes(o.id))}
+                onClick={(e) =>
+                  pick(
+                    e,
+                    unit.map((o) => o.id),
+                  )
+                }
+              >
+                <Group size={15} aria-hidden="true" />
+                Grup {unit.length} objek
+              </button>
+              <ul className="objects">{unit.map(row)}</ul>
+            </li>
+          ),
+        )}
       </ul>
       <div className="units">
         <SelectField

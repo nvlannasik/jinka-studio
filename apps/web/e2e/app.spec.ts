@@ -262,7 +262,7 @@ test('editing text keeps the letter size', async ({ page }) => {
   await page.getByLabel('Teks', { exact: true }).fill('HI');
   await page.getByLabel('Teks', { exact: true }).fill('HIH');
   await expect(height).toHaveValue('7');
-  await expect(page.getByLabel('Rata', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Rata' })).toHaveCount(0);
   await page.getByLabel('Teks', { exact: true }).fill('HIH\nH');
   await expect(height).toHaveValue('19');
   await page.getByRole('radio', { name: 'Tengah' }).check();
@@ -355,6 +355,145 @@ test('an object is duplicated beside the design, with everything that was set', 
   await expect(objects(page)).toHaveCount(3);
   await button(page, 'Urungkan').click();
   await expect(objects(page)).toHaveCount(2);
+});
+
+/** An A4 sheet with the sample at the right front and a text of 4 cm beside it. Gives the middle of both. */
+async function sampleAndText(page: Page) {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await openSample(page);
+  await button(page, 'Tambah teks').click();
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Nama');
+  await page.getByLabel('Lebar', { exact: true }).fill('4');
+  await page.getByLabel('Dari tepi kanan').fill('12');
+  await page.getByLabel('Dari tepi depan').fill('3');
+  const height = 10 * Number(await page.getByLabel('Tinggi', { exact: true }).inputValue());
+  const at = await sheetPoint(page);
+  return { at, sample: at(5 + 92.2 / 2, 5 + 45 / 2), text: at(120 + 20, 30 + height / 2), height };
+}
+const place = async (page: Page) =>
+  [
+    Number(await page.getByLabel('Dari tepi kanan').inputValue()),
+    Number(await page.getByLabel('Dari tepi depan').inputValue()),
+  ] as const;
+
+test('several objects are chosen, moved, enlarged and removed together', async ({ page }) => {
+  const { at, sample, text } = await sampleAndText(page);
+  const width = page.getByLabel('Lebar', { exact: true });
+  await page.mouse.click(...sample);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(...text);
+  await page.keyboard.up('Shift');
+  await expect(page.getByText('2 objek dipilih')).toBeVisible();
+  // From 0.5 to 16 across.
+  await expect(width).toHaveValue('15.5');
+  expect(await place(page)).toEqual([0.5, 0.5]);
+
+  // Dragging one takes the other along.
+  await page.keyboard.down('Alt');
+  await drag(page, sample, [
+    sample[0] + at(20, 10)[0] - at(0, 0)[0],
+    sample[1] + at(20, 10)[1] - at(0, 0)[1],
+  ]);
+  await page.keyboard.up('Alt');
+  const [right, front] = await place(page);
+  expect(right).toBeCloseTo(2.5, 1);
+  expect(front).toBeCloseTo(1.5, 1);
+  await expect(width).toHaveValue('15.5');
+  await button(page, 'Urungkan').click();
+  expect(await place(page)).toEqual([0.5, 0.5]);
+
+  // Half the size: also the distance between them.
+  await width.fill('7.75');
+  await button(page, 'Nama').click();
+  await expect(width).toHaveValue('2');
+  expect((await place(page))[0]).toBeCloseTo(0.5 + (12 - 0.5) / 2, 2);
+  await button(page, 'Urungkan').click();
+
+  await page.locator('h1').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.getByText('2 objek dipilih')).toBeVisible();
+  await page.keyboard.press('Delete');
+  await expect(objects(page)).toHaveCount(0);
+  await button(page, 'Urungkan').click();
+  await expect(objects(page)).toHaveCount(2);
+});
+
+test('a box drawn beside the objects chooses what it touches', async ({ page }) => {
+  const { at, sample } = await sampleAndText(page);
+  await drag(page, at(180, 100), at(130, 20));
+  await expect(button(page, 'Nama')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'contoh.svg')).toHaveAttribute('aria-pressed', 'false');
+  await drag(page, at(180, 100), at(40, 10));
+  await expect(page.getByText('2 objek dipilih')).toBeVisible();
+  // A click on one of them means only that one.
+  await page.mouse.click(...sample);
+  await expect(button(page, 'Nama')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a group is chosen with one click, kept in the project, and taken apart again', async ({ page }) => {
+  const { at, sample, text } = await sampleAndText(page);
+  await page.locator('h1').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await button(page, 'Jadikan grup').click();
+  await page.mouse.click(...at(180, 200));
+  await page.mouse.click(...sample);
+  await expect(page.getByText('2 objek dipilih')).toBeVisible();
+  // One object inside it, from the picture and from the list.
+  await page.mouse.dblclick(...text);
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Nama');
+  await button(page, 'contoh.svg').click();
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
+
+  // The copy is a group of its own.
+  await button(page, 'Grup 2 objek').click();
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(button(page, 'Grup 2 objek')).toHaveCount(2);
+  await expect(page.getByText('2 objek dipilih')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await button(page, 'Simpan').click();
+  const saved = readFileSync(await (await download).path());
+  await button(page, 'Baru').click();
+  await page
+    .getByTestId('project-file')
+    .setInputFiles({ name: 'a.jinka', mimeType: 'application/json', buffer: saved });
+  await expect(button(page, 'Grup 2 objek')).toHaveCount(2);
+  await button(page, 'Grup 2 objek').first().click();
+  await button(page, 'Pisahkan grup').click();
+  await expect(button(page, 'Grup 2 objek')).toHaveCount(1);
+});
+
+test('objects are aligned with each other, and a single one with the material', async ({ page }) => {
+  await sampleAndText(page);
+  await page.locator('h1').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  // As seen on the screen: right is where the ruler starts.
+  await button(page, 'Rata kanan').click();
+  await button(page, 'Nama').click();
+  expect((await place(page))[0]).toBe(0.5);
+  await button(page, 'Rata kiri').click();
+  // 21 wide, a margin of 0.5 and a text of 4.
+  expect((await place(page))[0]).toBeCloseTo(16.5, 1);
+  await button(page, 'Rata tengah').click();
+  expect((await place(page))[0]).toBeCloseTo(8.5, 1);
+  await button(page, 'Rata bawah').click();
+  expect((await place(page))[1]).toBe(0.5);
+});
+
+test('several objects are turned as one drawing', async ({ page }) => {
+  await sampleAndText(page);
+  await page.locator('h1').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const [width, height] = [
+    page.getByLabel('Lebar', { exact: true }),
+    page.getByLabel('Tinggi', { exact: true }),
+  ];
+  const before = [await width.inputValue(), await height.inputValue()];
+  await button(page, 'Putar 90°').click();
+  await expect(width).toHaveValue(before[1]!);
+  await expect(height).toHaveValue(before[0]!);
+  expect(await place(page)).toEqual([0.5, 0.5]);
 });
 
 test('keys move and remove the selected object, but not while typing', async ({ page }) => {

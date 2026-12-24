@@ -231,12 +231,13 @@ function draw(
   g.stroke();
   g.lineWidth = 1.5;
 
-  const selected = p.objects.length > 1 && p.objects.find((o) => o.id === p.selectedId);
-  if (selected) {
-    const b = boxOf(selected, p.margin);
+  if (p.objects.length > 1) {
     g.strokeStyle = color('--focus');
-    flat(start + b.x, start + b.x + b.w, y0 + b.y, y0 + b.y + b.h);
-    g.stroke();
+    for (const o of p.chosen) {
+      const b = boxOf(o, p.margin);
+      flat(start + b.x, start + b.x + b.w, y0 + b.y, y0 + b.y + b.h);
+      g.stroke();
+    }
   }
 
   for (const u of p.clamps) label(`${format(u / 10)} cm`, [u, ROLLER_BEHIND_MM, 40], '--clamp', 14, -18);

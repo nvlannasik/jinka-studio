@@ -1,5 +1,5 @@
 import type { Box } from './geometry';
-import { columnsIn, extent, footprint, type Placed, type Rotation } from './layout';
+import { columnsIn, extent, footprint, type Placed, tidy, turnItems } from './layout';
 
 export interface PackOptions {
   copies: number;
@@ -16,7 +16,7 @@ export const MAX_COPIES = 500;
  * Arranges the design so that all copies together use the least length of material. Turns by 90 degrees where that
  * helps. Gives the same `items` when they already lie as well as that, and null when something does not fit.
  *
- * Objects that overlap are one drawing, so they stay together. Only boxes are fitted, not the shapes inside them.
+ * Objects that overlap are one drawing, so they stay together, like the objects of a group. Only boxes are fitted, not the shapes inside them.
  */
 export function pack<T extends Placed>(
   items: T[],
@@ -38,7 +38,7 @@ export function pack<T extends Placed>(
   };
   consider(items);
 
-  const groups = overlapping(items).map((members) => ({
+  const groups = inseparable(items).map((members) => ({
     members,
     box: extent(members.map((i) => items[i]!)),
   }));
@@ -58,16 +58,14 @@ export function pack<T extends Placed>(
       const arranged = items.slice();
       sorted.forEach(({ members, box }, g) => {
         const { x, y, isTurned } = places[g]!;
-        for (const i of members) {
-          const item = items[i]!;
-          const f = footprint(item);
-          arranged[i] = {
+        const drawing = members.map((i) => items[i]!);
+        (isTurned ? turnItems(drawing) : drawing).forEach((item, k) => {
+          arranged[members[k]!] = {
             ...item,
-            rotate: ((item.rotate + (isTurned ? 90 : 0)) % 360) as Rotation,
-            across: tidy(x + (isTurned ? box.y + box.h - f.y - f.h : f.x - box.x)),
-            along: tidy(y + (isTurned ? f.x - box.x : f.y - box.y)),
+            across: tidy(x + item.across - box.x),
+            along: tidy(y + item.along - box.y),
           };
-        }
+        });
       });
       consider(arranged);
     }
@@ -76,7 +74,6 @@ export function pack<T extends Placed>(
 }
 
 const EPSILON = 1e-6;
-const tidy = (mm: number) => Math.round(mm * 1e4) / 1e4;
 
 /** Which boxes are placed first. None is best for every design, so all are tried. */
 const ORDERS: ((box: Box) => number)[] = [
@@ -86,8 +83,8 @@ const ORDERS: ((box: Box) => number)[] = [
   ({ h }) => h,
 ];
 
-/** Indexes of items that overlap, directly or through others. */
-function overlapping(items: Placed[]): number[][] {
+/** Indexes of items that overlap or are grouped, directly or through others. */
+function inseparable(items: Placed[]): number[][] {
   const boxes = items.map(footprint);
   const isOver = (a: Box, b: Box) =>
     a.x < b.x + b.w - EPSILON &&
@@ -96,7 +93,11 @@ function overlapping(items: Placed[]): number[][] {
     b.y < a.y + a.h - EPSILON;
   let groups: number[][] = [];
   boxes.forEach((box, i) => {
-    const touches = (group: number[]) => group.some((j) => isOver(box, boxes[j]!));
+    const touches = (group: number[]) =>
+      group.some(
+        (j) =>
+          isOver(box, boxes[j]!) || (items[i]!.group !== undefined && items[i]!.group === items[j]!.group),
+      );
     groups = [...groups.filter((g) => !touches(g)), [...groups.filter(touches).flat(), i]];
   });
   return groups;

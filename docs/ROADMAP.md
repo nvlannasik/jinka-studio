@@ -31,5 +31,5 @@ Mulai potong tetap butuh konfirmasi bahwa bahan sudah terpasang.
 
 ## Utang (ditunda, bukan dibatalkan)
 - **Tes cetak lalu potong di mesin (Fase 4).** Kodenya sudah ada dan lolos tes dengan mesin tiruan, tetapi kriteria selesainya belum terbukti. Ditunda 25 Des 2026 karena printer Noval bermasalah. Sampai dites, jangan sebut Fase 4 selesai. Yang dibutuhkan: selisih garis potong terhadap cetakan di sisi kiri, kanan, atas, dan bawah dalam mm.
-- **Grup dan layer (Fase 1).** Ditunda atas persetujuan Noval.
+- **Mengubah urutan objek di daftar (sisa layer Fase 1).** Grup sudah ada sejak 25 Des 2026. Urutan daftar tidak memengaruhi garis potong, jadi belum dikerjakan.
 - **Fakta mesin yang belum dicatat.** Lihat "Belum terbukti" di HARDWARE.md, terutama apakah mesin memakai kecepatan dan tekanan dari app.

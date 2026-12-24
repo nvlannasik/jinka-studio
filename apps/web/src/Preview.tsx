@@ -1,4 +1,4 @@
-import { bounds, dist, type Job, MARK_ARM_MM, type Point } from '@jinka/core';
+import { type Box, bounds, dist, type Job, MARK_ARM_MM, type Point } from '@jinka/core';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
 import { IconButton } from './IconButton';
@@ -6,7 +6,7 @@ import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
 import type { DesignObject } from './useDesign';
-import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
+import { boxAround, boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 import { keepInside, type Viewport, zoomAt } from './viewport';
 
 interface PreviewProps extends ObjectViewProps {
@@ -56,26 +56,29 @@ export const Preview = memo(function Preview(props: PreviewProps) {
     zoom(factor, [width / 2, height / 2], width, height);
   };
 
+  function pan(dx: number, dy: number) {
+    const k = props.frontView ? 1 : -1;
+    const { width, height } = canvas.ref.current!.getBoundingClientRect();
+    const { end } = fit(props, width, height);
+    setSeen(
+      (v) =>
+        v &&
+        keepInside(
+          { ...v, start: v.start + (k * dx) / v.s, from: v.from + (k * dy) / v.s },
+          sizeOf(width, height),
+          end,
+        ),
+    );
+  }
+
   const canvas = useObjectCanvas<View>(props, {
     fit(w, h) {
       const whole = fit(props, w, h);
       return seen ? { ...whole, ...keepInside(seen, sizeOf(w, h), whole.end) } : whole;
     },
     onZoom: zoom,
-    onTurn(dx, dy) {
-      const k = props.frontView ? 1 : -1;
-      const { width, height } = canvas.ref.current!.getBoundingClientRect();
-      const { end } = fit(props, width, height);
-      setSeen(
-        (v) =>
-          v &&
-          keepInside(
-            { ...v, start: v.start + (k * dx) / v.s, from: v.from + (k * dy) / v.s },
-            sizeOf(width, height),
-            end,
-          ),
-      );
-    },
+    hasMarquee: true,
+    onTurn: seen ? pan : undefined,
     draw: (pen, view) => draw(pen, props, view),
     toMaterial([x, y], { s, start, from }, w, h) {
       const px = props.frontView ? [w - x, h - y] : [x, y];
@@ -106,11 +109,10 @@ export const Preview = memo(function Preview(props: PreviewProps) {
 
 const TURN_RADIUS = 11;
 
-/** The selected object on the screen, a little larger so its lines stay visible. */
+/** What is chosen on the screen, a little larger so the lines stay visible. */
 function frameOf(p: PreviewProps, { s, start, from }: Viewport, w: number, h: number) {
-  const selected = p.objects.find((o) => o.id === p.selectedId);
-  if (!selected) return;
-  const b = boxOf(selected, p.margin);
+  if (!p.chosen.length) return;
+  const b = boxAround(p.chosen, p.margin);
   const side = (mm: number, far: 0 | 1, size: number) => {
     const px = RULER + mm * s + (far ? 5 : -5);
     return p.frontView ? size - px : px;
@@ -165,7 +167,7 @@ function fit(p: PreviewProps, w: number, h: number): View {
   };
 }
 
-function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, view: View) {
+function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, view: View) {
   const { s, start, from, materialEnd } = view;
   const toX = (across: number) =>
     p.frontView ? w - RULER - (across - start) * s : RULER + (across - start) * s;
@@ -344,6 +346,19 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, view: View
   g.stroke();
 
   const frame = frameOf(p, view, w, h);
+  const outline = (b: Box) =>
+    g.strokeRect(
+      Math.min(toX(p.origin[0] + b.x), toX(p.origin[0] + b.x + b.w)),
+      Math.min(toY(p.origin[1] + b.y), toY(p.origin[1] + b.y + b.h)),
+      b.w * s,
+      b.h * s,
+    );
+  if (p.chosen.length > 1) for (const o of p.chosen) outline(boxOf(o, p.margin));
+  if (marquee) {
+    g.setLineDash([4, 3]);
+    outline(marquee);
+    g.setLineDash([]);
+  }
   if (frame) {
     g.lineWidth = 1.5;
     g.strokeRect(frame.left, frame.top, frame.width, frame.height);

@@ -508,7 +508,7 @@ h1 {
   border-color: transparent;
   background: none;
 }
-.objects [aria-pressed] {
+.objects li:not(.bundle) > [aria-pressed] {
   flex: 1;
   display: grid;
   grid-template: auto auto / 40px minmax(0, 1fr);
@@ -517,6 +517,27 @@ h1 {
   min-width: 0;
   padding: 6px;
   text-align: left;
+}
+.objects li.bundle {
+  display: block;
+  border: 1px solid var(--line);
+  background: none;
+}
+.bundle > button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.aligns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.aligns .divider {
+  margin: 0;
 }
 .thumbnail {
   grid-row: 1 / 3;

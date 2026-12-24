@@ -5,6 +5,7 @@ import {
   EncodeError,
   type EncodeOptions,
   encode,
+  extent,
   type Job,
   MAX_FEED_MM,
   type Path,
@@ -16,6 +17,7 @@ import {
   toolpath,
   toPlt,
   toSvg,
+  unitsOf,
 } from '@jinka/core';
 import {
   MachineSession,
@@ -149,7 +151,7 @@ export function App() {
 
   const fail = (e: unknown) => say(messageOf(e), true);
   const design = useDesign(fail);
-  const { objects, selected, mirror, copies, fonts } = design;
+  const { objects, chosen, selected, mirror, copies, fonts } = design;
 
   const { undo, redo } = design;
 
@@ -251,9 +253,10 @@ export function App() {
   const shown = {
     job,
     objects,
-    selectedId: selected?.id,
+    chosen,
     onSelect: design.select,
-    onMove: design.place,
+    onMove: design.move,
+    onRotate: design.turn,
     onResize: design.resizeCorner,
     margin: settings.margin,
     gap: settings.gap,
@@ -281,41 +284,45 @@ export function App() {
     return design.addText(settings.gap, room).catch(fail);
   };
 
-  const duplicate = (object: DesignObject) => {
-    design.duplicate(object, settings.gap, room);
+  const duplicate = (from: DesignObject[]) => {
+    if (!from.length) return;
+    design.duplicate(from, settings.gap, room);
     setTab('object');
   };
 
+  const isFromFront = view === 'machine' || settings.frontView;
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented || e.altKey) return;
     const key = e.key.toLowerCase();
+    const target = e.target as Element;
+    const isTyping = target.closest?.('textarea, input[type="text"], input[type="number"]');
     if (e.metaKey || e.ctrlKey) {
       if (key === 'z' && !e.shiftKey) undo();
       else if (key === 'z' || key === 'y') redo();
       else if (key === 'd') {
-        if (selected && !e.repeat) duplicate(selected);
+        if (!e.repeat) duplicate(chosen);
+      } else if (key === 'g') {
+        if (e.shiftKey) design.ungroup();
+        else if (unitsOf(chosen).length > 1) design.group();
+      } else if (key === 'a' && !isTyping) {
+        design.select(objects.map((o) => o.id));
       } else return;
       e.preventDefault();
       return;
     }
     // Where these keys already have a meaning, or seem to: after a jog button the arrows would be taken for the blade.
-    if (
-      (e.target as Element).closest?.('input, textarea, select, [role="tablist"], [role="dialog"], .machine')
-    )
-      return;
-    if (!selected) return;
+    if (target.closest?.('input, textarea, select, [role="tablist"], [role="dialog"], .machine')) return;
+    if (!chosen.length) return;
     if (key === 'delete' || key === 'backspace') {
-      if (!e.repeat) design.remove(selected.id);
+      if (!e.repeat) design.remove(chosen.map((o) => o.id));
     } else {
       const way = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[key];
       if (!way) return;
       // As seen on the screen. From the front, left and up are away from the start of the cut.
-      const mm = (e.shiftKey ? 10 : 1) * (view === 'machine' || settings.frontView ? 1 : -1);
+      const mm = (e.shiftKey ? 10 : 1) * (isFromFront ? 1 : -1);
       const place = (from: number, by: number) => Math.max(0, Math.round((from + by * mm) * 10) / 10);
-      design.place(selected.id, {
-        across: place(selected.across, way[0]!),
-        along: place(selected.along, way[1]!),
-      });
+      const { x, y } = extent(chosen);
+      design.move(chosen, { across: place(x, way[0]!), along: place(y, way[1]!) });
     }
     e.preventDefault();
   }
@@ -559,8 +566,8 @@ export function App() {
         onAddImage={() => fileInput.current?.click()}
         onAddText={addText}
         onDuplicate={duplicate}
-        onSelect={(id) => {
-          design.select(id);
+        onSelect={(ids) => {
+          design.select(ids);
           setTab('object');
         }}
       />
@@ -691,6 +698,8 @@ export function App() {
             )}
             <Inspector
               tab={tab}
+              isFromFront={isFromFront}
+              within={{ x: 0, y: 0, w: snapLines.x.end, h: snapLines.y?.end ?? null }}
               settings={settings}
               onSettings={changeSettings}
               design={design}

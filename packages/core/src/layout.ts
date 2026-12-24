@@ -12,6 +12,8 @@ export interface LayoutItem {
   /** Place of the corner nearest to the start of the cut, not counting the margin. */
   across: number;
   along: number;
+  /** Objects with the same number stay together. */
+  group?: number;
 }
 export type Placed = Omit<LayoutItem, 'paths'>;
 /** For the whole design. */
@@ -113,6 +115,53 @@ export function mirrorItems<T extends Placed>(items: T[]): T[] {
       rotate: ((360 - item.rotate) % 360) as Rotation,
     };
   });
+}
+
+/** Drops the noise of adding and subtracting. */
+export const tidy = (mm: number) => Math.round(mm * 1e4) / 1e4;
+
+/** Turns objects clockwise by 90 degrees as if they were one drawing. The corner nearest to the start stays. */
+export function turnItems<T extends Placed>(items: T[]): T[] {
+  const all = extent(items);
+  return items.map((item) => {
+    const { x, y, h } = footprint(item);
+    return {
+      ...item,
+      rotate: ((item.rotate + 90) % 360) as Rotation,
+      across: tidy(all.x + all.y + all.h - y - h),
+      along: tidy(all.y + x - all.x),
+    };
+  });
+}
+
+/** What moves as one: a group, or an object without a group. */
+export function unitsOf<T extends Placed>(items: T[]): T[][] {
+  const units: T[][] = [];
+  for (const item of items) {
+    const unit = item.group !== undefined && units.find(([first]) => first!.group === item.group);
+    if (unit) unit.push(item);
+    else units.push([item]);
+  }
+  return units;
+}
+
+/** `min` is the side nearest to the start of the cut. Each unit is aligned within the box, but never below zero. */
+export function alignItems<T extends Placed>(
+  items: T[],
+  axis: 'x' | 'y',
+  edge: 'min' | 'center' | 'max',
+  within: Box,
+): T[] {
+  const [size, name] = axis === 'x' ? (['w', 'across'] as const) : (['h', 'along'] as const);
+  const share = { min: 0, center: 0.5, max: 1 }[edge];
+  const moves = new Map(
+    unitsOf(items).flatMap((unit) => {
+      const box = extent(unit);
+      const to = Math.max(0, within[axis] + (within[size] - box[size]) * share);
+      return unit.map((item) => [item, to - box[axis]] as const);
+    }),
+  );
+  return items.map((item) => ({ ...item, [name]: tidy(item[name] + moves.get(item)!) }));
 }
 
 /** Where a new object does not cover the others: beside them, or behind them when the material is too narrow. */

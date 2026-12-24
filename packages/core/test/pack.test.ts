@@ -134,3 +134,12 @@ test('many objects are arranged without a noticeable wait', () => {
   expect(performance.now() - started).toBeLessThan(1500);
   expectApart(cut({ ...packed, copies: 1 }, 585, 3), 585, 3);
 });
+
+test('a group stays together, also when its members do not overlap', () => {
+  const at = (across: number, along: number, width: number, height: number, group?: number) =>
+    ({ width, height, rotate: 0, across, along, ...(group && { group }) }) as const;
+  const items = [at(0, 0, 10, 10, 1), at(0, 100, 10, 10, 1), at(0, 200, 30, 30)];
+  const packed = pack(items, { copies: 1, gap: 2, width: 200 })!.items;
+  const [a, b] = packed as [(typeof packed)[0], (typeof packed)[0]];
+  expect(Math.hypot(a.across - b.across, a.along - b.along)).toBeCloseTo(100);
+});
