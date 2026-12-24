@@ -131,6 +131,27 @@ test('works without a machine through the simulator', async ({ page }) => {
   expect(await received(page)).toBe('');
 });
 
+for (const [colorScheme, material, blade] of [
+  ['light', '255,255,255', '196,0,107'],
+  ['dark', '29,39,60', '255,98,178'],
+] as const) {
+  test(`preview shows the material and the cut line in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await openSample(page);
+    const colors = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      const found = new Map<string, number>();
+      for (let i = 0; i < data.length; i += 4) {
+        const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+        found.set(key, (found.get(key) ?? 0) + 1);
+      }
+      return [...found].sort((a, b) => b[1] - a[1]).map(([key]) => key);
+    });
+    expect(colors[0]).toBe(material);
+    expect(colors).toContain(blade);
+  });
+}
+
 test('explains files it cannot use', async ({ page }) => {
   const open = (name: string, content: string) =>
     page.getByTestId('file').setInputFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(content) });

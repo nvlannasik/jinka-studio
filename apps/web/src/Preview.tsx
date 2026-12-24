@@ -49,7 +49,11 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
   const g = canvas.getContext('2d')!;
   g.scale(dpr, dpr);
   const css = getComputedStyle(canvas);
-  const color = (name: string) => css.getPropertyValue(name).trim();
+  // A custom property reads back as written, and canvas cannot parse light-dark(). `color` reads back resolved.
+  const color = (name: string) => {
+    canvas.style.color = `var(${name})`;
+    return css.color;
+  };
 
   const usableW = w - RULER - EDGE;
   const usableH = h - RULER - EDGE;

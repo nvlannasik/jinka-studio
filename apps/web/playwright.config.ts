@@ -1,16 +1,19 @@
 import { defineConfig } from '@playwright/test';
 
+const server = (command: string, port: number) => ({
+  command: `${command} --port ${port} --strictPort`,
+  url: `http://localhost:${port}`,
+  reuseExistingServer: false,
+});
+
 // Tests never touch a real machine: every test that connects installs reference/webusb-mock.js first.
+// Both servers are tested, because the build rewrites CSS that the dev server passes on unchanged.
 export default defineConfig({
   testDir: 'e2e',
-  use: {
-    baseURL: 'http://localhost:4173',
-    channel: process.env.CI ? undefined : 'chrome',
-    viewport: { width: 1440, height: 900 },
-  },
-  webServer: {
-    command: 'pnpm build && pnpm preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: false,
-  },
+  use: { channel: process.env.CI ? undefined : 'chrome', viewport: { width: 1440, height: 900 } },
+  projects: [
+    { name: 'build', use: { baseURL: 'http://localhost:4173' } },
+    { name: 'dev', use: { baseURL: 'http://localhost:4174' } },
+  ],
+  webServer: [server('pnpm build && pnpm preview', 4173), server('pnpm dev --bypass-lock', 4174)],
 });
