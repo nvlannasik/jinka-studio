@@ -1,4 +1,4 @@
-import { applyMatrix, bounds, cleanPaths, type Path, parsePath, simplify, weld } from '@jinka/core';
+import { applyMatrix, bounds, cleanPaths, type Path, parsePath, simplifyLoop, weld } from '@jinka/core';
 import { Blob, Buffer, Face, Feature, Font, shape } from 'harfbuzzjs';
 
 /** Letter size (1 em) that text is made at. The design is scaled afterwards, like an imported SVG. */
@@ -72,9 +72,6 @@ export function textToPaths({ font, unitsPerEm }: TextFont, o: TextOptions): Tex
     return line.map((paths) => applyMatrix(paths, [1, 0, 0, 1, (widest - w) * share - x, 0]));
   });
   const joined = o.weld ? weld(glyphs.flat()) : glyphs.flatMap(weld);
-  const paths = joined.map((p) => ({
-    closed: true,
-    pts: simplify([...p.pts, p.pts[0]!], FLATTEN_MM).slice(0, -1),
-  }));
+  const paths = joined.map((p) => ({ closed: true, pts: simplifyLoop(p.pts, FLATTEN_MM) }));
   return { paths: paths.filter((p) => p.pts.length > 2), missing: [...missing] };
 }

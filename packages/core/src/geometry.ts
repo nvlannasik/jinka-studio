@@ -93,3 +93,7 @@ export function simplify(pts: Point[], tolerance: number): Point[] {
   }
   return pts.filter((_, i) => keep[i]);
 }
+
+/** `simplify` for a closed line, which has no end points to hold on to. */
+export const simplifyLoop = (pts: Point[], tolerance: number): Point[] =>
+  simplify([...pts, pts[0]!], tolerance).slice(0, -1);
