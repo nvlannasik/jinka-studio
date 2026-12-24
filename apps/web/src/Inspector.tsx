@@ -1,7 +1,8 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
-import { type Change, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
+import { type Change, RULER_END_MM, RULER_ZERO_MM, type Settings, SHEETS } from './settings';
+import { format } from './text';
 import type { Design } from './useDesign';
 
 interface InspectorProps {
@@ -9,13 +10,22 @@ interface InspectorProps {
   onSettings: Change<Settings>;
   design: Design;
   connected: boolean;
+  /** On the ruler of the machine. */
+  clamps: number[];
 }
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-export function Inspector({ settings: s, onSettings: set, design, connected }: InspectorProps) {
+const ROLL = 'Gulungan selebar mesin';
+const CUSTOM = 'Ukuran sendiri';
+const list = new Intl.ListFormat('id-ID');
+
+export function Inspector({ settings: s, onSettings: set, design, connected, clamps }: InspectorProps) {
   const p = design.selected;
   const id = p?.id ?? 0;
+  const known = SHEETS.find(([, width, length]) => s.materialWidth === width && s.materialLength === length);
+  const isFullRoll = !s.isSheet && s.materialWidth === RULER_END_MM - RULER_ZERO_MM;
+  const sheet: string = isFullRoll ? ROLL : s.isSheet && known ? known[0] : CUSTOM;
   return (
     <>
       <section>
@@ -110,11 +120,25 @@ export function Inspector({ settings: s, onSettings: set, design, connected }: I
               Isi angka penggaris di posisi pisau itu.
             </p>
             <p>
-              Taruh penjepit di atas bahan, tetapi jangan di sekitar angka 37 cm. Di sana tidak ada roller.
+              Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di
+              tampilan Mesin 3D.
             </p>
             <p>Untuk lembaran, sisakan beberapa cm di ujung. Bahan bisa lepas dari penjepit sebelum habis.</p>
           </Info>
         </div>
+        <SelectField
+          label="Ukuran bahan"
+          value={sheet}
+          onChange={(name) => {
+            const size = SHEETS.find(([n]) => n === name);
+            if (size) set({ isSheet: true, materialWidth: size[1], materialLength: size[2] });
+            else if (name === ROLL) set({ isSheet: false, materialWidth: RULER_END_MM - RULER_ZERO_MM });
+          }}
+          options={[ROLL, ...SHEETS.map(([n]) => n), ...(sheet === CUSTOM ? [CUSTOM] : [])].map((n) => [
+            n,
+            n,
+          ])}
+        />
         <div className="grid">
           <LengthField
             unit={s.displayUnit}
@@ -154,6 +178,11 @@ export function Inspector({ settings: s, onSettings: set, design, connected }: I
             onChange={(materialLength) => set({ materialLength })}
           />
         )}
+        <p className="clamps">
+          {clamps.length
+            ? `Taruh klip di angka ${list.format(clamps.map((mm) => `${format(mm / 10)} cm`))} di penggaris mesin.`
+            : 'Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.'}
+        </p>
       </section>
 
       <section>

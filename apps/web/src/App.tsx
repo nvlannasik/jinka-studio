@@ -25,10 +25,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
+import { MachineView } from './MachineView';
 import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
 import {
+  clampsFor,
   loadSettings,
+  originOnRuler,
   reachOf,
   type Settings,
   saveSettings,
@@ -40,6 +43,10 @@ import { TextPanel } from './TextPanel';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 import { nameOf, useDesign } from './useDesign';
 
+const VIEWS = [
+  ['material', 'Bahan'],
+  ['machine', 'Mesin 3D'],
+] as const;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
@@ -48,6 +55,7 @@ export function App() {
     text: 'Tambah SVG atau teks, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
   });
+  const [view, setView] = useState<(typeof VIEWS)[number][0]>('material');
   const [progress, setProgress] = useState(0);
   const [details, setDetails] = useState<string>();
   const [dragging, setDragging] = useState(false);
@@ -104,6 +112,17 @@ export function App() {
     const cut = objects.filter((o) => o.paths.length);
     return cut.length ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin)) : null;
   }, [objects, mirror, copies, settings, machine.origin]);
+  const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
+  const shown = {
+    job,
+    objects,
+    selectedId: selected?.id,
+    onSelect: design.select,
+    onMove: design.place,
+    margin: settings.margin,
+    origin: machine.origin,
+    head: machine.connected ? machine.head : null,
+  };
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
@@ -267,22 +286,34 @@ export function App() {
         }}
       >
         <div className="stage">
-          <Preview
-            unit={unit}
-            job={job}
-            objects={objects}
-            selectedId={selected?.id}
-            onSelect={design.select}
-            onMove={design.place}
-            reach={reach}
-            materialWidth={settings.materialWidth}
-            materialLength={settings.isSheet ? settings.materialLength : null}
-            margin={settings.margin}
-            origin={machine.origin}
-            head={machine.connected ? machine.head : null}
-            frontView={settings.frontView}
-          />
-          {!objects.length && (
+          {view === 'machine' ? (
+            <MachineView
+              {...shown}
+              originRuler={originOnRuler(settings)}
+              materialWidth={settings.materialWidth}
+              materialLength={settings.isSheet ? settings.materialLength : null}
+              clamps={clamps}
+            />
+          ) : (
+            <Preview
+              {...shown}
+              unit={unit}
+              reach={reach}
+              materialWidth={settings.materialWidth}
+              materialLength={settings.isSheet ? settings.materialLength : null}
+              frontView={settings.frontView}
+            />
+          )}
+          <fieldset className="segments views">
+            <legend className="hidden">Tampilan</legend>
+            {VIEWS.map(([id, name]) => (
+              <label key={id}>
+                <input type="radio" name="view" checked={view === id} onChange={() => setView(id)} />
+                <span>{name}</span>
+              </label>
+            ))}
+          </fieldset>
+          {!objects.length && view === 'material' && (
             <div className="empty">
               <p>Jatuhkan file SVG di sini</p>
               <div className="pair">
@@ -338,6 +369,7 @@ export function App() {
             onSettings={changeSettings}
             design={design}
             connected={machine.connected}
+            clamps={clamps}
           />
         </div>
         <footer>
@@ -349,6 +381,14 @@ export function App() {
                   {formatLength(job.feedLength, unit)} {unit}
                 </dd>
               </div>
+              {settings.isSheet && !job.problem && (
+                <div>
+                  <dt>Sisa panjang bahan</dt>
+                  <dd>
+                    {formatLength(settings.materialLength - job.feedLength, unit)} {unit}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Garis potong</dt>
                 <dd>{format(job.cutLength / 1000, 2)} m</dd>

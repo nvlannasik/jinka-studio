@@ -41,6 +41,11 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - `weld()` di `core` memakai clipper2-ts (BSL-1.0), yang juga bisa membuat garis tepi untuk Fase 2.
 - Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font unggahan belum disimpan.
 
+## Tampilan (Fase 1)
+- `Preview` (bahan, untuk menyusun) dan `MachineView` (mesin 3D) memakai `useObjectCanvas` untuk memilih dan menggeser objek.
+- 3D digambar di canvas biasa. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, jadi tidak perlu library 3D.
+- Letak klip dihitung `suggestClamps` di `core`, dalam mm pada penggaris mesin.
+
 ## Objek (Fase 1)
 - Desain adalah daftar objek, teks atau SVG. Tiap objek punya ukuran, putaran, dan posisi (`LayoutItem` di `core/layout.ts`). Satu objek di posisi 0,0 menghasilkan HPGL yang sama dengan v1.
 - Posisi dihitung dari pojok kanan depan bahan, sesudah margin, searah gerak mesin.

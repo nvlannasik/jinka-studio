@@ -1,22 +1,17 @@
-import { type Box, bounds, dist, footprint, type Job, type Point } from '@jinka/core';
-import { memo, type PointerEvent, useEffect, useRef } from 'react';
+import { bounds, type Job, type Point } from '@jinka/core';
+import { memo } from 'react';
 import type { LengthUnit } from './settings';
 import { formatLength } from './text';
-import type { Design, DesignObject } from './useDesign';
+import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
-interface PreviewProps {
+interface PreviewProps extends ObjectViewProps {
   job: Job | null;
-  objects: DesignObject[];
-  selectedId: number | undefined;
-  onSelect: Design['select'];
-  onMove: Design['place'];
   unit: LengthUnit;
   /** How far the head can go from the machine origin. */
   reach: number;
   materialWidth: number;
   /** null for a roll. */
   materialLength: number | null;
-  margin: number;
   origin: Point;
   /** null while no machine is connected. */
   head: Point | null;
@@ -29,97 +24,23 @@ const STEPS = [1, 5, 10, 20, 50, 100, 200];
 
 /** The material as it lies in the machine. From the front, zero is at the bottom right. */
 export const Preview = memo(function Preview(props: PreviewProps) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const redraw = useRef(() => {});
-  /** The object being dragged. The view stays as it was when the drag began, so nothing slides under the pointer. */
-  const drag = useRef<{ object: DesignObject; from: Point; view: View } | null>(null);
-
-  const viewOf = (canvas: HTMLCanvasElement) => drag.current?.view ?? fit(canvas, props);
-  /** Position on the material, in mm from the start of the cut. */
-  const pointOf = (e: PointerEvent<HTMLCanvasElement>, { s }: View): Point => {
-    const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
-    const px = props.frontView
-      ? [right - e.clientX, bottom - e.clientY]
-      : [e.clientX - left, e.clientY - top];
-    return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s - props.origin[1]];
-  };
-  /** The smallest one, so an object inside another can be picked. */
-  const objectAt = ([x, y]: Point) =>
-    props.objects
-      .map((object) => ({ object, box: boxOf(object, props.margin) }))
-      .filter(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
-      .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0]?.object;
-
-  function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
-    const view = viewOf(e.currentTarget);
-    const from = pointOf(e, view);
-    const object = objectAt(from);
-    if (!object || e.button) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { object, from, view };
-    props.onSelect(object.id);
-  }
-  function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
-    const [x, y] = pointOf(e, viewOf(e.currentTarget));
-    if (!drag.current) {
-      e.currentTarget.style.cursor = objectAt([x, y]) ? 'grab' : '';
-      return;
-    }
-    const { object, from } = drag.current;
-    const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
-    props.onMove(object.id, {
-      across: place(object.across, x - from[0]),
-      along: place(object.along, y - from[1]),
-    });
-  }
-  function endDrag() {
-    drag.current = null;
-    redraw.current();
-  }
-
-  useEffect(() => {
-    redraw.current = () => draw(ref.current!, props, drag.current?.view ?? fit(ref.current!, props));
-    redraw.current();
-  }, [props]);
-
-  useEffect(() => {
-    const again = () => redraw.current();
-    const resize = new ResizeObserver(again);
-    resize.observe(ref.current!);
-    const theme = matchMedia('(prefers-color-scheme: dark)');
-    theme.addEventListener('change', again);
-    return () => {
-      resize.disconnect();
-      theme.removeEventListener('change', again);
-    };
-  }, []);
-
-  return (
-    <canvas
-      ref={ref}
-      className="preview"
-      role="img"
-      aria-label="Pratinjau jalur potong di bahan"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onLostPointerCapture={endDrag}
-    />
-  );
+  const canvas = useObjectCanvas<View>(props, {
+    fit: (w, h) => fit(props, w, h),
+    draw: (pen, view) => draw(pen, props, view),
+    toMaterial([x, y], { s }, w, h) {
+      const px = props.frontView ? [w - x, h - y] : [x, y];
+      return [(px[0]! - RULER) / s - props.origin[0], (px[1]! - RULER) / s - props.origin[1]];
+    },
+  });
+  return <canvas {...canvas} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />;
 });
-
-/** What the object covers, in mm from the start of the cut. */
-function boxOf(object: DesignObject, margin: number): Box {
-  const b = footprint(object);
-  return { ...b, x: b.x + margin, y: b.y + margin };
-}
 
 interface View {
   /** Pixels per mm. */
   s: number;
   materialEnd: number;
 }
-function fit(canvas: HTMLCanvasElement, p: PreviewProps): View {
-  const { width: w, height: h } = canvas.getBoundingClientRect();
+function fit(p: PreviewProps, w: number, h: number): View {
   const usableW = w - RULER - EDGE;
   const usableH = h - RULER - EDGE;
   const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
@@ -139,21 +60,7 @@ function fit(canvas: HTMLCanvasElement, p: PreviewProps): View {
   return { s: viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW, materialEnd };
 }
 
-function draw(canvas: HTMLCanvasElement, p: PreviewProps, { s, materialEnd }: View) {
-  const { width: w, height: h } = canvas.getBoundingClientRect();
-  if (!w || !h) return;
-  const dpr = devicePixelRatio || 1;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const g = canvas.getContext('2d')!;
-  g.scale(dpr, dpr);
-  const css = getComputedStyle(canvas);
-  // A custom property reads back as written, and canvas cannot parse light-dark(). `color` reads back resolved.
-  const color = (name: string) => {
-    canvas.style.color = `var(${name})`;
-    return css.color;
-  };
-
+function draw({ g, w, h, font, color }: Pen, p: PreviewProps, { s, materialEnd }: View) {
   const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
   const toY = (along: number) => (p.frontView ? h - RULER - along * s : RULER + along * s);
   const farY = p.frontView ? 0 : h;
@@ -177,7 +84,7 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps, { s, materialEnd }: Vi
     g.lineTo(x1, y1);
   };
   const step = STEPS.find((v) => v * s >= 44) ?? 500;
-  g.font = `500 11px ${css.fontFamily}`;
+  g.font = `500 11px ${font}`;
   g.textBaseline = 'middle';
   g.lineWidth = 1;
   g.strokeStyle = color('--mat-grid');
@@ -222,20 +129,7 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps, { s, materialEnd }: Vi
     g.strokeStyle = color('--blade');
     g.lineWidth = 1.75;
     g.lineJoin = 'round';
-    // One stroke per shape, without points closer than half a pixel: 500 copies are 250,000 points.
-    for (const { pts, closed } of p.job.paths) {
-      g.beginPath();
-      let drawn = at(pts[0]!);
-      g.moveTo(...drawn);
-      pts.forEach((q, i) => {
-        const next = at(q);
-        if (dist(drawn, next) < 0.5 && i < pts.length - 1) return;
-        g.lineTo(...next);
-        drawn = next;
-      });
-      if (closed) g.closePath();
-      g.stroke();
-    }
+    for (const path of p.job.paths) stroke(g, path, at);
   }
 
   // With a single object there is nothing to tell apart.

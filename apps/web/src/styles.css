@@ -12,6 +12,8 @@
   --line: light-dark(#d0d8e6, #323e59);
   --mat: light-dark(#fff, #1d273c);
   --mat-grid: light-dark(#d5e2f5, #2a3855);
+  --body: light-dark(#b9c4d6, #3a4763);
+  --clamp: light-dark(#a85a00, #ffb84d);
   --travel: light-dark(#8b98b3, #6f7e9f);
   --blade: light-dark(#c4006b, #ff62b2);
   --on-blade: light-dark(#fff, #2b0018);
@@ -108,15 +110,57 @@ main[data-dragging="true"] {
   justify-items: center;
   gap: 16px;
   font-weight: 700;
+  pointer-events: none;
+}
+.empty button {
+  pointer-events: auto;
 }
 .empty p {
   font-size: 26px;
+}
+.machine-view {
+  cursor: move;
+}
+.views {
+  position: absolute;
+  top: 16px;
+  right: 42px;
+}
+.segments.views span {
+  padding-inline: 14px;
+}
+.segments.views {
+  grid-template-columns: 1fr 1fr;
+}
+.camera {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+}
+.camera .hint {
+  flex: 1 1 260px;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.clamps {
+  font-weight: 600;
+  color: var(--clamp);
 }
 [role="status"] {
   position: absolute;
   left: 16px;
   top: 16px;
-  max-width: min(60ch, calc(100% - 60px));
+  max-width: min(60ch, calc(100% - 280px));
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid var(--line);

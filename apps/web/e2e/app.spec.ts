@@ -396,6 +396,77 @@ test('fonts on the computer can be used after permission', async ({ page }) => {
   await expect(width).not.toHaveValue(before);
 });
 
+test('a sheet size is chosen by name, with advice for the clamps', async ({ page }) => {
+  await openSample(page);
+  const size = page.getByLabel('Ukuran bahan');
+  await expect(size).toHaveValue('Gulungan selebar mesin');
+  await expect(page.getByText('Taruh klip di angka 11 cm, 39,5 cm, dan 67,5 cm')).toBeVisible();
+  await size.selectOption('A4 tegak');
+  await expect(page.getByLabel('Lebar bahan')).toHaveValue('21');
+  await expect(page.getByLabel('Panjang bahan')).toHaveValue('29.7');
+  await expect(page.getByText('Taruh klip di angka 11 cm, 20 cm, dan 29 cm')).toBeVisible();
+  // 29.7 minus the 0.5 margin and the 4.5 design.
+  await expect(page.getByText(/^24,[67]\d? cm$/)).toBeVisible();
+  await page.getByLabel('Lebar bahan').fill('20');
+  await expect(size).toHaveValue('Ukuran sendiri');
+  // Around the gap between the rollers the clamps move aside.
+  await size.selectOption('A4 tegak');
+  await page.getByLabel('Origin di penggaris mesin').fill('26.5');
+  await expect(page.getByText('Taruh klip di angka 28 cm, 35 cm, dan 46 cm')).toBeVisible();
+  await size.selectOption('Gulungan selebar mesin');
+  await expect(page.getByLabel('Panjang bahan')).toHaveCount(0);
+});
+
+test('objects can be moved in the 3D view of the machine', async ({ page }) => {
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await page.getByRole('radio', { name: 'Mesin 3D' }).check();
+  await openSample(page);
+  const canvas = page.locator('canvas');
+  /** Middle of the cut lines on the screen. */
+  const middle = () =>
+    canvas.evaluate((c: HTMLCanvasElement) => {
+      const { data, width } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      const box = [1e9, 0, 1e9, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 196 || data[i + 1] !== 0 || data[i + 2] !== 107) continue;
+        const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
+        box[0] = Math.min(box[0]!, x);
+        box[1] = Math.max(box[1]!, x);
+        box[2] = Math.min(box[2]!, y);
+        box[3] = Math.max(box[3]!, y);
+      }
+      const { left, top } = c.getBoundingClientRect();
+      return [
+        left + (box[0]! + box[1]!) / 2 / devicePixelRatio,
+        top + (box[2]! + box[3]!) / 2 / devicePixelRatio,
+      ] as const;
+    });
+  const [right, front] = [page.getByLabel('Dari tepi kanan'), page.getByLabel('Dari tepi depan')];
+  const [x, y] = await middle();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y - 50, { steps: 4 });
+  await page.mouse.up();
+  expect(Number(await right.inputValue())).toBeGreaterThan(1);
+  expect(Number(await front.inputValue())).toBeGreaterThan(1);
+  // The object stays under the pointer, so the way back from the screen to the material is right.
+  const [mx, my] = await middle();
+  expect(Math.abs(mx - (x - 60))).toBeLessThan(8);
+  expect(Math.abs(my - (y - 50))).toBeLessThan(8);
+
+  const place = await right.inputValue();
+  const area = (await canvas.boundingBox())!;
+  await page.mouse.move(area.x + 30, area.y + area.height / 3);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 130, area.y + area.height / 3 + 30, { steps: 3 });
+  await page.mouse.up();
+  const [turned] = await middle();
+  expect(Math.abs(turned - mx)).toBeGreaterThan(5);
+  await expect(right).toHaveValue(place);
+  await button(page, 'Dari depan').click();
+  await expect.poll(async () => Math.abs((await middle())[0] - mx)).toBeLessThan(1);
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);

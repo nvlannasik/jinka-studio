@@ -1,4 +1,4 @@
-import type { JobOptions, Machine, Point } from '@jinka/core';
+import { type JobOptions, type Machine, type Point, suggestClamps } from '@jinka/core';
 import type { Pacing } from '@jinka/transport';
 
 export type LengthUnit = 'mm' | 'cm';
@@ -6,6 +6,16 @@ export type LengthUnit = 'mm' | 'cm';
 /** Read on the ruler of this machine (docs/HARDWARE.md): the blade goes from 9.5 cm to 69 cm. */
 export const RULER_ZERO_MM = 95;
 export const RULER_END_MM = 690;
+/** Between the two rollers, read on the ruler. How far clamps must stay away was not measured: 2 cm is a guess. */
+export const ROLLER_GAP = { at: 370, clear: 20 };
+
+/** Width across the machine, length along the feed. */
+export const SHEETS = [
+  ['A4 tegak', 210, 297],
+  ['A4 rebah', 297, 210],
+  ['A3 tegak', 297, 420],
+  ['A3 rebah', 420, 297],
+] as const;
 
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {
@@ -66,8 +76,16 @@ export function saveSettings(settings: Settings) {
   }
 }
 
+/** The machine origin on the ruler of the machine. */
+export const originOnRuler = (s: Settings) => Math.max(RULER_ZERO_MM, s.originRuler);
 /** How far the head can go from the machine origin. */
-export const reachOf = (s: Settings) => RULER_END_MM - Math.max(RULER_ZERO_MM, s.originRuler);
+export const reachOf = (s: Settings) => RULER_END_MM - originOnRuler(s);
+
+/** Where the clamps should press the material, in mm on the ruler of the machine. */
+export function clampsFor(s: Settings, origin: Point) {
+  const from = originOnRuler(s) + origin[0];
+  return suggestClamps(from, Math.min(from + s.materialWidth, RULER_END_MM), ROLLER_GAP);
+}
 
 export const toMachine = (s: Settings): Machine => ({
   unitX: s.unitX,
