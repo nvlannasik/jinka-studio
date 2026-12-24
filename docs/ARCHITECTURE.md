@@ -1,6 +1,6 @@
-# Usulan arsitektur
+# Arsitektur
 
-Ini usulan awal, belum disetujui Noval. Konfirmasi sebelum Fase 0.
+Dipakai sejak Fase 0 (24 Des 2026). PWA, undo/redo, dan IndexedDB belum dibuat.
 
 - Monorepo pnpm, TypeScript strict
 - `packages/core`: geometri dan HPGL, tanpa DOM, Vitest
@@ -19,6 +19,17 @@ Transform registrasi harus diterapkan SEBELUM kompensasi pisau, karena offset pi
 Dokumen memakai (x kanan, y bawah) dan tampil tegak seperti dilihat dari depan mesin. Nol mesin ada di kanan bawah layar, jadi konversinya rotasi 180 derajat, bukan cermin:
 `HPGL_Y = (nolX - x) * unit`, `HPGL_X = (nolY - y) * unit`.
 v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file perlu dibandingkan pada hasil setelah transform ini.
+
+`layout()` di `core` melakukan rotasi ini. Akibatnya desain yang sama terpotong terputar 180 derajat dibanding v1, dan tegak seperti di layar. Untuk membandingkan dengan golden file contoh, pakai Putar 180. Tes huruf F tetap memakai koordinat mesin v1, jadi hasilnya sama persis.
+
+## Beda yang disengaja dari v1
+- Posisi sebelum titik nol, melewati lebar area, atau lebih dari 5 m di arah gulungan ditolak encoder. v1 menjepit posisi negatif ke nol, sehingga bentuknya berubah, dan tidak memeriksa tes huruf F.
+- "Perintah awal" hanya boleh berisi perintah yang tidak menggerakkan kepala.
+- Pengaturan koneksi terkunci selama mesin terhubung.
+- Sanitasi SVG juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
+
+## Import SVG
+`apps/web/src/importSvg.ts` memakai mesin SVG browser untuk transform dan CSS, jadi tidak bisa masuk `core`. Hasilnya `Path[]` dalam mm. Titiknya harus sama persis dengan v1, karena `simplify()` peka terhadap selisih pembulatan.
 
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font

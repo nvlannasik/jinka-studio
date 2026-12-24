@@ -1,21 +1,21 @@
 # Jinka Studio
 
-Paket awal untuk melanjutkan web app Jinka 721 di Claude Code.
+Web app untuk mesin cutting sticker Jinka Pro 721: buka SVG, atur susunan, lalu potong langsung dari browser.
 
 ## Mulai
 ```bash
-curl -fsSL https://claude.ai/install.sh | bash   # sekali saja, lalu buka terminal baru
-cd jinka-studio
-git init && git add . && git commit -m "Paket awal dari v1"
-claude
+npm install -g pnpm   # sekali saja
+pnpm install
+pnpm dev              # buka http://localhost:5173 di Chrome atau Edge
 ```
 
-Tekan Shift+Tab sampai masuk plan mode, lalu tempel prompt ini:
-
-> Baca CLAUDE.md, semua file di docs/, dan reference/potong-jinka-v1.html. Tanyakan dulu hal di HARDWARE.md yang belum terbukti dan minta persetujuanku soal stack di ARCHITECTURE.md. Setelah itu buat rencana Fase 0. Tampilan akhirnya harus sekelas web app desain modern: cepat, rapi, dan enak dipakai. Jangan mengirim apa pun ke mesin tanpa izinku.
+Tanpa mesin: pilih Pengaturan mesin, Koneksi, Simulasi.
 
 ## Isi
 - `CLAUDE.md`: konteks dan aturan yang dibaca Claude Code
+- `packages/core`: geometri, toolpath, dan encoder HPGL (fungsi murni)
+- `packages/transport`: WebUSB, Web Serial, simulator, dan pengiriman bertahap
+- `apps/web`: tampilan (React + Vite)
 - `docs/`: fakta mesin, arsitektur, roadmap
 - `reference/`: v1 yang sudah jalan, contoh output HPGL, dan mesin tiruan untuk tes
 - `samples/`: SVG contoh
