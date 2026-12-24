@@ -8,10 +8,13 @@ import {
   footprint,
   type LayoutItem,
   mirrorItems,
+  outlineAround,
   type PackOptions,
   type Path,
   pack,
   type Rotation,
+  type ShapeSpec,
+  shapePaths,
   type TraceMode,
   type TraceOptions,
   tidy,
@@ -26,6 +29,14 @@ import { outlineImage, readImage } from './pictures';
 
 export interface TextSpec extends TextOptions {
   fontId: string;
+  cut: 'text' | 'both' | 'outline';
+  /** From the letters to the line around them, before the text is scaled. So it grows with the text. */
+  outline: number;
+}
+/** A drawn shape. Its corners keep their radius when it is resized. */
+export interface Shape extends ShapeSpec {
+  /** Whether width and height change together. */
+  isLocked: boolean;
 }
 /** `scale` and all lengths are in real mm, so the outline keeps its distance when the object is resized. */
 export interface ImageSpec extends TraceOptions {
@@ -38,7 +49,7 @@ interface Outlines {
   paths: Path[];
   notes: string[];
 }
-/** An SVG file, an image or a text. Without paths (an empty text) it is not cut. */
+/** An SVG file, an image, a text or a shape. Without paths (an empty text) it is not cut. */
 export interface DesignObject extends LayoutItem, Outlines {
   id: number;
   /** File name of an SVG or an image. */
@@ -47,6 +58,7 @@ export interface DesignObject extends LayoutItem, Outlines {
   /** The letter size stays the same while the text is edited, so width and height follow from the scale. */
   text?: { spec: TextSpec; scale: number };
   image?: ImageSpec;
+  shape?: Shape;
 }
 
 /** What undo and redo go back and forth through. */
@@ -63,6 +75,8 @@ const NEW_TEXT: TextSpec = {
   lineHeight: 1.2,
   align: 'center',
   weld: true,
+  cut: 'text',
+  outline: 0,
 };
 
 const EMPTY: Content = { objects: [], mirror: false, copies: 1 };
@@ -72,12 +86,25 @@ const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height:
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
 
+const drawn = (shape: Shape, width: number, height: number) => ({
+  shape,
+  width,
+  height,
+  box: { x: 0, y: 0, w: width, h: height },
+  paths: shapePaths(shape, width, height),
+});
+
 /** One measure is given, the other follows. */
 function resized(
-  { box, text, image }: DesignObject,
+  { box, text, image, shape, ...o }: DesignObject,
   side: 'width' | 'height',
   mm: number,
 ): Partial<DesignObject> {
+  if (shape) {
+    const other = side === 'width' ? 'height' : 'width';
+    const size = { [side]: mm, [other]: round1((o[other] * mm) / o[side]) } as Record<typeof side, number>;
+    return drawn(shape, size.width, size.height);
+  }
   const { w, h } = box;
   if (text) {
     const scale = mm / (side === 'width' ? w : h);
@@ -102,7 +129,15 @@ function resized(
 }
 
 export const nameOf = (o: DesignObject) =>
-  o.text ? o.text.spec.text.trim().split('\n')[0] || 'Teks kosong' : o.file;
+  o.text
+    ? o.text.spec.text.trim().split('\n')[0] || 'Teks kosong'
+    : o.shape
+      ? o.shape.kind === 'box'
+        ? 'Kotak'
+        : o.width === o.height
+          ? 'Lingkaran'
+          : 'Oval'
+      : o.file;
 
 /** The ids of what moves together with this object: its group, or only itself. */
 export const unitOf = (objects: DesignObject[], object: DesignObject) =>
@@ -127,7 +162,9 @@ async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
   const { loadFont, textToPaths } = await import('@jinka/text');
   const font = loaded.get(choice) ?? loadFont(await choice.load());
   loaded.set(choice, font);
-  const { paths, missing } = textToPaths(font, spec);
+  const { paths: letters, missing } = textToPaths(font, spec);
+  const around = spec.cut === 'text' || !letters.length ? [] : outlineAround(letters, spec.outline);
+  const paths = spec.cut === 'outline' ? around : [...letters, ...around];
   return { paths, notes: missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [] };
 }
 
@@ -179,7 +216,7 @@ export function useDesign(onError: (e: unknown) => void) {
 
   function add(
     outlines: Outlines,
-    content: Pick<DesignObject, 'file' | 'text' | 'image'>,
+    content: Pick<DesignObject, 'file' | 'text' | 'image' | 'shape'>,
     gap: number,
     availableWidth: number,
   ) {
@@ -231,6 +268,16 @@ export function useDesign(onError: (e: unknown) => void) {
 
     addSvg: (file: string, outlines: Outlines, gap: number, availableWidth: number) =>
       add(outlines, { file }, gap, availableWidth),
+    addShape(kind: Shape['kind'], radius: number, gap: number, availableWidth: number) {
+      const isCircle = kind === 'ellipse';
+      const shape = { kind, radius, isLocked: isCircle };
+      add(
+        { paths: shapePaths(shape, isCircle ? 50 : 80, 50), notes: [] },
+        { file: '', shape },
+        gap,
+        availableWidth,
+      );
+    },
     async addImage(file: string, data: Uint8Array, gap: number, availableWidth: number) {
       const image = await readImage(data);
       outlined.current.add(image);
@@ -308,9 +355,13 @@ export function useDesign(onError: (e: unknown) => void) {
       },
       [step],
     ),
-    /** Changes one measure; the other follows, so an object is never stretched. */
+    /** Changes one measure. The other follows, so nothing is stretched, except shapes that may be. */
     resize: (id: number, side: 'width' | 'height', mm: number) =>
-      change(id, 'size', (o) => resized(o, side, mm)),
+      change(id, 'size', (o) =>
+        o.shape && !o.shape.isLocked
+          ? drawn(o.shape, side === 'width' ? mm : o.width, side === 'height' ? mm : o.height)
+          : resized(o, side, mm),
+      ),
     /** The opposite corner stays where it was. `from` is as for `move`. */
     resizeCorner: useCallback(
       (from: DesignObject[], corner: Corner, scale: number, key: string) => {
@@ -320,6 +371,12 @@ export function useDesign(onError: (e: unknown) => void) {
           // Alone it gets a round size. Together that would shift the objects against each other.
           const mm = from.length === 1 ? round1(o[side] * scale) : Math.max(0.1, tidy(o[side] * scale));
           const next = { ...o, ...resized(o, side, mm) };
+          // As part of a drawing the corners grow too.
+          if (next.shape && from.length > 1)
+            Object.assign(
+              next,
+              drawn({ ...next.shape, radius: tidy(next.shape.radius * scale) }, next.width, next.height),
+            );
           const [old, now] = [footprint(o), footprint(next)];
           if (from.length === 1)
             return {
@@ -340,6 +397,10 @@ export function useDesign(onError: (e: unknown) => void) {
       },
       [step],
     ),
+    changeShape: (id: number, to: Partial<Omit<Shape, 'kind'>>) =>
+      change(id, 'shape', ({ shape, width, height }) =>
+        shape ? drawn({ ...shape, ...to }, width, height) : {},
+      ),
     changeText: (id: number, to: Partial<TextSpec>) =>
       change(id, 'text', ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
     changeImage: (id: number, to: Partial<Omit<ImageSpec, 'data' | 'scale'>>) =>

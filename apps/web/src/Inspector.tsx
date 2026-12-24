@@ -158,7 +158,7 @@ export function Inspector({
             <Info topic="Ukuran">
               <p>
                 Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar.
-                Perbandingannya terkunci.
+                Perbandingannya terkunci, kecuali untuk bentuk.
               </p>
               <p>
                 Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung
@@ -184,20 +184,44 @@ export function Inspector({
               onChange={(mm) => (p ? design.resize(id, 'height', mm) : resizeAll(mm / all.h))}
             />
           </div>
-          {p && (
-            <fieldset className="segments">
-              <legend>Putar</legend>
-              {ROTATIONS.map((rotate) => (
-                <label key={rotate}>
-                  <input
-                    type="radio"
-                    name="rotate"
-                    checked={p.rotate === rotate}
-                    onChange={() => design.rotate(id, rotate)}
+          {p?.shape && (
+            <>
+              <CheckField
+                checked={p.shape.isLocked}
+                onChange={(isLocked) => design.changeShape(id, { isLocked })}
+              >
+                Kunci perbandingan lebar dan tinggi
+              </CheckField>
+              {p.shape.kind === 'box' && (
+                <div className="grid">
+                  <LengthField
+                    unit={s.displayUnit}
+                    label="Sudut bulat"
+                    value={p.shape.radius}
+                    min={0}
+                    max={5000}
+                    onChange={(radius) => design.changeShape(id, { radius })}
                   />
-                  <span>{rotate}°</span>
-                </label>
-              ))}
+                </div>
+              )}
+            </>
+          )}
+          {p && (
+            <fieldset>
+              <legend>Putar</legend>
+              <div className="segments">
+                {ROTATIONS.map((rotate) => (
+                  <label key={rotate}>
+                    <input
+                      type="radio"
+                      name="rotate"
+                      checked={p.rotate === rotate}
+                      onChange={() => design.rotate(id, rotate)}
+                    />
+                    <span>{rotate}°</span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
           )}
           <div className="grid">

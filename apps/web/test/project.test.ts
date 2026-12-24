@@ -10,6 +10,8 @@ const spec = {
   align: 'center',
   weld: true,
   fontId: 'Punyaku',
+  cut: 'both',
+  outline: 1.5,
 } as const;
 const placed = { height: 5, rotate: 90, across: 1.5, along: 0, notes: [] } as const;
 const project: Project = {
@@ -60,6 +62,15 @@ const project: Project = {
         fillHoles: true,
       },
     },
+    {
+      ...placed,
+      id: 6,
+      file: '',
+      width: 2,
+      paths: [],
+      box: { x: 0, y: 0, w: 2, h: 5 },
+      shape: { kind: 'box', radius: 0.5, isLocked: false },
+    },
   ],
   mirror: true,
   copies: 4,
@@ -83,6 +94,16 @@ test('a project from before the weeding box and printing still opens', () => {
   delete old.material.weedBox;
   delete old.material.printCut;
   expect(readProject(JSON.stringify(old)).material).toMatchObject({ weedBox: false, printCut: false });
+});
+test('a text from before the outline is cut as it was', () => {
+  const old = JSON.parse(writeProject(project));
+  delete old.objects[1].text.spec.cut;
+  delete old.objects[1].text.spec.outline;
+  expect(readProject(JSON.stringify(old)).objects[1]!.text!.spec).toEqual({
+    ...spec,
+    cut: 'text',
+    outline: 0,
+  });
 });
 test('the browser copy is checked in the same way', () => {
   expect(parseProject(structuredClone(project))).toEqual(project);
@@ -123,6 +144,12 @@ describe('files that cannot be used', () => {
       'negative place',
       (p) => {
         p.objects[0].across = -1;
+      },
+    ],
+    [
+      'unknown shape',
+      (p) => {
+        p.objects[3].shape.kind = 'star';
       },
     ],
     [

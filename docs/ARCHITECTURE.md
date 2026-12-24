@@ -63,6 +63,8 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Desain adalah daftar objek, teks atau SVG. Tiap objek punya ukuran, putaran, dan posisi (`LayoutItem` di `core/layout.ts`). Satu objek di posisi 0,0 menghasilkan HPGL yang sama dengan v1.
 - Posisi dihitung dari pojok kanan depan bahan, sesudah margin, searah gerak mesin.
 - Cermin dan jumlah berlaku untuk seluruh desain. Menyalakan cermin juga menukar posisi dan arah putar tiap objek (`mirrorItems`).
+- Objek bisa juga berupa bentuk (`core/shape.ts`). Bentuk digambar ulang saat ukurannya berubah, bukan diskalakan, jadi sudut bulatnya tetap. Pengecualian: saat beberapa objek diperbesar bersama, sudutnya ikut membesar.
+- Garis tepi teks (`outlineAround`) disimpan dalam ukuran asli huruf, jadi ikut membesar bersama teksnya. Garis tepi gambar tidak: jaraknya tetap.
 - Grup hanya nomor di objek (`group`), tanpa tingkat. Yang bergerak bersama disebut unit (`unitsOf`). Memutar, meratakan, dan susun hemat memperlakukan satu unit sebagai satu gambar. Salinan dan proyek yang dibuka mendapat nomor baru, supaya tidak menyatu dengan grup lain.
 - Garis antarobjek belum digabung. Kalau bersilangan, keduanya tetap dipotong.
 

@@ -377,6 +377,76 @@ const place = async (page: Page) =>
     Number(await page.getByLabel('Dari tepi depan').inputValue()),
   ] as const;
 
+async function addShape(page: Page, name: string) {
+  await button(page, 'Tambah bentuk').click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+test('shapes are drawn at the size that is typed, and keep their corners', async ({ page }) => {
+  const [width, height] = [
+    page.getByLabel('Lebar', { exact: true }),
+    page.getByLabel('Tinggi', { exact: true }),
+  ];
+  await addShape(page, 'Kotak');
+  await expect(width).toHaveValue('8');
+  await width.fill('10');
+  // Not locked, so it can have any proportions.
+  await expect(height).toHaveValue('5');
+  const perimeter = 2 * (100 + 50);
+  // The blade cuts on for 1 mm where the line closes, and swivels at the corners.
+  expect(Math.abs((await cutLengthOf(page)) - perimeter)).toBeLessThan(4);
+  const square = await cutLengthOf(page);
+  await page.getByLabel('Sudut bulat').fill('2');
+  await expect.poll(() => cutLengthOf(page)).toBeLessThan(square - 30);
+  await page.getByLabel('Kunci perbandingan lebar dan tinggi').check();
+  await width.fill('5');
+  await expect(height).toHaveValue('2.5');
+  await expect(page.getByLabel('Sudut bulat')).toHaveValue('2');
+
+  await addShape(page, 'Lingkaran');
+  await expect(objects(page)).toHaveText([/Kotak/, /Lingkaran/]);
+  await width.fill('6');
+  await expect(height).toHaveValue('6');
+  await page.getByLabel('Kunci perbandingan lebar dan tinggi').uncheck();
+  await height.fill('3');
+  await expect(objects(page)).toHaveText([/Kotak/, /Oval/]);
+
+  // Kept as shapes, not only as lines.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await button(page, 'Kotak').click();
+  await expect(page.getByLabel('Sudut bulat')).toHaveValue('2');
+});
+
+test('the turns are next to each other, below their title', async ({ page }) => {
+  await openSample(page);
+  const tops = await page
+    .getByRole('group', { name: 'Putar' })
+    .getByRole('radio')
+    .evaluateAll((all) => all.map((radio) => radio.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  const title = (await page.getByText('Putar', { exact: true }).boundingBox())!;
+  expect(title.y + title.height).toBeLessThanOrEqual(tops[0]!);
+});
+
+test('a text gets a line around it for a name sticker', async ({ page }) => {
+  await button(page, 'Tambah teks').click();
+  const width = page.getByLabel('Lebar', { exact: true });
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Nama');
+  await width.fill('10');
+  const letters = await cutLengthOf(page);
+  await page.getByLabel('Garis yang dipotong').selectOption('Huruf dan garis tepi');
+  // 2 mm on both sides.
+  await expect(width).toHaveValue('10.4');
+  await expect(page.getByLabel('Jarak garis tepi')).toHaveValue('0.2');
+  const both = await cutLengthOf(page);
+  expect(both).toBeGreaterThan(letters + 200);
+  await page.getByLabel('Garis yang dipotong').selectOption('Garis tepi saja');
+  await expect.poll(() => cutLengthOf(page)).toBeLessThan(both - letters + 20);
+  await page.getByLabel('Jarak garis tepi').fill('0.5');
+  await expect(width).toHaveValue('11');
+});
+
 test('several objects are chosen, moved, enlarged and removed together', async ({ page }) => {
   const { at, sample, text } = await sampleAndText(page);
   const width = page.getByLabel('Lebar', { exact: true });

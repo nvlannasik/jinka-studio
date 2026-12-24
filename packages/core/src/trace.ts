@@ -185,6 +185,10 @@ export function finishTrace(traced: Path[], o: TraceOptions): Path[] {
     .filter(({ pts }) => pts.length > 2);
 }
 
+/** One line around shapes that `weld` has joined, at a distance. Holes are left out. */
+export const outlineAround = (paths: Path[], distance: number): Path[] =>
+  finishTrace(paths, { scale: 1, speck: 0, fillHoles: true, distance });
+
 /** Positive for outer lines, negative for holes. */
 function signedArea(pts: Point[]): number {
   let sum = 0;

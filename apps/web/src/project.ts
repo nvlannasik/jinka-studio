@@ -1,7 +1,7 @@
 import type { Path, Point } from '@jinka/core';
 import { BUILT_IN_FONTS } from './fonts';
 import type { Settings } from './settings';
-import type { Content, DesignObject, ImageSpec, TextSpec } from './useDesign';
+import type { Content, DesignObject, ImageSpec, Shape, TextSpec } from './useDesign';
 
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
 export type Material = Pick<
@@ -81,6 +81,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     along: number(o.along, 0),
     ...(o.group !== undefined && { group: number(o.group) }),
     ...(o.text !== undefined && { text: parseText(object(o.text), fontIds) }),
+    ...(o.shape !== undefined && { shape: parseShape(object(o.shape)) }),
     ...(o.image !== undefined && { image: parseImage(object(o.image)) }),
   };
 }
@@ -96,9 +97,18 @@ function parseText(text: Raw, fontIds: Set<string>): { spec: TextSpec; scale: nu
       lineHeight: number(s.lineHeight, 0.2, 5),
       align: oneOf(s.align, ['left', 'center', 'right']),
       weld: boolean(s.weld),
+      // Not in projects from before this existed.
+      cut: oneOf(s.cut ?? 'text', ['text', 'both', 'outline']),
+      outline: number(s.outline ?? 0, 0, 1000),
     },
   };
 }
+
+const parseShape = (shape: Raw): Shape => ({
+  kind: oneOf(shape.kind, ['box', 'ellipse']),
+  radius: number(shape.radius, 0, 5000),
+  isLocked: boolean(shape.isLocked),
+});
 
 const parseImage = (image: Raw): ImageSpec => ({
   data: bytes(image.data),

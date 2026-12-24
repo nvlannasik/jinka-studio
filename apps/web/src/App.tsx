@@ -84,7 +84,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
   const [status, setStatus] = useState({
-    text: 'Tambah gambar atau teks, atau hubungkan mesin lalu tes huruf F.',
+    text: 'Tambah gambar, teks, atau bentuk, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
   });
   const [view, setView] = useState<View>('material');
@@ -311,7 +311,10 @@ export function App() {
       return;
     }
     // Where these keys already have a meaning, or seem to: after a jog button the arrows would be taken for the blade.
-    if (target.closest?.('input, textarea, select, [role="tablist"], [role="dialog"], .machine')) return;
+    if (
+      target.closest?.('input, textarea, select, [role="tablist"], [role="dialog"], [role="menu"], .machine')
+    )
+      return;
     if (!chosen.length) return;
     if (key === 'delete' || key === 'backspace') {
       if (!e.repeat) design.remove(chosen.map((o) => o.id));
@@ -565,6 +568,10 @@ export function App() {
         busy={machine.busy}
         onAddImage={() => fileInput.current?.click()}
         onAddText={addText}
+        onAddShape={(kind, radius) => {
+          setTab('object');
+          design.addShape(kind, radius, settings.gap, room);
+        }}
         onDuplicate={duplicate}
         onSelect={(ids) => {
           design.select(ids);
@@ -692,6 +699,8 @@ export function App() {
                 key={selected.id}
                 id={selected.id}
                 spec={selected.text.spec}
+                scale={selected.text.scale}
+                unit={unit}
                 design={design}
                 onError={fail}
               />

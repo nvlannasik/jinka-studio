@@ -266,17 +266,12 @@ legend {
   background: var(--on-strong);
 }
 .segments {
+  display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 3px;
   border-radius: 10px;
   background: var(--field);
-}
-.segments legend:not(.hidden) {
-  /* A legend takes no part in the padding of its fieldset. */
-  float: left;
-  width: calc(100% + 6px);
-  margin: -3px -3px 5px;
 }
 .segments.three {
   grid-template-columns: repeat(3, 1fr);
@@ -382,6 +377,30 @@ summary {
 }
 .popover:focus-visible {
   outline: none;
+}
+.menu {
+  z-index: 10;
+  min-width: 204px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: var(--float);
+}
+.menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.menu [data-highlighted] {
+  background: var(--tint);
+  color: var(--strong);
 }
 .arrow {
   fill: var(--panel);

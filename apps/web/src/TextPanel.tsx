@@ -1,24 +1,29 @@
 import { useEffect, useRef } from 'react';
-import { CheckField, NumberField } from './fields';
+import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { canReadLocalFonts, type FontChoice, readLocalFonts, readUploadedFont } from './fonts';
 import { Info } from './Info';
+import type { LengthUnit } from './settings';
 import type { Design, TextSpec } from './useDesign';
 
 interface TextPanelProps {
   id: number;
   spec: TextSpec;
+  /** From the size it is made at to its real size. */
+  scale: number;
+  unit: LengthUnit;
   design: Design;
   onError: (e: unknown) => void;
 }
 
 const GROUPS: FontChoice['group'][] = ['Bawaan', 'Unggahan', 'Di komputer ini'];
+const OUTLINE_MM = 2;
 const ALIGN = [
   ['left', 'Kiri'],
   ['center', 'Tengah'],
   ['right', 'Kanan'],
 ] as const;
 
-export function TextPanel({ id, spec, design, onError }: TextPanelProps) {
+export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelProps) {
   const { fonts, addFonts, isNew } = design;
   const change = (to: Partial<TextSpec>) => design.changeText(id, to);
   const text = useRef<HTMLTextAreaElement>(null);
@@ -50,6 +55,10 @@ export function TextPanel({ id, spec, design, onError }: TextPanelProps) {
           <p>
             Gabungkan huruf untuk font sambung, supaya pisau tidak memotong di pertemuan huruf dan nama
             terkelupas utuh. Matikan kalau tiap huruf ingin terpisah.
+          </p>
+          <p>
+            Garis tepi mengelilingi seluruh teks, misalnya untuk alas stiker nama. Jaraknya ikut membesar saat
+            teksnya diperbesar.
           </p>
           <p>
             Font sendiri harus berupa file TTF atau OTF. Font unggahan perlu dibuka lagi setelah halaman
@@ -110,7 +119,27 @@ export function TextPanel({ id, spec, design, onError }: TextPanelProps) {
       <CheckField checked={spec.weld} onChange={(weld) => change({ weld })}>
         Gabungkan huruf yang bersentuhan
       </CheckField>
+      <SelectField
+        label="Garis yang dipotong"
+        value={spec.cut}
+        onChange={(cut) => change({ cut, outline: spec.outline || OUTLINE_MM / scale })}
+        options={[
+          ['text', 'Huruf saja'],
+          ['both', 'Huruf dan garis tepi'],
+          ['outline', 'Garis tepi saja'],
+        ]}
+      />
       <div className="grid">
+        {spec.cut !== 'text' && (
+          <LengthField
+            unit={unit}
+            label="Jarak garis tepi"
+            value={Math.round(spec.outline * scale * 100) / 100}
+            min={0.1}
+            max={50}
+            onChange={(mm) => change({ outline: mm / scale })}
+          />
+        )}
         <NumberField
           label="Jarak huruf"
           unit="%"
@@ -132,19 +161,21 @@ export function TextPanel({ id, spec, design, onError }: TextPanelProps) {
         )}
       </div>
       {isMultiLine && (
-        <fieldset className="segments three">
+        <fieldset>
           <legend>Rata</legend>
-          {ALIGN.map(([align, name]) => (
-            <label key={align}>
-              <input
-                type="radio"
-                name="align"
-                checked={spec.align === align}
-                onChange={() => change({ align })}
-              />
-              <span>{name}</span>
-            </label>
-          ))}
+          <div className="segments three">
+            {ALIGN.map(([align, name]) => (
+              <label key={align}>
+                <input
+                  type="radio"
+                  name="align"
+                  checked={spec.align === align}
+                  onChange={() => change({ align })}
+                />
+                <span>{name}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
     </section>

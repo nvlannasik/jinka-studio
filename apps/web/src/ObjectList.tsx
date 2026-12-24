@@ -1,11 +1,22 @@
 import { bounds, simplify, unitsOf } from '@jinka/core';
-import { Copy, Group, ImagePlus, Trash2, Type } from 'lucide-react';
+import {
+  Circle,
+  Copy,
+  Group,
+  ImagePlus,
+  RectangleHorizontal,
+  Shapes,
+  Square,
+  Trash2,
+  Type,
+} from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { type MouseEvent, memo } from 'react';
 import { SelectField } from './fields';
 import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
 import type { LengthUnit } from './settings';
-import { type Design, type DesignObject, nameOf, unitOf } from './useDesign';
+import { type Design, type DesignObject, nameOf, type Shape, unitOf } from './useDesign';
 
 interface ObjectListProps {
   design: Design;
@@ -14,6 +25,7 @@ interface ObjectListProps {
   busy: boolean;
   onAddImage: () => void;
   onAddText: () => void;
+  onAddShape: (kind: Shape['kind'], radius: number) => void;
   onSelect: (ids: number[]) => void;
   onDuplicate: (from: DesignObject[]) => void;
 }
@@ -35,7 +47,13 @@ const Thumbnail = memo(function Thumbnail({ paths }: Pick<DesignObject, 'paths'>
   );
 });
 
-const typeOf = (o: DesignObject) => (o.text ? 'Teks' : o.image ? 'Gambar' : 'SVG');
+const typeOf = (o: DesignObject) => (o.text ? 'Teks' : o.image ? 'Gambar' : o.shape ? 'Bentuk' : 'SVG');
+
+const SHAPES = [
+  ['Kotak', Square, 'box', 0],
+  ['Kotak sudut bulat', RectangleHorizontal, 'box', 5],
+  ['Lingkaran', Circle, 'ellipse', 0],
+] as const;
 
 export function ObjectList({
   design,
@@ -44,6 +62,7 @@ export function ObjectList({
   busy,
   onAddImage,
   onAddText,
+  onAddShape,
   onSelect,
   onDuplicate,
 }: ObjectListProps) {
@@ -96,6 +115,24 @@ export function ObjectList({
           <Type size={20} aria-hidden="true" />
           Tambah teks
         </button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button type="button" disabled={busy}>
+              <Shapes size={20} aria-hidden="true" />
+              Tambah bentuk
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="menu" sideOffset={6} align="start">
+              {SHAPES.map(([name, Icon, kind, radius]) => (
+                <DropdownMenu.Item key={name} onSelect={() => onAddShape(kind, radius)}>
+                  <Icon size={18} aria-hidden="true" />
+                  {name}
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </div>
       <div className="heading">
         <h2 id="objects">Objek</h2>
@@ -121,7 +158,9 @@ export function ObjectList({
           </p>
         </Info>
       </div>
-      {!objects.length && <p className="hint">Gambar dan teks yang kamu tambahkan muncul di sini.</p>}
+      {!objects.length && (
+        <p className="hint">Gambar, teks, dan bentuk yang kamu tambahkan muncul di sini.</p>
+      )}
       <ul className="objects" aria-labelledby="objects">
         {unitsOf(objects).map((unit) =>
           unit.length === 1 ? (
