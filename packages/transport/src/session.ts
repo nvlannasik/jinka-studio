@@ -85,11 +85,6 @@ export class MachineSession {
     this.set({ head: [0, 0], origin: [0, 0] });
   }
 
-  /** Call when the command language or init text changes. */
-  resendInit() {
-    this.initSent = false;
-  }
-
   async send(commands: Command[], pacing: Pacing): Promise<SendResult> {
     const link = this.link;
     if (!link || this.state.busy || this.state.moving || !commands.length) return 'refused';

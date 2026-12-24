@@ -1,0 +1,173 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+
+const root = new URL('../../../', import.meta.url);
+const file = (path: string) => new URL(path, root).pathname;
+const golden = (name: string) => readFileSync(file(`reference/golden/${name}`), 'utf8').trim();
+type Mock = { o: string[]; ctl: number[]; stall: boolean; cls: number };
+const received = (page: Page) => page.evaluate(() => (window as unknown as Mock).o.join(''));
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function openSample(page: Page) {
+  await page.getByTestId('file').setInputFiles(file('samples/contoh.svg'));
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('92.2');
+  await expect(page.getByLabel('Tinggi', { exact: true })).toHaveValue('45');
+}
+async function connect(page: Page) {
+  await button(page, 'Hubungkan mesin').click();
+  await expect(button(page, 'Putuskan')).toBeVisible();
+}
+async function disablePacing(page: Page) {
+  await page.getByText('Pengaturan mesin', { exact: true }).click();
+  await page.getByLabel('Kirim bertahap mengikuti kecepatan mesin').uncheck();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript({ path: file('reference/webusb-mock.js') });
+  await page.goto('/');
+});
+
+test('letter F reaches the machine exactly like the golden file', async ({ page }) => {
+  await connect(page);
+  await button(page, 'Tes huruf F').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim', { timeout: 20_000 });
+  expect(await received(page)).toBe(golden('tes-huruf-f.plt'));
+});
+
+test('sample SVG, turned the way v1 drew it, matches the golden file', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('radio', { name: '180°' }).check();
+  const download = page.waitForEvent('download');
+  await button(page, 'Unduh .plt').click();
+  expect(readFileSync(await (await download).path(), 'utf8')).toBe(golden('contoh-1x.plt'));
+});
+
+test('8 copies with speed and force match the golden file on the machine', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('radio', { name: '180°' }).check();
+  await page.getByLabel('Jumlah').fill('8');
+  await page.getByLabel('Atur kecepatan dan tekanan dari sini').check();
+  await disablePacing(page);
+  await connect(page);
+  await button(page, 'Potong sekarang').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  expect(await received(page)).toBe(golden('contoh-8x-vs100-fs60.plt'));
+});
+
+test('jog arrows move as seen from the machine front', async ({ page }) => {
+  await connect(page);
+  await button(page, 'Geser ke kiri').click();
+  await expect.poll(() => received(page)).toBe('IN;PU0,400;');
+  await button(page, 'Geser ke atas').click();
+  await expect.poll(() => received(page)).toBe('IN;PU0,400;PU400,400;');
+  await button(page, 'Ke nol').click();
+  await expect.poll(() => received(page)).toBe('IN;PU0,400;PU400,400;PU0,0;');
+});
+
+test('cutting starts from the chosen position, and framing keeps the blade up', async ({ page }) => {
+  await openSample(page);
+  await disablePacing(page);
+  await connect(page);
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Mulai potong dari sini').click();
+  await button(page, 'Keliling desain').click();
+  await expect(page.getByRole('status')).toContainText('mengelilingi');
+  const sent = await received(page);
+  expect(sent).toContain('PU200,600;');
+  expect(sent).not.toContain('PD');
+});
+
+test('a job outside the cutting area cannot be sent', async ({ page }) => {
+  await openSample(page);
+  await connect(page);
+  await page.getByLabel('Lebar', { exact: true }).fill('700');
+  await expect(page.getByText('melewati area potong')).toBeVisible();
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+  await expect(button(page, 'Keliling desain')).toBeDisabled();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+  await page.getByLabel('Lebar', { exact: true }).fill('92.2');
+  // Turned around, a sharp corner lies at zero and the blade offset would cross it.
+  await page.getByRole('radio', { name: '180°' }).check();
+  await page.getByLabel('Jarak dari titik nol').fill('0');
+  await expect(page.getByText('sebelum titik nol')).toBeVisible();
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+  expect(await received(page)).toBe('');
+});
+
+test('stop works while the machine is not reading', async ({ page }) => {
+  await openSample(page);
+  await connect(page);
+  await page.evaluate(() => {
+    (window as unknown as Mock).stall = true;
+  });
+  await button(page, 'Potong sekarang').click();
+  await button(page, 'Stop kirim').click();
+  await expect(page.getByRole('status')).toContainText('Reset mesin');
+  await expect(button(page, 'Hubungkan mesin')).toBeVisible();
+});
+
+test('settings survive a reload, the design and its copies do not', async ({ page }) => {
+  await page.getByLabel('Offset pisau').fill('0.4');
+  await page.getByLabel('Jumlah').fill('9');
+  await page.reload();
+  await expect(page.getByLabel('Offset pisau')).toHaveValue('0.4');
+  await expect(page.getByLabel('Jumlah')).toHaveValue('1');
+});
+
+test('a value outside its limits is not used', async ({ page }) => {
+  const field = page.getByLabel('Offset pisau');
+  await field.fill('99');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await field.blur();
+  await expect(field).toHaveValue('0.25');
+});
+
+test('works without a machine through the simulator', async ({ page }) => {
+  await page.getByText('Pengaturan mesin', { exact: true }).click();
+  await page.getByLabel('Koneksi').selectOption('simulator');
+  await connect(page);
+  await button(page, 'Tes huruf F').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim', { timeout: 20_000 });
+  expect(await received(page)).toBe('');
+});
+
+test('explains files it cannot use', async ({ page }) => {
+  const open = (name: string, content: string) =>
+    page.getByTestId('file').setInputFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(content) });
+  await open('rusak.svg', '<svg');
+  await expect(page.getByRole('status')).toContainText('bukan SVG yang valid');
+  await open('teks.svg', '<svg xmlns="http://www.w3.org/2000/svg"><text>halo</text></svg>');
+  await expect(page.getByRole('status')).toContainText('Tidak ada garis vektor');
+});
+
+test.describe('hostile SVG', () => {
+  // Without the page CSP, so this proves the sanitizer alone is enough.
+  test.use({ bypassCSP: true });
+  test('runs no script and loads nothing', async ({ page }) => {
+    const outside: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('evil')) outside.push(r.url());
+    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink"
+      width="50mm" height="50mm" viewBox="0 0 50 50" onload="window.pwned=1">
+      <style>@import "http://evil.test/a.css"; @import url(http://evil.test/b.css); rect{fill:url(http://evil.test/c.svg#x)}
+        svg{background:u\\72l(http://evil.test/d.png)} body{display:none}</style>
+      <script>window.pwned=2</script>
+      <h:img src="http://evil.test/e.png" onerror="window.pwned=3"/>
+      <h:link rel="stylesheet" href="http://evil.test/f.css"/>
+      <image href="http://evil.test/g.png" width="5" height="5"/>
+      <filter id="f"><feImage href="http://evil.test/h.png"/></filter>
+      <use xlink:href="http://evil.test/i.svg#a"/>
+      <foreignObject width="10" height="10"><h:iframe src="http://evil.test/j"/></foreignObject>
+      <rect width="50" height="50" mask="url(http://evil.test/k.svg#m)" style="background-image:url('http://evil.test/l.png')" filter="url(#f)"/>
+    </svg>`;
+    await page
+      .getByTestId('file')
+      .setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+    await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('50');
+    await page.waitForTimeout(300);
+    expect(outside).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+    await expect(page.locator('body')).toBeVisible();
+  });
+});

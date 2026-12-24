@@ -124,3 +124,6 @@ export function encodeMove(to: Point, machine: Machine): Command[] {
   const text = machine.language === 'dmpl' ? `U${x},${y} ` : `PU${x},${y};`;
   return [...initCommands(machine), { text, mm: 0 }];
 }
+
+/** Contents of a .plt file. */
+export const toPlt = (commands: Command[]) => commands.map((c) => c.text).join('');

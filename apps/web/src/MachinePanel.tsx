@@ -1,0 +1,118 @@
+import type { Point } from '@jinka/core';
+import type { SessionState } from '@jinka/transport';
+import { SelectField } from './fields';
+import { format } from './text';
+
+interface MachinePanelProps {
+  state: SessionState;
+  details: string | undefined;
+  step: number;
+  onStep: (step: number) => void;
+  frontView: boolean;
+  onJog: (to: Point) => void;
+  onSetOrigin: () => void;
+  onResync: () => void;
+  onTest: () => void;
+}
+
+const Arrow = ({ turn }: { turn: number }) => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style={{ rotate: `${turn}deg` }}>
+    <path
+      d="M10 16V4M5 9l5-5 5 5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** Everything that moves the machine without cutting the design. */
+export function MachinePanel(props: MachinePanelProps) {
+  const { state, details, step, onStep, frontView, onJog, onSetOrigin, onResync, onTest } = props;
+  const { head, origin, busy, moving } = state;
+  // From the front, left and up move away from zero.
+  const k = frontView ? step : -step;
+  const jog = (across: number, along: number) => onJog([head[0] + across * k, head[1] + along * k]);
+  return (
+    <section className="machine" aria-label="Posisi pisau">
+      <div className="pad">
+        <button
+          type="button"
+          className="up"
+          aria-label="Geser ke atas"
+          disabled={busy}
+          onClick={() => jog(0, 1)}
+        >
+          <Arrow turn={0} />
+        </button>
+        <button
+          type="button"
+          className="left"
+          aria-label="Geser ke kiri"
+          disabled={busy}
+          onClick={() => jog(1, 0)}
+        >
+          <Arrow turn={-90} />
+        </button>
+        <button type="button" className="home" disabled={busy} onClick={() => onJog([0, 0])}>
+          Ke nol
+        </button>
+        <button
+          type="button"
+          className="right"
+          aria-label="Geser ke kanan"
+          disabled={busy}
+          onClick={() => jog(-1, 0)}
+        >
+          <Arrow turn={90} />
+        </button>
+        <button
+          type="button"
+          className="down"
+          aria-label="Geser ke bawah"
+          disabled={busy}
+          onClick={() => jog(0, -1)}
+        >
+          <Arrow turn={180} />
+        </button>
+      </div>
+      <div className="stack">
+        <dl className="position">
+          <dt>Pisau</dt>
+          <dd>
+            {format(head[0])} × {format(head[1])} mm
+          </dd>
+          <dt>Awal potong</dt>
+          <dd>
+            {format(origin[0])} × {format(origin[1])} mm
+          </dd>
+        </dl>
+        <SelectField
+          label="Langkah geser"
+          value={step}
+          onChange={onStep}
+          options={[
+            [0.5, '0,5 mm'],
+            [1, '1 mm'],
+            [10, '10 mm'],
+            [50, '50 mm'],
+          ]}
+        />
+      </div>
+      <div className="stack">
+        <button type="button" disabled={busy || moving} onClick={onSetOrigin}>
+          Mulai potong dari sini
+        </button>
+        <button type="button" disabled={busy} onClick={onResync}>
+          Saya sudah tekan Origin di mesin
+        </button>
+        <button type="button" className="cuts" disabled={busy || moving} onClick={onTest}>
+          Tes huruf F
+        </button>
+      </div>
+      {details && <p className="details">Info USB: {details}</p>}
+    </section>
+  );
+}
