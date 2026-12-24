@@ -9,6 +9,8 @@ export interface Machine {
   language: 'hpgl' | 'dmpl';
   init: string;
   areaWidth: number;
+  /** End of the material along the roll, in mm from the machine origin. Absent for a roll. */
+  areaLength?: number;
 }
 export interface Control {
   /** mm/s */
@@ -68,7 +70,12 @@ function toUnits(across: number, along: number, m: Machine): Point {
     return units + 0; // turns -0 into 0
   };
   const a = convert(across, feedIsX ? m.unitY : m.unitX, m.areaWidth, 'beyond-width');
-  const f = convert(along, feedIsX ? m.unitX : m.unitY, MAX_FEED_MM, 'beyond-length');
+  const f = convert(
+    along,
+    feedIsX ? m.unitX : m.unitY,
+    Math.min(MAX_FEED_MM, m.areaLength ?? MAX_FEED_MM),
+    'beyond-length',
+  );
   return feedIsX ? [f, a] : [a, f];
 }
 

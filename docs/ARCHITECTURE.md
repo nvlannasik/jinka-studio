@@ -24,7 +24,7 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 
 ## Beda yang disengaja dari v1
 - Posisi sebelum titik nol, melewati lebar area, atau lebih dari 5 m di arah gulungan ditolak encoder. v1 menjepit posisi negatif ke nol, sehingga bentuknya berubah, dan tidak memeriksa tes huruf F.
-- "Lebar area potong" v1 dipecah dua: lebar bahan, dihitung dari awal potong, dan jangkauan kepala, 69 cm dikurangi posisi Origin di penggaris mesin. Desain harus muat di keduanya. Geser pisau hanya dibatasi jangkauan.
+- "Lebar area potong" v1 dipecah dua: lebar bahan, dihitung dari awal potong, dan jangkauan kepala, 69 cm dikurangi posisi Origin di penggaris mesin. Desain harus muat di keduanya. Bahan lembaran juga membatasi panjang (`areaLength`). Geser pisau hanya dibatasi jangkauan.
 - Jumlah kolom salinan dihitung dari lebar yang tersisa setelah awal potong digeser. v1 memakai lebar penuh, lalu memblokir hasilnya.
 - "Perintah awal" hanya boleh berisi perintah yang tidak menggerakkan kepala.
 - Pengaturan koneksi terkunci selama mesin terhubung.

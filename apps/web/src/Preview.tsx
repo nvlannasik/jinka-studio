@@ -9,6 +9,8 @@ interface PreviewProps {
   /** How far the head can go from the machine origin. */
   reach: number;
   materialWidth: number;
+  /** null for a roll. */
+  materialLength: number | null;
   margin: number;
   origin: Point;
   /** null while no machine is connected. */
@@ -69,7 +71,12 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
     // Material narrower than the machine is shown whole; a full roll would make the design tiny.
     const material = materialEnd < p.reach ? materialEnd + 5 : 0;
     viewW = Math.max(40, material, p.origin[0] + b.x + b.w + p.margin + 5, (p.head?.[0] ?? 0) + 10);
-    viewH = Math.max(40, p.origin[1] + b.y + b.h + p.margin + 5, (p.head?.[1] ?? 0) + 10);
+    viewH = Math.max(
+      40,
+      p.materialLength === null ? 0 : p.origin[1] + p.materialLength + 5,
+      p.origin[1] + b.y + b.h + p.margin + 5,
+      (p.head?.[1] ?? 0) + 10,
+    );
   }
   const s = viewH ? Math.min(usableW / viewW, usableH / viewH) : usableW / viewW;
   const toX = (across: number) => (p.frontView ? w - RULER - across * s : RULER + across * s);
@@ -80,12 +87,14 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
   const visible = (w - RULER) / s;
   const edge = Math.min(p.reach, visible);
   const [matFrom, matTo] = [toX(p.origin[0]), toX(Math.min(materialEnd, visible))];
+  const matBottom = toY(p.origin[1]);
+  const matTop = p.materialLength === null ? farY : toY(p.origin[1] + p.materialLength);
   g.fillStyle = color('--mat');
   g.fillRect(
     Math.min(matFrom, matTo),
-    Math.min(toY(0), farY),
+    Math.min(matBottom, matTop),
     Math.abs(matTo - matFrom),
-    Math.abs(farY - toY(0)),
+    Math.abs(matTop - matBottom),
   );
 
   const line = (x0: number, y0: number, x1: number, y1: number) => {

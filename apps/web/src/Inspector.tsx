@@ -1,5 +1,6 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
+import { Info } from './Info';
 import { type Change, type Placement, RULER_END_MM, RULER_ZERO_MM, type Settings } from './settings';
 
 interface InspectorProps {
@@ -31,6 +32,12 @@ export function Inspector(props: InspectorProps) {
       <section>
         <div className="heading">
           <h2>Ukuran</h2>
+          <Info topic="Ukuran">
+            <p>Lebar dan tinggi berlaku sebelum desain diputar. Perbandingannya terkunci.</p>
+            <p>
+              Cermin membalik desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi belakang.
+            </p>
+          </Info>
           <SelectField
             label="Satuan"
             value={s.displayUnit}
@@ -81,7 +88,23 @@ export function Inspector(props: InspectorProps) {
       </section>
 
       <section>
-        <h2>Bahan</h2>
+        <div className="heading">
+          <h2>Bahan</h2>
+          <Info topic="Bahan">
+            <p>
+              Tepi kanan bahan dihitung dari awal potong. Geser pisau ke pojok kanan depan bahan, lalu klik
+              “Mulai potong dari sini”.
+            </p>
+            <p>
+              Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung kanan.
+              Isi angka penggaris di posisi pisau itu.
+            </p>
+            <p>
+              Taruh penjepit di atas bahan, tetapi jangan di sekitar angka 37 cm. Di sana tidak ada roller.
+            </p>
+            <p>Untuk lembaran, sisakan beberapa cm di ujung. Bahan bisa lepas dari penjepit sebelum habis.</p>
+          </Info>
+        </div>
         <div className="grid">
           <LengthField
             unit={s.displayUnit}
@@ -108,14 +131,28 @@ export function Inspector(props: InspectorProps) {
           max={RULER_END_MM - 10}
           onChange={(originRuler) => set({ originRuler })}
         />
-        <p className="hint">
-          Tepi kanan bahan dihitung dari awal potong. Jika Origin ditekan saat pisau tidak di ujung kanan, isi
-          angka penggaris di posisi pisau itu.
-        </p>
+        <CheckField checked={s.isSheet} onChange={(isSheet) => set({ isSheet })}>
+          Bahan lembaran, bukan gulungan
+        </CheckField>
+        {s.isSheet && (
+          <LengthField
+            unit={s.displayUnit}
+            label="Panjang bahan"
+            value={s.materialLength}
+            min={10}
+            max={5000}
+            onChange={(materialLength) => set({ materialLength })}
+          />
+        )}
       </section>
 
       <section>
-        <h2>Susunan</h2>
+        <div className="heading">
+          <h2>Susunan</h2>
+          <Info topic="Susunan">
+            <p>Salinan disusun dari kanan ke kiri, lalu pindah baris kalau lebar bahan tidak cukup.</p>
+          </Info>
+        </div>
         <div className="grid">
           <NumberField
             label="Jumlah"
@@ -137,7 +174,17 @@ export function Inspector(props: InspectorProps) {
       </section>
 
       <section>
-        <h2>Pisau</h2>
+        <div className="heading">
+          <h2>Pisau</h2>
+          <Info topic="Pisau">
+            <p>
+              Offset adalah jarak ujung pisau dari porosnya. Kalau sudut hasil potong membulat atau berekor,
+              sesuaikan angka ini.
+            </p>
+            <p>Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.</p>
+            <p>Untuk pulpen, isi keduanya 0.</p>
+          </Info>
+        </div>
         <div className="grid">
           <NumberField
             label="Offset pisau"
@@ -158,7 +205,6 @@ export function Inspector(props: InspectorProps) {
             onChange={(overcut) => set({ overcut })}
           />
         </div>
-        <p className="hint">Untuk pulpen, isi keduanya 0.</p>
         <CheckField checked={s.controlOn} onChange={(controlOn) => set({ controlOn })}>
           Atur kecepatan dan tekanan dari sini
         </CheckField>

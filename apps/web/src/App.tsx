@@ -6,6 +6,7 @@ import {
   type EncodeOptions,
   encode,
   frameToolpath,
+  MAX_FEED_MM,
   type Path,
   type Point,
   testShape,
@@ -36,7 +37,7 @@ import {
   toMachine,
   toPacing,
 } from './settings';
-import { explainProblem, format, formatDuration, formatLength } from './text';
+import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 
 interface Design {
   name: string;
@@ -113,7 +114,11 @@ export function App() {
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
   const reach = reachOf(settings);
-  const widthLimit = settings.materialWidth <= reach - machine.origin[0] ? 'material' : 'machine';
+  const limits: Limits = {
+    width: settings.materialWidth <= reach - machine.origin[0] ? 'material' : 'machine',
+    length:
+      settings.isSheet && machine.origin[1] + settings.materialLength <= MAX_FEED_MM ? 'material' : 'machine',
+  };
 
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
@@ -195,7 +200,7 @@ export function App() {
       send(encode([shape], options), done);
     } catch (e) {
       if (!(e instanceof EncodeError)) throw e;
-      say(explainProblem(e, unit, widthLimit), true);
+      say(explainProblem(e, unit, limits), true);
     }
   }
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
@@ -261,6 +266,7 @@ export function App() {
             job={job}
             reach={reach}
             materialWidth={settings.materialWidth}
+            materialLength={settings.isSheet ? settings.materialLength : null}
             margin={settings.margin}
             origin={machine.origin}
             head={machine.connected ? machine.head : null}
@@ -316,7 +322,7 @@ export function App() {
           {job && (
             <dl className="stats">
               <div>
-                <dt>Panjang bahan</dt>
+                <dt>Bahan terpakai</dt>
                 <dd>
                   {formatLength(job.feedLength, unit)} {unit}
                 </dd>
@@ -331,7 +337,7 @@ export function App() {
               </div>
             </dl>
           )}
-          {job?.problem && <p className="problem">{explainProblem(job.problem, unit, widthLimit)}</p>}
+          {job?.problem && <p className="problem">{explainProblem(job.problem, unit, limits)}</p>}
           {notes.map((note) => (
             <p key={note} className="note">
               {note}

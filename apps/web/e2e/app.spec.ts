@@ -175,6 +175,46 @@ test('material width counts from where cutting starts', async ({ page }) => {
   await expect(button(page, 'Potong sekarang')).toBeEnabled();
 });
 
+test('a sheet also limits the length, counted from where cutting starts', async ({ page }) => {
+  await openSample(page);
+  await page.getByLabel('Lebar bahan').fill('21');
+  await page.getByLabel('Jumlah').fill('5');
+  await expect(page.getByLabel('Panjang bahan')).toHaveCount(0);
+  await page.getByLabel('Bahan lembaran').check();
+  const length = page.getByLabel('Panjang bahan');
+  await expect(length).toHaveValue('29.7');
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await length.fill('14');
+  await expect(page.getByText('lebih panjang dari bahan')).toBeVisible();
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+
+  await length.fill('15');
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await connect(page);
+  await button(page, 'Geser ke atas').click();
+  await button(page, 'Mulai potong dari sini').click();
+  await expect(button(page, 'Potong sekarang')).toBeEnabled();
+
+  await length.fill('14');
+  await page.getByLabel('Bahan lembaran').uncheck();
+  await expect(button(page, 'Potong sekarang')).toBeEnabled();
+});
+
+test('help is opened and closed per section', async ({ page }) => {
+  const help = page.getByText('Tepi kanan bahan dihitung dari awal potong', { exact: false });
+  await expect(help).toBeHidden();
+  const toggle = button(page, 'Info Bahan');
+  await toggle.click();
+  await expect(help).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.click();
+  await expect(help).toBeHidden();
+
+  await connect(page);
+  await button(page, 'Info Posisi pisau').click();
+  await expect(page.getByText('Pisau selalu terangkat', { exact: false })).toBeVisible();
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);

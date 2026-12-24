@@ -194,6 +194,17 @@ describe('nothing outside the cutting area is ever encoded', () => {
       ),
     ).toBe('beyond-length');
   });
+  test('past the end of a sheet', () => {
+    const machine = { ...defaults.machine, areaLength: 40 };
+    expect(buildJob(samplePaths, { ...defaults, machine }).problem?.code).toBe('beyond-length');
+    expect(
+      buildJob(samplePaths, { ...defaults, machine: { ...machine, areaLength: 55 } }).problem,
+    ).toBeUndefined();
+  });
+  test('a sheet cannot raise the limit along the roll', () => {
+    const machine = { ...defaults.machine, areaLength: 9000 };
+    expect(codeOf(() => encodeMove([0, 5001], machine))).toBe('beyond-length');
+  });
   test('NaN and infinite coordinates', () => {
     expect(
       codeOf(() =>

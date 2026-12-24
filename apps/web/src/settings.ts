@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS = {
   overcut: 1,
   /** Counted from where cutting starts. */
   materialWidth: RULER_END_MM - RULER_ZERO_MM,
+  /** A sheet has an end, a roll does not. */
+  isSheet: false,
+  materialLength: 297,
   /** Where the blade was on the machine ruler when Origin was set. */
   originRuler: RULER_ZERO_MM,
   controlOn: false,
@@ -92,7 +95,11 @@ export const toJobOptions = (s: Settings, p: Placement, origin: Point): JobOptio
   overcut: s.overcut,
   origin,
   // The head may move beside the material, but cutting must stay on it.
-  machine: { ...toMachine(s), areaWidth: Math.min(reachOf(s), origin[0] + s.materialWidth) },
+  machine: {
+    ...toMachine(s),
+    areaWidth: Math.min(reachOf(s), origin[0] + s.materialWidth),
+    ...(s.isSheet && { areaLength: origin[1] + s.materialLength }),
+  },
   control: s.controlOn ? { speed: s.speed, force: s.force, speedUnit: s.speedUnit } : undefined,
 });
 

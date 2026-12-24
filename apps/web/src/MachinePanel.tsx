@@ -1,6 +1,7 @@
 import type { Point } from '@jinka/core';
 import type { SessionState } from '@jinka/transport';
 import { SelectField } from './fields';
+import { Info } from './Info';
 import type { LengthUnit } from './settings';
 import { formatLength } from './text';
 
@@ -112,6 +113,15 @@ export function MachinePanel(props: MachinePanelProps) {
           Tes huruf F
         </button>
       </div>
+      <Info topic="Posisi pisau">
+        <p>Pisau selalu terangkat saat digeser dari sini.</p>
+        <p>“Mulai potong dari sini” menjadikan posisi pisau sekarang pojok kanan depan bahan.</p>
+        <p>
+          “Saya sudah tekan Origin di mesin” dipakai setelah menekan tombol Origin di panel mesin, supaya
+          posisi di app ikut kembali ke nol.
+        </p>
+        <p>Tes huruf F memotong huruf F berukuran 2 × 3 cm.</p>
+      </Info>
       {details && <p className="details">Info USB: {details}</p>}
     </section>
   );
