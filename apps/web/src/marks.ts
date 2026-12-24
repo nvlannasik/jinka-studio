@@ -1,0 +1,30 @@
+import { type Job, MARK_ARM_MM, marksFor, type Point, type RegisterProblem } from '@jinka/core';
+import { heldLengthOf, type Settings } from './settings';
+import type { DesignObject } from './useDesign';
+import { boxOf } from './useObjectCanvas';
+
+/** In the order of `marksFor`, as seen from the front of the machine. */
+export const MARK_PLACES = ['kanan depan', 'kiri depan', 'kanan belakang'];
+export const marksOn = (s: Settings) => marksFor(s.materialWidth, heldLengthOf(s));
+
+export const REGISTER_PROBLEMS: Record<RegisterProblem, string> = {
+  order: 'Urutan tandanya terbalik. Mulai dari kanan depan, lalu kiri depan, lalu kanan belakang.',
+  scale:
+    'Jarak antar-tanda berbeda lebih dari 10% dari desain. Pastikan ukuran bahan benar dan lembar dicetak dengan skala 100%.',
+  turned: 'Lembar miring lebih dari 10°. Pasang lebih lurus.',
+  skewed: 'Letak ketiga tanda tidak saling cocok, jadi ada yang salah catat.',
+};
+
+/** Whether something would be printed over a mark. */
+export function coversMark(objects: DesignObject[], job: Job, margin: number, marks: Point[]) {
+  const reach = MARK_ARM_MM + 1;
+  return objects.some((object) => {
+    const { x, y, w, h } = boxOf(object, margin);
+    return job.places.some(([dx, dy]) =>
+      marks.some(
+        ([mx, my]) =>
+          mx > x + dx - reach && mx < x + dx + w + reach && my > y + dy - reach && my < y + dy + h + reach,
+      ),
+    );
+  });
+}

@@ -5,10 +5,12 @@ import {
   EncodeError,
   type EncodeOptions,
   encode,
-  frameToolpath,
+  type Job,
   MAX_FEED_MM,
   type Path,
   type Point,
+  RegisterError,
+  register,
   testBox,
   testShape,
   toolpath,
@@ -31,12 +33,16 @@ import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
 import { MachineView } from './MachineView';
+import { coversMark, MARK_PLACES, marksOn, REGISTER_PROBLEMS } from './marks';
 import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
+import { PrintCut } from './PrintCut';
+import { PrintSheet } from './PrintSheet';
 import { type Project, readProject, writeProject } from './project';
 import {
   clampsFor,
   heldLengthOf,
+  isPrintCut,
   loadSettings,
   originOnRuler,
   ROLLER_BEHIND_MM,
@@ -143,7 +149,7 @@ export function App() {
     return () => controller.abort();
   }, [undo, redo]);
 
-  const { materialWidth, isSheet, materialLength, margin, gap, weedBox } = settings;
+  const { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut } = settings;
   const snapshot = useMemo(
     () => async (): Promise<Project> => {
       const used = new Set(objects.map((o) => o.text?.spec.fontId));
@@ -152,11 +158,11 @@ export function App() {
         objects,
         mirror,
         copies,
-        material: { materialWidth, isSheet, materialLength, margin, gap, weedBox },
+        material: { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut },
         fonts: await Promise.all(own.map(async ({ id, name, load }) => ({ id, name, data: await load() }))),
       };
     },
-    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap, weedBox],
+    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut],
   );
   function openProject(project: Project, isRestore = false) {
     design.addFonts(project.fonts.map((f) => ({ ...f, group: 'Unggahan', load: async () => f.data })));
@@ -195,10 +201,38 @@ export function App() {
       clearTimeout(timer);
     };
   }, [isRestored, snapshot]);
+
+  const isPrinted = isPrintCut(settings);
+  const marks = useMemo(() => (isPrintCut(settings) ? marksOn(settings) : []), [settings]);
+  /** Where the blade was above the marks of the sheet that is in the machine now. */
+  const [found, setFound] = useState<Point[]>([]);
+  // Any of these means another sheet, or that the position of the head is counted anew.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason to start again.
+  useEffect(() => setFound([]), [machine.connected, isPrinted, materialWidth, materialLength]);
+  const placed = useMemo(
+    () => (found.length === 3 && marks.length === 3 ? register(marks, found) : null),
+    [found, marks],
+  );
+  const matrix = placed?.matrix;
   const job = useMemo(() => {
     const cut = objects.filter((o) => o.paths.length);
-    return cut.length ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin)) : null;
-  }, [objects, mirror, copies, settings, machine.origin]);
+    return cut.length
+      ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin, matrix))
+      : null;
+  }, [objects, mirror, copies, settings, machine.origin, matrix]);
+  /** What the last print was made of. Any difference means the print no longer matches the cut. */
+  const printable = [objects, mirror, copies, materialWidth, materialLength, margin, gap];
+  const [printedFrom, setPrintedFrom] = useState<unknown[] | null>(null);
+  const isOutdated = isPrinted && printedFrom?.some((value, i) => value !== printable[i]);
+  const [printing, setPrinting] = useState<Job | null>(null);
+  const printProblem = !objects.some((o) => o.image)
+    ? 'Tambahkan gambar dulu. Teks dan SVG tidak ikut dicetak.'
+    : !job || job.problem
+      ? 'Desain belum muat di lembar ini.'
+      : coversMark(objects, job, margin, marks)
+        ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
+        : undefined;
+
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
   /** The middle of the material, and its other edge with the same margin. */
   const snapLines = useMemo(() => {
@@ -226,6 +260,7 @@ export function App() {
   };
   const heldLength = heldLengthOf(settings);
   const ready = job && !job.problem;
+  const canCut = ready && machine.connected && !machine.moving && (!isPrinted || placed);
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
   const reach = reachOf(settings);
@@ -273,6 +308,33 @@ export function App() {
           : 'Susunan paling hemat dipakai.',
       );
     else say('Tidak muat di bahan ini. Kecilkan objek atau jarak dari tepi bahan.', true);
+  }
+
+  function recordMark() {
+    const next = [...found, machine.head];
+    if (next.length < 3) {
+      setFound(next);
+      return say(`Tanda ${next.length} dicatat. Lanjut ke tanda ${MARK_PLACES[next.length]}.`);
+    }
+    try {
+      const { matrix, scale, degrees } = register(marks, next);
+      setFound(next);
+      // Only where the head waits, and where the sheet is drawn. The cut follows the marks.
+      session.setOrigin([Math.max(0, matrix[4]), Math.max(0, matrix[5])]);
+      say(
+        `Letak cetakan ditemukan: ukuran ${format(scale * 100)}%, miring ${format(Math.abs(degrees))}°. Cek dulu dengan Keliling desain.`,
+      );
+    } catch (e) {
+      if (!(e instanceof RegisterError)) throw e;
+      setFound([]);
+      say(`${REGISTER_PROBLEMS[e.code]} Catat lagi dari tanda pertama.`, true);
+    }
+  }
+  /** Close to the next mark, as if the sheet lies straight. The rest is up to the user. */
+  function goToMark() {
+    const [from, first, to] = [found[0], marks[0], marks[found.length]];
+    if (from && first && to)
+      session.jog([from[0] + to[0] - first[0], from[1] + to[1] - first[1]], toMachine(settings));
   }
 
   async function connect() {
@@ -498,6 +560,7 @@ export function App() {
               materialLength={settings.isSheet ? settings.materialLength : null}
               frontView={settings.frontView}
               mirror={mirror}
+              marks={marks}
             />
           )}
           <fieldset className="segments views">
@@ -543,6 +606,7 @@ export function App() {
             onResync={() => {
               session.resync();
               setCutLength(0);
+              setFound([]);
               say('Posisi di app disamakan dengan Origin mesin.');
             }}
             onTest={() => sendTest([testShape()])}
@@ -589,6 +653,15 @@ export function App() {
             connected={machine.connected}
             clamps={clamps}
             onArrange={arrange}
+          />
+          <PrintCut
+            settings={settings}
+            onSettings={changeSettings}
+            problem={printProblem}
+            onPrint={() => {
+              setPrintedFrom(printable);
+              setPrinting(job);
+            }}
           />
         </div>
         <footer>
@@ -642,6 +715,40 @@ export function App() {
               {text}
             </p>
           ))}
+          {isOutdated && (
+            <p className="problem">
+              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.
+            </p>
+          )}
+          {isPrinted && machine.connected && !machine.busy && (
+            <div className="note marks">
+              {placed ? (
+                <p>Letak cetakan sudah diketahui.</p>
+              ) : (
+                <p>
+                  Tanda {found.length + 1} dari 3: geser pisau tepat di atas tanda silang{' '}
+                  <strong>{MARK_PLACES[found.length]}</strong>, lalu catat.
+                </p>
+              )}
+              <div className="pair">
+                {!placed && (
+                  <button type="button" disabled={machine.moving} onClick={recordMark}>
+                    Catat tanda {found.length + 1}
+                  </button>
+                )}
+                {!placed && found.length > 0 && (
+                  <button type="button" disabled={machine.moving} onClick={goToMark}>
+                    Geser ke tanda {found.length + 1}
+                  </button>
+                )}
+                {found.length > 0 && (
+                  <button type="button" onClick={() => setFound([])}>
+                    {placed ? 'Lembar baru' : 'Ulangi'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {machine.busy ? (
             <>
               <progress max={1} value={progress} aria-label="Data terkirim" />
@@ -658,8 +765,8 @@ export function App() {
               <button
                 type="button"
                 className="cut"
-                disabled={!ready || !machine.connected || machine.moving}
-                onClick={() => ready && send(job.commands, sent, job.feedLength)}
+                disabled={!canCut}
+                onClick={() => canCut && send(job.commands, sent, isPrinted ? 0 : job.feedLength)}
               >
                 Potong sekarang
               </button>
@@ -671,11 +778,11 @@ export function App() {
               <div className="pair">
                 <button
                   type="button"
-                  disabled={!ready || !machine.connected || machine.moving}
+                  disabled={!canCut}
                   onClick={() =>
                     job &&
                     sendShapes(
-                      [frameToolpath(job.paths)],
+                      [job.frame],
                       'Pisau mengelilingi batas desain, lalu kembali ke awal potong.',
                       true,
                     )
@@ -695,6 +802,18 @@ export function App() {
           )}
         </footer>
       </aside>
+      {printing && (
+        <PrintSheet
+          objects={objects}
+          job={printing}
+          mirror={mirror}
+          margin={margin}
+          width={materialWidth}
+          length={materialLength}
+          marks={marks}
+          onDone={() => setPrinting(null)}
+        />
+      )}
     </div>
   );
 }

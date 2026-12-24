@@ -1,4 +1,4 @@
-import { bounds, dist, type Job, type Point } from '@jinka/core';
+import { bounds, dist, type Job, MARK_ARM_MM, type Point } from '@jinka/core';
 import { memo } from 'react';
 import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
@@ -19,6 +19,8 @@ interface PreviewProps extends ObjectViewProps {
   head: Point | null;
   frontView: boolean;
   mirror: boolean;
+  /** To be printed on the sheet, in mm from its right front corner. */
+  marks: Point[];
 }
 
 const RULER = 28;
@@ -137,8 +139,9 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     );
   }
 
-  for (const object of p.objects) drawPicture(object);
-  function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject) {
+  for (const object of p.objects)
+    for (const place of p.job?.places ?? [[0, 0]]) drawPicture(object, place as Point);
+  function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject, [dx, dy]: Point) {
     const picture = image && pictureOf(image.data);
     if (!picture) return;
     const scale = image.scale / picture.density;
@@ -146,7 +149,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.save();
     g.globalAlpha = 0.45;
     // Turned around the middle of the object, in the same order as the cut lines: mirrored first.
-    g.translate(toX(p.origin[0] + b.x + b.w / 2), toY(p.origin[1] + b.y + b.h / 2));
+    g.translate(toX(p.origin[0] + b.x + dx + b.w / 2), toY(p.origin[1] + b.y + dy + b.h / 2));
     g.rotate(((rotate + (p.frontView ? 0 : 180)) * Math.PI) / 180);
     g.scale(((p.mirror ? -1 : 1) * s * width) / box.w, (s * height) / box.h);
     g.translate(-box.x - box.w / 2, -box.y - box.h / 2);
@@ -217,6 +220,17 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.lineJoin = 'round';
     for (const path of p.job.paths) stroke(g, path, at);
   }
+
+  g.strokeStyle = color('--ink');
+  g.lineWidth = 1;
+  g.beginPath();
+  for (const mark of p.marks) {
+    const [x, y] = [toX(p.origin[0] + mark[0]), toY(p.origin[1] + mark[1])];
+    const arm = MARK_ARM_MM * s;
+    line(x - arm, y, x + arm, y);
+    line(x, y - arm, x, y + arm);
+  }
+  g.stroke();
 
   g.strokeStyle = color('--focus');
   g.lineWidth = 1;

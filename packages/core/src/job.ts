@@ -1,6 +1,6 @@
 import { applyMatrix, bounds, dist, type Matrix, type Path, type Point } from './geometry';
 import { type Command, EncodeError, type EncodeOptions, encode } from './hpgl';
-import { type LayoutItem, type LayoutOptions, layout } from './layout';
+import { copyPlaces, type LayoutItem, type LayoutOptions, layout } from './layout';
 import { toolpath } from './toolpath';
 
 export interface JobOptions extends LayoutOptions, Omit<EncodeOptions, 'penUp'> {
@@ -28,6 +28,8 @@ export interface Job {
   shapeCount: number;
   /** Around the design as it lies in the machine, to check its place with the blade up. */
   frame: Point[];
+  /** How far each copy lies from the first. */
+  places: Point[];
 }
 
 export function buildJob(design: LayoutItem[], o: JobOptions): Job {
@@ -63,6 +65,7 @@ export function buildJob(design: LayoutItem[], o: JobOptions): Job {
     travelLength,
     feedLength: o.sheet ? box.y + box.h : feedLength,
     shapeCount: toolpaths.length,
+    places: copyPlaces(design, o, width),
     frame: inMachine([{ closed: true, pts: frameToolpath(paths) }])[0]!.pts,
   };
   try {

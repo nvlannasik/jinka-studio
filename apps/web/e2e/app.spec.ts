@@ -982,6 +982,160 @@ test('a measured test box corrects the size of what is cut', async ({ page }) =>
   expect(Math.abs(along - 150 * 40.268)).toBeLessThanOrEqual(21);
 });
 
+/** An L, so that a wrong turn or mirror shows. */
+async function openPrintable(page: Page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 400;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#0c0';
+    g.fillRect(40, 40, 80, 320);
+    g.fillRect(40, 280, 240, 80);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page
+    .getByTestId('file')
+    .setInputFiles({ name: 'L.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') });
+  await page.getByLabel('Garis tepi').fill('0');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await page.getByLabel('Cetak gambar dulu').check();
+}
+
+test('a sheet is printed at real size, exactly where it will be cut', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await openPrintable(page);
+  await expect(page.getByLabel('Jarak dari tepi bahan')).toHaveValue('1.2');
+  await page.getByRole('radio', { name: '90°' }).check();
+  await page.getByLabel('Cermin seluruh desain').check();
+  await page.getByLabel('Dari tepi kanan').fill('4');
+  await page.getByLabel('Dari tepi depan').fill('7');
+  await page.getByLabel('Overcut').fill('0');
+  await page.getByLabel('Offset pisau').fill('0');
+  // The L is one closed line. Its center of gravity tells place, turn and mirror at once.
+  const outline = [...(await plt(page)).matchAll(/P[UD](\d+),(\d+)/g)]
+    .slice(1, -1)
+    .map((m) => [210 - Number(m[2]) / 40, 297 - Number(m[1]) / 40] as const);
+  let [area, cx, cy] = [0, 0, 0];
+  outline.forEach(([x, y], i) => {
+    const [nx, ny] = outline[(i + 1) % outline.length]!;
+    const cross = x * ny - nx * y;
+    area += cross;
+    cx += (x + nx) * cross;
+    cy += (y + ny) * cross;
+  });
+
+  await button(page, 'Cetak lembar').click();
+  await expect(page.locator('body[data-printed]')).toBeAttached();
+  await expect(page.locator('.print-sheet .mark')).toHaveCount(3);
+  await page.emulateMedia({ media: 'print' });
+  // Only 100 x 100 mm around the L, enlarged: at real size a pixel of the screen is 0.26 mm.
+  const sheet = page.locator('.print-sheet svg');
+  const real = await sheet.evaluate((svg) => {
+    const before = ['width', 'height', 'viewBox'].map((name) => [name, svg.getAttribute(name)!] as const);
+    for (const [name, value] of [
+      ['width', '800'],
+      ['height', '800'],
+      ['viewBox', '80 137 100 100'],
+    ] as const)
+      svg.setAttribute(name, value);
+    return before;
+  });
+  await page.setViewportSize({ width: 800, height: 800 });
+  const shot = (await page.screenshot()).toString('base64');
+  const [x, y] = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const g = canvas.getContext('2d')!;
+    g.drawImage(image, 0, 0);
+    const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+    let [n, sx, sy] = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 1]! > data[i]! + 100) {
+        n++;
+        sx += ((i / 4) % canvas.width) + 0.5;
+        sy += Math.floor(i / 4 / canvas.width) + 0.5;
+      }
+    return [sx / n, sy / n];
+  }, shot);
+  expect(Math.abs(80 + x! / 8 - cx / (3 * area))).toBeLessThan(0.05);
+  expect(Math.abs(137 + y! / 8 - cy / (3 * area))).toBeLessThan(0.05);
+
+  await sheet.evaluate((svg, all) => {
+    for (const [name, value] of all) svg.setAttribute(name, value);
+  }, real);
+  const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
+  const box = /MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/.exec(pdf)!;
+  expect(Math.abs(Number(box[1]) - (210 / 25.4) * 72)).toBeLessThan(1);
+  expect(Math.abs(Number(box[2]) - (297 / 25.4) * 72)).toBeLessThan(1);
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.print-sheet')).toHaveCount(0);
+  await expect(page.getByText('berubah sejak terakhir dicetak')).toBeHidden();
+  await page.getByLabel('Dari tepi depan').fill('8');
+  await expect(page.getByText('berubah sejak terakhir dicetak')).toBeVisible();
+});
+
+test('a printed sheet is cut after its three marks are recorded', async ({ page }) => {
+  await openPrintable(page);
+  const straight = await plt(page);
+  await disablePacing(page);
+  await connect(page);
+  const cut = button(page, 'Potong sekarang');
+  await expect(cut).toBeDisabled();
+  await page.getByLabel('Langkah geser').selectOption('1 cm');
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Geser ke atas').click();
+  await button(page, 'Catat tanda 1').click();
+  await expect(cut).toBeDisabled();
+  await button(page, 'Geser ke tanda 2').click();
+  await expect(page.getByText('21,4 × 1 cm')).toBeVisible();
+  await button(page, 'Catat tanda 2').click();
+  await button(page, 'Geser ke tanda 3').click();
+  await expect(page.getByText('2 × 27,1 cm')).toBeVisible();
+  await button(page, 'Catat tanda 3').click();
+  await expect(page.getByRole('status')).toContainText('ukuran 100%, miring 0°');
+  const before = (await received(page)).length;
+  await cut.click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  // The mark is 8 mm from the corner, so the sheet starts 12 mm to the left and 2 mm further.
+  const moved = straight.replace('IN;', '').replace(/(P[UD])(\d+),(\d+);/g, (_, pen, along, across) => {
+    return `${pen}${Number(along) + 80},${Number(across) + 480};`;
+  });
+  expect((await received(page)).slice(before)).toBe(moved);
+  await expect(button(page, 'Lanjut di sisa bahan')).toHaveCount(0);
+  await button(page, 'Lembar baru').click();
+  await expect(cut).toBeDisabled();
+});
+
+test('marks that cannot be right are refused', async ({ page }) => {
+  await openPrintable(page);
+  await connect(page);
+  for (const n of [1, 2, 3]) await button(page, `Catat tanda ${n}`).click();
+  await expect(page.getByRole('status')).toContainText('berbeda lebih dari 10%');
+  await expect(button(page, 'Catat tanda 1')).toBeVisible();
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+});
+
+test('nothing is printed over the marks, and rolls cannot be printed', async ({ page }) => {
+  await openPrintable(page);
+  await expect(button(page, 'Cetak lembar')).toBeEnabled();
+  await page.getByLabel('Jarak dari tepi bahan').fill('0.5');
+  await expect(page.getByText('menutupi tanda cetak')).toBeVisible();
+  await expect(button(page, 'Cetak lembar')).toBeDisabled();
+  await page.getByLabel('Ukuran bahan').selectOption('Gulungan selebar mesin');
+  await expect(page.getByLabel('Cetak gambar dulu')).toBeDisabled();
+  await expect(button(page, 'Cetak lembar')).toHaveCount(0);
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);

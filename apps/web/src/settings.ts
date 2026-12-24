@@ -1,4 +1,4 @@
-import { type JobOptions, type Machine, type Point, suggestClamps } from '@jinka/core';
+import { type JobOptions, type Machine, type Matrix, type Point, suggestClamps } from '@jinka/core';
 import type { Pacing } from '@jinka/transport';
 
 export type LengthUnit = 'mm' | 'cm';
@@ -57,6 +57,8 @@ export const DEFAULT_SETTINGS = {
   /** What was last used for the other kinds. */
   presets: {} as Partial<Record<Kind, Preset>>,
   weedBox: false,
+  /** Print first, then cut around the print. */
+  printCut: false,
   gap: 3,
   margin: 5,
   offset: 0.25,
@@ -145,10 +147,14 @@ export const heldLengthOf = (s: Settings) => s.materialLength - ROLLER_BEHIND_MM
 /** Room for objects between the margins, for `pack`. */
 export const roomToPack = (s: Settings, origin: Point) => ({
   gap: s.gap,
-  width: Math.min(s.materialWidth, reachOf(s) - origin[0]) - 2 * s.margin,
+  width: (isPrintCut(s) ? s.materialWidth : Math.min(s.materialWidth, reachOf(s) - origin[0])) - 2 * s.margin,
   /** The blade offset and the weeding box come on top of the objects. */
   length: heldLengthOf(s) - s.margin - Math.max(s.margin, s.offset + (s.weedBox ? s.gap : 0)),
 });
+
+/** Only on sheets. With the other feed axis the encoder turns the design around, away from its print. */
+export const canPrintCut = (s: Settings) => s.isSheet && s.feedAxis === 'x';
+export const isPrintCut = (s: Settings) => s.printCut && canPrintCut(s);
 
 /** The machine origin on the ruler of the machine. */
 export const originOnRuler = (s: Settings) => Math.max(RULER_ZERO_MM, s.originRuler);
@@ -174,6 +180,8 @@ export const toJobOptions = (
   s: Settings,
   { mirror, copies }: Pick<JobOptions, 'mirror' | 'copies'>,
   origin: Point,
+  /** How the printed sheet lies in the machine, once that is known. */
+  matrix?: Matrix,
 ): JobOptions => ({
   mirror,
   copies,
@@ -183,12 +191,16 @@ export const toJobOptions = (
   overcut: s.overcut,
   weedBox: s.weedBox,
   origin,
-  // The head may move beside the material, but cutting must stay on it.
-  machine: {
-    ...toMachine(s),
-    areaWidth: Math.min(reachOf(s), origin[0] + s.materialWidth),
-    ...(s.isSheet && { areaLength: origin[1] + s.materialLength }),
-  },
+  ...(isPrintCut(s)
+    ? { machine: toMachine(s), sheet: { width: s.materialWidth, length: s.materialLength, matrix } }
+    : {
+        // The head may move beside the material, but cutting must stay on it.
+        machine: {
+          ...toMachine(s),
+          areaWidth: Math.min(reachOf(s), origin[0] + s.materialWidth),
+          ...(s.isSheet && { areaLength: origin[1] + s.materialLength }),
+        },
+      }),
   control: s.controlOn ? { speed: s.speed, force: s.force, speedUnit: s.speedUnit } : undefined,
 });
 

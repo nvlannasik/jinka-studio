@@ -32,7 +32,7 @@ const Arrow = ({ turn }: { turn: number }) => (
   </svg>
 );
 
-const STEPS = [0.5, 1, 10, 50];
+const STEPS = [0.1, 0.5, 1, 10, 50];
 
 /** Everything that moves the machine without cutting the design. */
 export function MachinePanel(props: MachinePanelProps) {

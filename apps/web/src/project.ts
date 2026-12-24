@@ -6,7 +6,7 @@ import type { Content, DesignObject, ImageSpec, TextSpec } from './useDesign';
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
 export type Material = Pick<
   Settings,
-  'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap' | 'weedBox'
+  'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap' | 'weedBox' | 'printCut'
 >;
 export interface Project extends Content {
   material: Material;
@@ -60,6 +60,7 @@ export function parseProject(raw: unknown): Project {
       gap: number(m.gap, 0, 500),
       // Not in projects from before this existed.
       weedBox: boolean(m.weedBox ?? false),
+      printCut: boolean(m.printCut ?? false),
     },
     fonts,
   };

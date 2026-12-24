@@ -528,6 +528,9 @@ footer {
   gap: 10px;
   min-width: 0;
 }
+.marks .pair {
+  margin-top: 8px;
+}
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -601,5 +604,29 @@ fieldset:disabled :disabled {
   aside {
     border-left: 0;
     border-top: 1px solid var(--line);
+  }
+}
+
+.print-sheet {
+  display: none;
+}
+@media print {
+  #root {
+    display: none;
+  }
+  html,
+  body {
+    height: auto;
+    margin: 0;
+    background: #fff;
+  }
+  .print-sheet {
+    display: block;
+    /* A page is not a whole number of pixels, and anything that sticks out makes a second one. */
+    overflow: hidden;
+    break-after: avoid;
+  }
+  .print-sheet svg {
+    display: block;
   }
 }

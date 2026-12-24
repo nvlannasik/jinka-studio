@@ -96,6 +96,8 @@ describe('sending a job', () => {
     session.advanceOrigin(62.5);
     expect(session.state).toMatchObject({ origin: [30, 102.5], head: [30, 40] });
     expect(link.received).toBe(before);
+    session.setOrigin([5, 6]);
+    expect(session.state).toMatchObject({ origin: [5, 6], head: [30, 40] });
   });
 
   test('refuses a second job while one is running', async () => {

@@ -76,6 +76,14 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - "Lanjut di sisa bahan" hanya memindahkan awal potong di app (`advanceOrigin`) dan memendekkan panjang lembaran. Tidak ada yang dikirim ke mesin.
 - Setelan pisau dan catatan angka panel diingat per jenis bahan (`changeKind`). App tidak menyarankan angka, karena harus berasal dari tes potong.
 
+## Cetak lalu potong (Fase 4)
+- `PrintSheet` mencetak objek gambar dan 3 tanda silang lewat dialog cetak browser, dengan ukuran halaman dari ukuran bahan. Gambarnya memakai piksel yang sama dengan yang di-trace, jadi cetakan dan garis potong berasal dari sumber yang sama.
+- `marksFor` menaruh tanda 8 mm dari tepi, di bagian lembar yang masih terjepit. Mode ini menaikkan margin menjadi minimal 12 mm supaya desain tidak menutupi tanda.
+- Pemakai menggeser pisau ke tiap tanda dan mencatatnya. `register` menghitung matriks affine dari lembar ke mesin, dan menolak urutan terbalik, skala meleset lebih dari 10%, miring lebih dari 10 derajat, atau sudut antar-tanda yang meleset lebih dari 1 derajat.
+- `buildJob` menata desain pada lembar (`sheet`), lalu mengubah garisnya dengan matriks itu sebelum kompensasi pisau. Awal potong hanya menentukan tempat kepala menunggu.
+- Catatan tanda dihapus saat koneksi putus, Origin ditekan, atau ukuran bahan berubah. Memotong diblokir sampai ketiga tanda dicatat.
+- Hanya untuk `feedAxis` X, karena pada sumbu Y encoder membalik arah desain.
+
 ## Kalibrasi ukuran
 "Tes kotak 15 cm" (`testBox`) dipotong lalu diukur. `calibrate` menghitung unit per mm yang baru untuk tiap sumbu. Ukuran yang meleset lebih dari 1 cm ditolak, karena kemungkinan besar salah baca.
 
