@@ -22,7 +22,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
-- Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm).
+- Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm). Pakai "Tes kotak 15 cm" dan Kalibrasi ukuran di app, lalu catat angkanya di sini.
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.

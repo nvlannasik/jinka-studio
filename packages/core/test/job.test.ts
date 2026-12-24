@@ -3,6 +3,7 @@ import {
   bounds,
   buildJob,
   type Command,
+  calibrate,
   EncodeError,
   encode,
   encodeMove,
@@ -12,6 +13,7 @@ import {
   type Path,
   type Point,
   type Rotation,
+  testBox,
   testShape,
   toolpath,
 } from '../src';
@@ -343,5 +345,21 @@ describe('weeding box', () => {
   test('does not hide that the design itself is too large', () => {
     const small = { ...lined, machine: { ...defaults.machine, areaWidth: 60 } };
     expect(build(samplePaths, small).problem?.code).toBe('beyond-width');
+  });
+});
+
+describe('calibration', () => {
+  test('the test box is 15 cm, with a letter F inside to tell its directions', () => {
+    const [f, square] = testBox();
+    expect(bounds([square!])).toEqual({ x: 5, y: 5, w: 150, h: 150 });
+    const { x, y, w, h } = bounds([f!]);
+    expect([w, h]).toEqual([20, 30]);
+    expect(Math.min(x, y)).toBeGreaterThan(5);
+  });
+  test('a machine with other steps cuts the right size afterwards', () => {
+    // 39.45 steps per mm, while 40 are sent for each mm.
+    const measured = (150 * 40) / 39.45;
+    expect(calibrate(40, 150, measured)).toBeCloseTo(39.45, 3);
+    expect(calibrate(40, 150, 150)).toBe(40);
   });
 });

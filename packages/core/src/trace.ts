@@ -45,26 +45,22 @@ function cornerColor({ data, width, height }: Pixels): number[] {
 
 /** Takes out grain of single pixels, which would become thousands of tiny notches. */
 export function smoothField({ values, width, height }: Field): Field {
-  const pass = (
-    from: Float32Array,
-    step: number,
-    isFirst: (i: number) => boolean,
-    isLast: (i: number) => boolean,
-  ) => from.map((v, i) => (from[isFirst(i) ? i : i - step]! + 2 * v + from[isLast(i) ? i : i + step]!) / 4);
   let smooth = values;
   for (let round = 0; round < 2; round++) {
-    smooth = pass(
-      smooth,
-      1,
-      (i) => i % width === 0,
-      (i) => i % width === width - 1,
-    );
-    smooth = pass(
-      smooth,
-      width,
-      (i) => i < width,
-      (i) => i >= smooth.length - width,
-    );
+    const across = new Float32Array(smooth.length);
+    for (let y = 0; y < height; y++) {
+      const row = y * width;
+      for (let x = 0; x < width; x++) {
+        const [before, after] = [x ? x - 1 : 0, x < width - 1 ? x + 1 : x];
+        across[row + x] = (smooth[row + before]! + 2 * smooth[row + x]! + smooth[row + after]!) / 4;
+      }
+    }
+    smooth = new Float32Array(across.length);
+    for (let y = 0; y < height; y++) {
+      const [before, row, after] = [y ? y - 1 : 0, y, y < height - 1 ? y + 1 : y].map((r) => r * width);
+      for (let x = 0; x < width; x++)
+        smooth[row! + x] = (across[before! + x]! + 2 * across[row! + x]! + across[after! + x]!) / 4;
+    }
   }
   return { values: smooth, width, height };
 }

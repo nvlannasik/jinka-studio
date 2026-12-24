@@ -7,10 +7,13 @@ import {
   encode,
   frameToolpath,
   MAX_FEED_MM,
+  type Path,
   type Point,
+  testBox,
   testShape,
   toolpath,
   toPlt,
+  toSvg,
 } from '@jinka/core';
 import {
   MachineSession,
@@ -343,20 +346,25 @@ export function App() {
     say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
-  function sendShape(shape: Point[], done: string, penUp = false) {
+  function sendShapes(shapes: Point[][], done: string, penUp = false) {
     const options: EncodeOptions = { ...toJobOptions(settings, design, machine.origin), penUp };
     try {
-      send(encode([shape], options), done);
+      send(encode(shapes, options), done);
     } catch (e) {
       if (!(e instanceof EncodeError)) throw e;
       say(explainProblem(e, unit, limits), true);
     }
   }
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
+  const sendTest = (shapes: Path[]) =>
+    sendShapes(
+      shapes.map((shape) => toolpath(shape, settings.offset, settings.overcut)),
+      sent,
+    );
 
-  function download(content: BlobPart, type: string, extension: string) {
+  function download(content: BlobPart, type: string, extension: string, object = objects[0]) {
     const url = URL.createObjectURL(new Blob([content], { type }));
-    const name = (objects[0] ? nameOf(objects[0]) : 'desain')
+    const name = (object ? nameOf(object) : 'desain')
       .replace(/\.(svg|png|jpe?g|webp|gif|bmp)$/i, '')
       .replace(/[^\p{L}\p{N} _-]/gu, '');
     Object.assign(document.createElement('a'), {
@@ -537,7 +545,8 @@ export function App() {
               setCutLength(0);
               say('Posisi di app disamakan dengan Origin mesin.');
             }}
-            onTest={() => sendShape(toolpath(testShape(), settings.offset, settings.overcut), sent)}
+            onTest={() => sendTest([testShape()])}
+            onTestBox={() => sendTest(testBox())}
           />
         )}
       </main>
@@ -550,6 +559,16 @@ export function App() {
               key={selected.id}
               id={selected.id}
               spec={selected.image}
+              onSaveSvg={() => {
+                if (!selected.paths.length) return say('Belum ada garis potong untuk disimpan.', true);
+                download(
+                  toSvg(selected.paths, selected.width / selected.box.w),
+                  'image/svg+xml',
+                  'svg',
+                  selected,
+                );
+                say('Garis potong gambar ini disimpan sebagai SVG.');
+              }}
               design={design}
               unit={unit}
             />
@@ -655,8 +674,8 @@ export function App() {
                   disabled={!ready || !machine.connected || machine.moving}
                   onClick={() =>
                     job &&
-                    sendShape(
-                      frameToolpath(job.paths),
+                    sendShapes(
+                      [frameToolpath(job.paths)],
                       'Pisau mengelilingi batas desain, lalu kembali ke awal potong.',
                       true,
                     )

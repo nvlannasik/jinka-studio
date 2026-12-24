@@ -16,6 +16,7 @@ interface MachinePanelProps {
   onSetOrigin: () => void;
   onResync: () => void;
   onTest: () => void;
+  onTestBox: () => void;
 }
 
 const Arrow = ({ turn }: { turn: number }) => (
@@ -35,7 +36,8 @@ const STEPS = [0.5, 1, 10, 50];
 
 /** Everything that moves the machine without cutting the design. */
 export function MachinePanel(props: MachinePanelProps) {
-  const { state, details, unit, step, onStep, frontView, onJog, onSetOrigin, onResync, onTest } = props;
+  const { state, details, unit, step, onStep, frontView, onJog, onSetOrigin, onResync, onTest, onTestBox } =
+    props;
   const { head, origin, busy, moving } = state;
   const length = (mm: number) => formatLength(mm, unit);
   // From the front, left and up move away from zero.
@@ -112,6 +114,9 @@ export function MachinePanel(props: MachinePanelProps) {
         <button type="button" className="cuts" disabled={busy || moving} onClick={onTest}>
           Tes huruf F
         </button>
+        <button type="button" className="cuts" disabled={busy || moving} onClick={onTestBox}>
+          Tes kotak 15 cm
+        </button>
       </div>
       <Info topic="Posisi pisau">
         <p>Pisau selalu terangkat saat digeser dari sini.</p>
@@ -121,6 +126,10 @@ export function MachinePanel(props: MachinePanelProps) {
           posisi di app ikut kembali ke nol.
         </p>
         <p>Tes huruf F memotong huruf F berukuran 2 × 3 cm.</p>
+        <p>
+          Tes kotak memotong kotak 15 × 15 cm untuk diukur dengan penggaris. Isi hasilnya di Pengaturan mesin,
+          bagian Kalibrasi ukuran.
+        </p>
       </Info>
       {details && <p className="details">Info USB: {details}</p>}
     </section>

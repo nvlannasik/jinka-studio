@@ -61,7 +61,9 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 
 ## Gambar (Fase 2)
 - `core/trace.ts`: `imageField` (transparansi, gelap, atau beda dari warna latar), `smoothField`, `traceField` (marching squares), lalu `finishTrace` (skala ke mm, buang bintik, isi lubang, garis tepi dengan Clipper2). Semuanya fungsi murni.
-- `apps/web/src/pictures.ts` membaca berkas gambar di browser dan mengecilkannya sampai sisi terpanjang 1200 piksel. Gambar kecil diperbesar paling banyak 4 kali.
+- `apps/web/src/pictures.ts` membaca berkas gambar di browser dan mengecilkannya sampai sisi terpanjang 2400 piksel. Gambar kecil diperbesar sampai 1200 piksel, paling banyak 4 kali. `ImageSpec.scale` selalu dihitung terhadap 1200 piksel, supaya proyek lama tetap berukuran sama.
+- Ketelitian terukur dengan kotak miring 60 mm dan lubang 20 mm di gambar 100 mm: tepi dan lubang meleset kurang dari 0,02 mm, sudut tajam membulat 0,04 mm (2400 piksel) atau 0,07 mm (1200 piksel).
+- `toSvg` di `core` menyimpan garis hasil trace sebagai SVG dalam mm.
 - Berkas aslinya disimpan di objek dan di proyek `.jinka`, jadi setelan trace selalu bisa diubah lagi.
 - Jarak garis tepi dalam mm asli. Mengubah ukuran objek mengubah skala gambar, bukan jarak garis tepinya.
 - Garis tepi dibuat dari paling banyak 8000 titik, karena Clipper2 menjadi sangat lambat di atas itu. Untuk foto berbintik, bentuknya disederhanakan dulu.
@@ -73,6 +75,9 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Kotak weeding ditambahkan di `buildJob` dan dipotong terakhir. Jaraknya sama dengan jarak antar-stiker, tetapi mendekat kalau tidak ada ruang di bahan.
 - "Lanjut di sisa bahan" hanya memindahkan awal potong di app (`advanceOrigin`) dan memendekkan panjang lembaran. Tidak ada yang dikirim ke mesin.
 - Setelan pisau dan catatan angka panel diingat per jenis bahan (`changeKind`). App tidak menyarankan angka, karena harus berasal dari tes potong.
+
+## Kalibrasi ukuran
+"Tes kotak 15 cm" (`testBox`) dipotong lalu diukur. `calibrate` menghitung unit per mm yang baru untuk tiap sumbu. Ukuran yang meleset lebih dari 1 cm ditolak, karena kemungkinan besar salah baca.
 
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font

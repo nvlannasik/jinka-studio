@@ -141,6 +141,7 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
   function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject) {
     const picture = image && pictureOf(image.data);
     if (!picture) return;
+    const scale = image.scale / picture.density;
     const b = boxOf({ box, width, height, rotate, ...object }, p.margin);
     g.save();
     g.globalAlpha = 0.45;
@@ -149,13 +150,17 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
     g.rotate(((rotate + (p.frontView ? 0 : 180)) * Math.PI) / 180);
     g.scale(((p.mirror ? -1 : 1) * s * width) / box.w, (s * height) / box.h);
     g.translate(-box.x - box.w / 2, -box.y - box.h / 2);
+    // The background of an image would cover other objects.
+    g.beginPath();
+    g.rect(box.x, box.y, box.w, box.h);
+    g.clip();
     // The lines count from the middle of the first pixel.
     g.drawImage(
-      picture,
-      -image.scale / 2,
-      -image.scale / 2,
-      picture.width * image.scale,
-      picture.height * image.scale,
+      picture.canvas,
+      -scale / 2,
+      -scale / 2,
+      picture.canvas.width * scale,
+      picture.canvas.height * scale,
     );
     g.restore();
   }

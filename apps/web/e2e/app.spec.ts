@@ -742,6 +742,88 @@ test('the image lies under its cut lines, however it is turned or mirrored', asy
   }
 });
 
+test('a traced image can be saved as an SVG of the same size and shape', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles(await discPng(page, null, '#08f'));
+  await page.getByLabel('Isi lubang').uncheck();
+  await page.getByLabel('Lebar', { exact: true }).fill('8');
+  await expect.poll(async () => cuts(await plt(page))).toBe(2);
+  const before = await plt(page);
+  const download = page.waitForEvent('download');
+  await button(page, 'Unduh sebagai SVG').click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('logo.svg');
+  await button(page, 'Baru').click();
+  await page.getByTestId('file').setInputFiles({
+    name: 'logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: readFileSync(await saved.path()),
+  });
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('8');
+  const after = await plt(page);
+  expect(cuts(after)).toBe(2);
+  const reach = (text: string) =>
+    [1, 2].map((i) => Math.max(...[...text.matchAll(/PD(\d+),(\d+)/g)].map((m) => Number(m[i]))));
+  reach(after).forEach((units, i) => {
+    expect(Math.abs(units - reach(before)[i]!)).toBeLessThanOrEqual(3);
+  });
+});
+
+test('corners of a large image stay sharp, and a small image gets a warning', async ({ page }) => {
+  const square = (pixels: number) =>
+    page.evaluate((n) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = n;
+      const g = canvas.getContext('2d')!;
+      g.translate(n / 2, n / 2);
+      g.rotate(0.35);
+      g.fillRect(-n / 4, -n / 4, n / 2, n / 2);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    }, pixels);
+  const add = async (pixels: number) =>
+    page.getByTestId('file').setInputFiles({
+      name: 'kotak.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(await square(pixels), 'base64'),
+    });
+  const warning = page.getByText('terlalu kecil untuk ukuran potongnya');
+  await add(2400);
+  await page.getByLabel('Garis tepi').fill('0');
+  // The corners of a square of 50 mm, turned: 50 x (cos + sin) = 64.11 mm from side to side.
+  const download = page.waitForEvent('download');
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('6.41');
+  await button(page, 'Unduh sebagai SVG').click();
+  const svg = readFileSync(await (await download).path(), 'utf8');
+  const xs = [...svg.matchAll(/[ML](\S+) /g)].map((m) => Number(m[1]));
+  expect(Math.max(...xs)).toBeGreaterThan(63.95);
+  await expect(warning).toBeHidden();
+  await button(page, 'Baru').click();
+  await add(200);
+  await expect(warning).toBeVisible();
+  await page.getByLabel('Lebar', { exact: true }).fill('3');
+  await expect(warning).toBeHidden();
+});
+
+test('the background of an image does not cover other objects', async ({ page }) => {
+  const image = await discPng(page, '#fff', '#00f');
+  for (const count of [1, 2]) {
+    await page.getByTestId('file').setInputFiles(image);
+    await expect(page.locator('.objects li')).toHaveCount(count);
+  }
+  /** How much of the blue has another shade than most of it. */
+  const washedOut = () =>
+    page.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      const shades = new Map<number, number>();
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+        if (r === g && b > r + 40) shades.set(r, (shades.get(r) ?? 0) + 1);
+      }
+      const [most = 0, second = 0] = [...shades.values()].sort((x, y) => y - x);
+      return most > 1000 ? second / most : 1;
+    });
+  await expect.poll(washedOut).toBeLessThan(0.05);
+});
+
 test('images that cannot be used are explained', async ({ page }) => {
   await page
     .getByTestId('file')
@@ -862,6 +944,38 @@ test('every kind of material has its own panel values, and polyflex asks for a m
   await expect(force).toHaveValue('85');
   await expect(page.getByLabel('Kecepatan di panel')).toHaveValue('57');
   await expect(page.getByText('bahannya bukan polyflex')).toBeVisible();
+});
+
+test('a measured test box corrects the size of what is cut', async ({ page }) => {
+  await disablePacing(page);
+  await connect(page);
+  await button(page, 'Tes kotak 15 cm').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  const extent = (text: string) =>
+    [1, 2].map((i) => {
+      const all = [...text.matchAll(/PD(\d+),(\d+)/g)].map((m) => Number(m[i]));
+      return Math.max(...all) - Math.min(...all);
+    });
+  const first = await received(page);
+  // 150 mm of 40 units, and the blade offset on both sides.
+  for (const units of extent(first)) expect(Math.abs(units - 6000)).toBeLessThanOrEqual(21);
+
+  const apply = button(page, 'Pakai koreksi');
+  await expect(apply).toBeDisabled();
+  await page.getByLabel('Terukur kiri-kanan').fill('15.2');
+  await page.getByLabel('Terukur searah gulungan').fill('14.9');
+  await apply.click();
+  // Across is Y on this machine.
+  await expect(page.getByLabel('Unit per mm, sumbu Y')).toHaveValue('39.474');
+  await expect(page.getByLabel('Unit per mm, sumbu X')).toHaveValue('40.268');
+  // The same measurement cannot be applied twice.
+  await expect(apply).toBeDisabled();
+  await button(page, 'Tes kotak 15 cm').click();
+  await expect.poll(async () => (await received(page)).length).toBeGreaterThan(first.length * 1.9);
+  await expect(button(page, 'Tes kotak 15 cm')).toBeEnabled();
+  const [along, across] = extent((await received(page)).slice(first.length)) as [number, number];
+  expect(Math.abs(across - 150 * 39.474)).toBeLessThanOrEqual(21);
+  expect(Math.abs(along - 150 * 40.268)).toBeLessThanOrEqual(21);
 });
 
 test('stop works while the machine is not reading', async ({ page }) => {

@@ -96,3 +96,27 @@ export function testShape(): Path {
   ];
   return { closed: true, pts: f.map(([x, y]) => [x + 5, y + 5]) };
 }
+
+export const TEST_BOX_MM = 150;
+
+/** A large square to measure. The long leg of the F inside runs along the feed, so the sides cannot be mixed up. */
+export function testBox(): Path[] {
+  const [near, far] = [5, 5 + TEST_BOX_MM];
+  const f = testShape();
+  return [
+    { ...f, pts: f.pts.map(([x, y]) => [x + 15, y + 15]) },
+    {
+      closed: true,
+      pts: [
+        [near, near],
+        [far, near],
+        [far, far],
+        [near, far],
+      ],
+    },
+  ];
+}
+
+/** Machine units per mm that make something of `intended` mm really that size, when it came out as `measured` mm. */
+export const calibrate = (unitsPerMm: number, intended: number, measured: number) =>
+  Math.round(((unitsPerMm * intended) / measured) * 1000) / 1000;

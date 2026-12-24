@@ -1,4 +1,5 @@
 import type { Rotation } from '@jinka/core';
+import { Calibration } from './Calibration';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
 import {
@@ -464,9 +465,9 @@ export function Inspector({
             />
           </div>
           <p className="hint">
-            Isi kecepatan sama dengan panel mesin. Jika hasil terukur meleset: unit baru = unit lama × ukuran
-            seharusnya ÷ ukuran terukur.
+            Unit per mm menentukan ukuran hasil potong. Pakai kalibrasi di bawah untuk menghitungnya.
           </p>
+          <Calibration settings={s} onSettings={set} />
           <CheckField checked={s.pacing} onChange={(pacing) => set({ pacing })}>
             Kirim bertahap mengikuti kecepatan mesin
           </CheckField>

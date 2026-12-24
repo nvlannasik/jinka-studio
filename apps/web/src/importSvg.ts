@@ -32,7 +32,9 @@ export function importSvg(text: string): ImportedSvg {
     );
   }
   if (svg.querySelector('image')) {
-    notes.push('Ada gambar bitmap yang diabaikan. Trace menjadi vektor dulu.');
+    notes.push(
+      'Ada gambar PNG atau JPG di dalam SVG ini yang diabaikan. Tambahkan gambarnya sebagai file sendiri, nanti diubah menjadi garis potong.',
+    );
   }
 
   sanitize(svg);

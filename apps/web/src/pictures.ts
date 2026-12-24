@@ -12,15 +12,22 @@ import type { ImageSpec } from './useDesign';
 /** An image at the size it is traced at. */
 interface Picture {
   canvas: OffscreenCanvas;
+  /** Traced pixels in each pixel that `ImageSpec.scale` counts, and in each pixel of the file. */
+  density: number;
+  enlarged: number;
   pixels: ImageData;
   /** Lines for the last way of reading, because the other options change more often. */
   traced?: { mode: TraceMode; sensitivity: number; paths: Path[] };
 }
 
-/** Longest side while tracing. At 10 cm this is 0.08 mm per pixel, and the line lies between pixels. */
-const TRACE_PIXELS = 1200;
+/** Longest side while tracing. Only corners need this many: they are rounded by half a pixel, straight lines are not. */
+const TRACE_PIXELS = 2400;
+/** Longest side that `ImageSpec.scale` counts with. Saved projects depend on it. */
+const SCALE_PIXELS = 1200;
 const MAX_ENLARGE = 4;
 const START_MM = 100;
+/** Size of a pixel of the file, on the material, from which its detail falls short. About 85 dpi. */
+const COARSE_MM = 0.3;
 
 /** How much counts as the shape, from 0 to 1. Any color that is a little off the background does. */
 export const SENSITIVITY: Record<TraceMode, number> = { alpha: 0.5, dark: 0.5, background: 0.88 };
@@ -29,7 +36,7 @@ const loading = new WeakMap<Uint8Array, Promise<Picture>>();
 const loaded = new WeakMap<Uint8Array, Picture>();
 
 /** The image to draw below the cut lines, once it is loaded. */
-export const pictureOf = (data: Uint8Array) => loaded.get(data)?.canvas;
+export const pictureOf = (data: Uint8Array) => loaded.get(data);
 
 function load(data: Uint8Array): Promise<Picture> {
   const read = async (): Promise<Picture> => {
@@ -37,7 +44,9 @@ function load(data: Uint8Array): Promise<Picture> {
       throw new Error('Gambar ini tidak bisa dibaca. Pakai PNG, JPG, atau WebP.');
     });
     const longest = Math.max(bitmap.width, bitmap.height);
-    const k = Math.min(TRACE_PIXELS, longest * MAX_ENLARGE) / longest;
+    const counted = Math.min(SCALE_PIXELS, longest * MAX_ENLARGE);
+    const traced = Math.max(counted, Math.min(TRACE_PIXELS, longest));
+    const k = traced / longest;
     const canvas = new OffscreenCanvas(
       Math.max(1, Math.round(bitmap.width * k)),
       Math.max(1, Math.round(bitmap.height * k)),
@@ -46,7 +55,12 @@ function load(data: Uint8Array): Promise<Picture> {
     g.imageSmoothingQuality = 'high';
     g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
-    const picture = { canvas, pixels: g.getImageData(0, 0, canvas.width, canvas.height) };
+    const picture = {
+      canvas,
+      density: traced / counted,
+      enlarged: k,
+      pixels: g.getImageData(0, 0, canvas.width, canvas.height),
+    };
     loaded.set(data, picture);
     return picture;
   };
@@ -55,7 +69,7 @@ function load(data: Uint8Array): Promise<Picture> {
   return known;
 }
 
-// ponytail: on the main thread, about 0.1 s for a clean image and 0.6 s for a noisy photo. Use a worker if that hurts.
+// ponytail: on the main thread, about 0.5 s for a noisy photo of 2400 pixels. Use a worker if that hurts.
 export async function outlineImage(spec: ImageSpec): Promise<{ paths: Path[]; notes: string[] }> {
   const picture = await load(spec.data);
   const { mode, sensitivity } = spec;
@@ -63,23 +77,31 @@ export async function outlineImage(spec: ImageSpec): Promise<{ paths: Path[]; no
     const field = smoothField(imageField(picture.pixels, mode));
     picture.traced = { mode, sensitivity, paths: traceField(field, 1 - sensitivity) };
   }
-  const paths = finishTrace(picture.traced.paths, spec);
-  const notes = paths.length
-    ? []
-    : ['Tidak ada bentuk yang terbaca. Ubah cara membaca atau naikkan kepekaannya.'];
-  return { paths, notes };
+  const scale = spec.scale / picture.density;
+  const paths = finishTrace(picture.traced.paths, { ...spec, scale });
+  if (!paths.length)
+    return { paths, notes: ['Tidak ada bentuk yang terbaca. Ubah cara membaca atau naikkan kepekaannya.'] };
+  const isCoarse = scale * picture.enlarged > COARSE_MM;
+  return {
+    paths,
+    notes: isCoarse
+      ? [
+          'Gambar ini terlalu kecil untuk ukuran potongnya, jadi detail dan sudutnya bisa kurang tajam. Pakai gambar yang lebih besar, atau kecilkan ukurannya.',
+        ]
+      : [],
+  };
 }
 
 /** Starts with what fits most images: a sticker around a transparent one, the exact shape otherwise. */
 export async function readImage(data: Uint8Array): Promise<ImageSpec> {
-  const { pixels } = await load(data);
+  const { pixels, density } = await load(data);
   const isTransparent = pixels.data.some((value, i) => i % 4 === 3 && value < 128);
   const mode = isTransparent ? 'alpha' : 'background';
   const spec: ImageSpec = {
     data,
     mode,
     sensitivity: SENSITIVITY[mode],
-    scale: START_MM / Math.max(pixels.width, pixels.height),
+    scale: (START_MM / Math.max(pixels.width, pixels.height)) * density,
     distance: isTransparent ? 2 : 0,
     speck: 1,
     fillHoles: isTransparent,

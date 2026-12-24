@@ -10,6 +10,7 @@ interface ImagePanelProps {
   spec: ImageSpec;
   design: Design;
   unit: LengthUnit;
+  onSaveSvg: () => void;
 }
 
 const MODES: [TraceMode, string][] = [
@@ -18,7 +19,7 @@ const MODES: [TraceMode, string][] = [
   ['dark', 'Bagian yang gelap'],
 ];
 
-export function ImagePanel({ id, spec, design, unit }: ImagePanelProps) {
+export function ImagePanel({ id, spec, design, unit, onSaveSvg }: ImagePanelProps) {
   const change = (to: Partial<Omit<ImageSpec, 'data' | 'scale'>>) => design.changeImage(id, to);
   return (
     <section>
@@ -33,6 +34,10 @@ export function ImagePanel({ id, spec, design, unit }: ImagePanelProps) {
             Jarak garis tepi tetap sama saat ukuran objek diubah. Lebar dan tinggi sudah termasuk garis tepi.
           </p>
           <p>Kalau ada bagian yang tidak ikut, naikkan kepekaan. Kalau latar ikut terpotong, turunkan.</p>
+          <p>
+            Gambar langsung diubah menjadi garis vektor, sama seperti SVG, jadi tidak perlu dikonversi dulu.
+            Unduh sebagai SVG kalau ingin menyuntingnya di aplikasi lain.
+          </p>
           <p>
             Warna latar diambil dari pojok gambar. Gambar diproses di komputer ini dan tidak dikirim ke mana
             pun.
@@ -74,6 +79,9 @@ export function ImagePanel({ id, spec, design, unit }: ImagePanelProps) {
       <CheckField checked={spec.fillHoles} onChange={(fillHoles) => change({ fillHoles })}>
         Isi lubang
       </CheckField>
+      <button type="button" onClick={onSaveSvg}>
+        Unduh sebagai SVG
+      </button>
     </section>
   );
 }
