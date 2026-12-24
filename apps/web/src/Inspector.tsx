@@ -1,5 +1,5 @@
 import type { Rotation } from '@jinka/core';
-import { CheckField, NumberField, SelectField } from './fields';
+import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import type { Change, Placement, Settings } from './settings';
 
 interface InspectorProps {
@@ -31,23 +31,19 @@ export function Inspector(props: InspectorProps) {
       <section>
         <h2>Ukuran</h2>
         <div className="grid">
-          <NumberField
+          <LengthField
             label="Lebar"
-            unit="mm"
             value={p.width}
             min={0.1}
             max={5000}
-            step={0.1}
             disabled={!hasDesign}
             onChange={(width) => place(ratio ? { width, height: round1(width / ratio) } : { width })}
           />
-          <NumberField
+          <LengthField
             label="Tinggi"
-            unit="mm"
             value={p.height}
             min={0.1}
             max={5000}
-            step={0.1}
             disabled={!hasDesign}
             onChange={(height) => place(ratio ? { height, width: round1(height * ratio) } : { height })}
           />
@@ -82,26 +78,22 @@ export function Inspector(props: InspectorProps) {
             max={500}
             onChange={(copies) => place({ copies: Math.floor(copies) })}
           />
-          <NumberField
+          <LengthField
             label="Jarak antar-stiker"
-            unit="mm"
             value={s.gap}
             min={0}
             max={500}
-            step={0.5}
             onChange={(gap) => set({ gap })}
           />
-          <NumberField
+          <LengthField
             label="Jarak dari titik nol"
-            unit="mm"
             value={s.margin}
             min={0}
             max={500}
             onChange={(margin) => set({ margin })}
           />
-          <NumberField
+          <LengthField
             label="Lebar area potong"
-            unit="mm"
             value={s.areaWidth}
             min={50}
             max={2000}

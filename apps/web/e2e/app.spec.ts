@@ -10,8 +10,8 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 async function openSample(page: Page) {
   await page.getByTestId('file').setInputFiles(file('samples/contoh.svg'));
-  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('92.2');
-  await expect(page.getByLabel('Tinggi', { exact: true })).toHaveValue('45');
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
+  await expect(page.getByLabel('Tinggi', { exact: true })).toHaveValue('4.5');
 }
 async function connect(page: Page) {
   await button(page, 'Hubungkan mesin').click();
@@ -37,6 +37,9 @@ test('letter F reaches the machine exactly like the golden file', async ({ page 
 test('sample SVG, turned the way v1 drew it, matches the golden file', async ({ page }) => {
   await openSample(page);
   await page.getByRole('radio', { name: '180°' }).check();
+  // Typed in cm, kept in mm: the conversion must not add rounding noise.
+  await page.getByLabel('Lebar', { exact: true }).fill('5');
+  await page.getByLabel('Lebar', { exact: true }).fill('9.22');
   const download = page.waitForEvent('download');
   await button(page, 'Unduh .plt').click();
   expect(readFileSync(await (await download).path(), 'utf8')).toBe(golden('contoh-1x.plt'));
@@ -64,6 +67,14 @@ test('jog arrows move as seen from the machine front', async ({ page }) => {
   await expect.poll(() => received(page)).toBe('IN;PU0,400;PU400,400;PU0,0;');
 });
 
+test('positions and jog steps are shown in cm', async ({ page }) => {
+  await connect(page);
+  await page.getByLabel('Langkah geser').selectOption('0,05 cm');
+  await button(page, 'Geser ke kiri').click();
+  await expect.poll(() => received(page)).toBe('IN;PU0,20;');
+  await expect(page.getByText('0,05 × 0 cm')).toBeVisible();
+});
+
 test('cutting starts from the chosen position, and framing keeps the blade up', async ({ page }) => {
   await openSample(page);
   await disablePacing(page);
@@ -80,12 +91,12 @@ test('cutting starts from the chosen position, and framing keeps the blade up', 
 test('a job outside the cutting area cannot be sent', async ({ page }) => {
   await openSample(page);
   await connect(page);
-  await page.getByLabel('Lebar', { exact: true }).fill('700');
+  await page.getByLabel('Lebar', { exact: true }).fill('70');
   await expect(page.getByText('melewati area potong')).toBeVisible();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
   await expect(button(page, 'Keliling desain')).toBeDisabled();
   await expect(button(page, 'Unduh .plt')).toBeDisabled();
-  await page.getByLabel('Lebar', { exact: true }).fill('92.2');
+  await page.getByLabel('Lebar', { exact: true }).fill('9.22');
   // Turned around, a sharp corner lies at zero and the blade offset would cross it.
   await page.getByRole('radio', { name: '180°' }).check();
   await page.getByLabel('Jarak dari titik nol').fill('0');
@@ -185,7 +196,7 @@ test.describe('hostile SVG', () => {
     await page
       .getByTestId('file')
       .setInputFiles({ name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
-    await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('50');
+    await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('5');
     await page.waitForTimeout(300);
     expect(outside).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();

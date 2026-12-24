@@ -1,7 +1,7 @@
 import type { Point } from '@jinka/core';
 import type { SessionState } from '@jinka/transport';
 import { SelectField } from './fields';
-import { format } from './text';
+import { formatCm } from './text';
 
 interface MachinePanelProps {
   state: SessionState;
@@ -82,11 +82,11 @@ export function MachinePanel(props: MachinePanelProps) {
         <dl className="position">
           <dt>Pisau</dt>
           <dd>
-            {format(head[0])} × {format(head[1])} mm
+            {formatCm(head[0])} × {formatCm(head[1])} cm
           </dd>
           <dt>Awal potong</dt>
           <dd>
-            {format(origin[0])} × {format(origin[1])} mm
+            {formatCm(origin[0])} × {formatCm(origin[1])} cm
           </dd>
         </dl>
         <SelectField
@@ -94,10 +94,10 @@ export function MachinePanel(props: MachinePanelProps) {
           value={step}
           onChange={onStep}
           options={[
-            [0.5, '0,5 mm'],
-            [1, '1 mm'],
-            [10, '10 mm'],
-            [50, '50 mm'],
+            [0.5, '0,05 cm'],
+            [1, '0,1 cm'],
+            [10, '1 cm'],
+            [50, '5 cm'],
           ]}
         />
       </div>

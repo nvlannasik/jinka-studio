@@ -51,6 +51,24 @@ export function NumberField({
   );
 }
 
+const round = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/** A length shown in cm. All props stay in mm, like every length in the app; only the display differs. */
+export function LengthField(props: Omit<NumberFieldProps, 'unit' | 'step'>) {
+  const { value, min, max, onChange } = props;
+  return (
+    <NumberField
+      {...props}
+      unit="cm"
+      step={0.1}
+      value={round(value / 10)}
+      min={min / 10}
+      max={max / 10}
+      onChange={(cm) => onChange(round(cm * 10))}
+    />
+  );
+}
+
 interface SelectFieldProps<T extends string | number> {
   label: string;
   value: T;

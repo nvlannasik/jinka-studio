@@ -35,7 +35,7 @@ import {
   toMachine,
   toPacing,
 } from './settings';
-import { explainProblem, format, formatDuration } from './text';
+import { explainProblem, format, formatCm, formatDuration } from './text';
 
 interface Design {
   name: string;
@@ -310,7 +310,7 @@ export function App() {
             <dl className="stats">
               <div>
                 <dt>Panjang bahan</dt>
-                <dd>{format(job.feedLength / 10)} cm</dd>
+                <dd>{formatCm(job.feedLength)} cm</dd>
               </div>
               <div>
                 <dt>Garis potong</dt>
