@@ -93,9 +93,9 @@ test('the unit can be switched, changes nothing in the job, and is remembered', 
   await expect(page.getByText('0,5 × 0 mm')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel('Lebar area potong')).toHaveValue('630');
+  await expect(page.getByLabel('Lebar area potong')).toHaveValue('595');
   await page.getByLabel('Satuan', { exact: true }).selectOption('cm');
-  await expect(page.getByLabel('Lebar area potong')).toHaveValue('63');
+  await expect(page.getByLabel('Lebar area potong')).toHaveValue('59.5');
 });
 
 test('cutting starts from the chosen position, and framing keeps the blade up', async ({ page }) => {
@@ -126,6 +126,19 @@ test('a job outside the cutting area cannot be sent', async ({ page }) => {
   await expect(page.getByText('sebelum titik nol')).toBeVisible();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
   expect(await received(page)).toBe('');
+});
+
+test('the cutting width never exceeds what the head can reach', async ({ page }) => {
+  // 63 cm was the default before the machine was measured, so browsers may still have it stored.
+  await page.evaluate(() => localStorage.setItem('jinka-studio', JSON.stringify({ areaWidth: 630, gap: 7 })));
+  await page.reload();
+  const area = page.getByLabel('Lebar area potong');
+  await expect(area).toHaveValue('59.5');
+  await expect(page.getByLabel('Jarak antar-stiker')).toHaveValue('0.7');
+  await area.fill('63');
+  await expect(area).toHaveAttribute('aria-invalid', 'true');
+  await area.blur();
+  await expect(area).toHaveValue('59.5');
 });
 
 test('stop works while the machine is not reading', async ({ page }) => {

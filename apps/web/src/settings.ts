@@ -3,13 +3,16 @@ import type { Pacing } from '@jinka/transport';
 
 export type LengthUnit = 'mm' | 'cm';
 
+/** Reach of the head on this machine: from 9.5 to 69 cm on its ruler (docs/HARDWARE.md). */
+export const MAX_AREA_MM = 595;
+
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {
   gap: 3,
   margin: 5,
   offset: 0.25,
   overcut: 1,
-  areaWidth: 630,
+  areaWidth: MAX_AREA_MM,
   controlOn: false,
   speed: 100,
   force: 60,
@@ -51,7 +54,11 @@ export function loadSettings(): Settings {
     const valid = Object.entries(DEFAULT_SETTINGS).filter(
       ([key, value]) => typeof saved[key] === typeof value,
     );
-    return { ...DEFAULT_SETTINGS, ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])) };
+    const settings: Settings = {
+      ...DEFAULT_SETTINGS,
+      ...Object.fromEntries(valid.map(([key]) => [key, saved[key]])),
+    };
+    return { ...settings, areaWidth: Math.min(settings.areaWidth, MAX_AREA_MM) };
   } catch {
     return DEFAULT_SETTINGS;
   }

@@ -1,6 +1,6 @@
 import type { Rotation } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
-import type { Change, Placement, Settings } from './settings';
+import { type Change, MAX_AREA_MM, type Placement, type Settings } from './settings';
 
 interface InspectorProps {
   settings: Settings;
@@ -112,10 +112,14 @@ export function Inspector(props: InspectorProps) {
             label="Lebar area potong"
             value={s.areaWidth}
             min={50}
-            max={2000}
+            max={MAX_AREA_MM}
             onChange={(areaWidth) => set({ areaWidth })}
           />
         </div>
+        <p className="hint">
+          Lebar area dihitung dari Origin. Jika Origin tidak di ujung kanan: 69 cm dikurangi angka penggaris
+          mesin di posisi pisau.
+        </p>
       </section>
 
       <section>
