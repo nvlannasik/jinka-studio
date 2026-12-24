@@ -297,6 +297,18 @@ legend {
 .input {
   position: relative;
 }
+textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  resize: vertical;
+}
 input[type="number"],
 input[type="text"],
 select {
@@ -343,6 +355,9 @@ input[aria-invalid="true"] {
 .segments {
   grid-template-columns: repeat(4, 1fr);
   gap: 0;
+}
+.segments.three {
+  grid-template-columns: repeat(3, 1fr);
 }
 .segments label {
   position: relative;

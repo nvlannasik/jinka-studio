@@ -1,4 +1,5 @@
 import {
+  type Box,
   bounds,
   buildJob,
   type Command,
@@ -37,13 +38,15 @@ import {
   toMachine,
   toPacing,
 } from './settings';
+import { TextPanel } from './TextPanel';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
+import { useTextDesign } from './useTextDesign';
 
 interface Design {
   name: string;
   paths: Path[];
   notes: string[];
-  ratio: number;
+  box: Box;
 }
 const EMPTY: Placement = { width: 0, height: 0, rotate: 0, mirror: false, copies: 1 };
 const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
@@ -51,8 +54,10 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
-  const [design, setDesign] = useState<Design | null>(null);
-  const [placement, setPlacement] = useState(EMPTY);
+  const [mode, setMode] = useState<'svg' | 'text'>('svg');
+  const [svg, setSvg] = useState<Design | null>(null);
+  const [svgPlacement, setPlacement] = useState(EMPTY);
+  const [textScale, setTextScale] = useState(1);
   const [status, setStatus] = useState({
     text: 'Buka file SVG, atau hubungkan mesin lalu tes huruf F.',
     bad: false,
@@ -106,6 +111,38 @@ export function App() {
     return () => controller.abort();
   }, [session]);
 
+  const fail = (e: unknown) => say(messageOf(e), true);
+  const text = useTextDesign(mode === 'text', fail);
+  const textDesign = useMemo((): Design | null => {
+    if (!text.outlines?.paths.length) return null;
+    const { paths, missing } = text.outlines;
+    const notes = missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [];
+    return { name: 'teks', paths, notes, box: bounds(paths) };
+  }, [text.outlines]);
+  const design = mode === 'text' ? textDesign : svg;
+  // Text keeps its letter size while it is edited, so its measures follow from the scale.
+  const placement = useMemo(
+    () =>
+      mode === 'text' && textDesign
+        ? {
+            ...svgPlacement,
+            width: round1(textDesign.box.w * textScale),
+            height: round1(textDesign.box.h * textScale),
+          }
+        : svgPlacement,
+    [mode, textDesign, textScale, svgPlacement],
+  );
+
+  /** Changes one measure; the other follows, so the design is never stretched. */
+  function resize(side: 'width' | 'height', mm: number) {
+    if (!design) return;
+    const { w, h } = design.box;
+    if (mode === 'text') setTextScale(mm / (side === 'width' ? w : h));
+    else if (w <= 0 || h <= 0) setPlacement((p) => ({ ...p, [side]: mm }));
+    else if (side === 'width') setPlacement((p) => ({ ...p, width: mm, height: round1((mm * h) / w) }));
+    else setPlacement((p) => ({ ...p, height: mm, width: round1((mm * w) / h) }));
+  }
+
   const job = useMemo(
     () => (design ? buildJob(design.paths, toJobOptions(settings, placement, machine.origin)) : null),
     [design, settings, placement, machine.origin],
@@ -127,7 +164,8 @@ export function App() {
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
       const box = bounds(paths);
       if (box.w <= 0 && box.h <= 0) throw new Error('Desain kosong.');
-      setDesign({ name: file.name, paths, notes, ratio: box.w > 0 && box.h > 0 ? box.w / box.h : 0 });
+      setSvg({ name: file.name, paths, notes, box });
+      setMode('svg');
       setPlacement((p) => ({ ...p, width: round1(box.w), height: round1(box.h) }));
       say('Desain siap. Periksa ukurannya sebelum memotong.');
     } catch (e) {
@@ -208,7 +246,11 @@ export function App() {
   function download() {
     if (!ready) return;
     const url = URL.createObjectURL(new Blob([toPlt(job.commands)], { type: 'application/octet-stream' }));
-    const name = `${design!.name.replace(/\.svg$/i, '')}.plt`;
+    const firstLine = text.spec.text
+      .trim()
+      .split('\n')[0]!
+      .replace(/[^\p{L}\p{N} _-]/gu, '');
+    const name = `${mode === 'text' ? firstLine || 'teks' : svg!.name.replace(/\.svg$/i, '')}.plt`;
     Object.assign(document.createElement('a'), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
@@ -221,7 +263,10 @@ export function App() {
       <header>
         <h1>Jinka Studio</h1>
         <button type="button" disabled={machine.busy} onClick={() => fileInput.current?.click()}>
-          {design ? 'Ganti SVG' : 'Buka SVG'}
+          Buka SVG
+        </button>
+        <button type="button" disabled={machine.busy} onClick={() => setMode('text')}>
+          Tulis teks
         </button>
         <input
           ref={fileInput}
@@ -234,7 +279,7 @@ export function App() {
             e.target.value = '';
           }}
         />
-        <span className="filename">{design?.name}</span>
+        <span className="filename">{mode === 'svg' && svg?.name}</span>
         <span className="connection" data-on={machine.connected}>
           {!machine.connected
             ? 'Mesin belum terhubung'
@@ -272,12 +317,17 @@ export function App() {
             head={machine.connected ? machine.head : null}
             frontView={settings.frontView}
           />
-          {!design && (
+          {!design && mode === 'svg' && (
             <div className="empty">
               <p>Jatuhkan file SVG di sini</p>
-              <button type="button" onClick={() => fileInput.current?.click()}>
-                Pilih file
-              </button>
+              <div className="pair">
+                <button type="button" onClick={() => fileInput.current?.click()}>
+                  Pilih file
+                </button>
+                <button type="button" onClick={() => setMode('text')}>
+                  Mulai dari teks
+                </button>
+              </div>
             </div>
           )}
           <p role="status" data-bad={status.bad}>
@@ -308,12 +358,13 @@ export function App() {
 
       <aside>
         <div className="settings">
+          {mode === 'text' && <TextPanel design={text} onError={fail} />}
           <Inspector
             settings={settings}
             onSettings={changeSettings}
             placement={placement}
             onPlacement={(change) => setPlacement((p) => ({ ...p, ...change }))}
-            ratio={design?.ratio ?? 0}
+            onResize={resize}
             hasDesign={!!design}
             connected={machine.connected}
           />

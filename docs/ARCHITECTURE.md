@@ -36,6 +36,12 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 ## Import SVG
 `apps/web/src/importSvg.ts` memakai mesin SVG browser untuk transform dan CSS, jadi tidak bisa masuk `core`. Hasilnya `Path[]` dalam mm. Titiknya harus sama persis dengan v1, karena `simplify()` peka terhadap selisih pembulatan.
 
+## Teks (Fase 1)
+- `packages/text`: huruf menjadi `Path[]` dengan HarfBuzz (harfbuzzjs, MIT). Dipilih daripada opentype.js karena menangani sambungan huruf script seperti Chrome. Baru dimuat saat teks dipakai. CSP perlu `wasm-unsafe-eval`.
+- `weld()` di `core` memakai clipper2-ts (BSL-1.0), yang juga bisa membuat garis tepi untuk Fase 2.
+- Font bawaan berlisensi OFL, ada di `apps/web/src/fonts` bersama lisensinya. Font unggahan belum disimpan.
+- Teks atau SVG, belum bisa keduanya dalam satu desain. Itu bagian Fase 1 berikutnya.
+
 ## Library yang layak dinilai
 - Font ke kurva: opentype.js. Font sistem: Local Font Access API di Chrome desktop, dengan fallback unggah font
 - Gabung huruf (weld) dan garis tepi: clipper-lib atau port Clipper2

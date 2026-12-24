@@ -215,6 +215,90 @@ test('help is opened and closed per section', async ({ page }) => {
   await expect(page.getByText('Pisau selalu terangkat', { exact: false })).toBeVisible();
 });
 
+test('a name in a script font is joined and cut', async ({ page }) => {
+  await disablePacing(page);
+  await connect(page);
+  await button(page, 'Tulis teks').click();
+  const text = page.getByLabel('Teks', { exact: true });
+  await expect(text).toBeFocused();
+  await text.fill('mum');
+  await page.getByLabel('Font', { exact: true }).selectOption('Pacifico');
+  await expect(button(page, 'Potong sekarang')).toBeEnabled();
+  await button(page, 'Potong sekarang').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  const cuts = (plt: string) => plt.split('PU;').filter((part) => part.includes('PD')).length;
+  const joined = await received(page);
+  expect(cuts(joined)).toBe(1);
+
+  await page.getByLabel('Gabungkan huruf yang bersentuhan').uncheck();
+  await button(page, 'Potong sekarang').click();
+  await expect.poll(async () => cuts((await received(page)).slice(joined.length))).toBe(3);
+});
+
+test('editing text keeps the letter size', async ({ page }) => {
+  await button(page, 'Tulis teks').click();
+  await page.getByLabel('Teks', { exact: true }).fill('H');
+  await page.getByLabel('Font', { exact: true }).selectOption('Bebas Neue');
+  const height = page.getByLabel('Tinggi', { exact: true });
+  await expect(height).toHaveValue('3.5');
+  await height.fill('7');
+  await page.getByLabel('Teks', { exact: true }).fill('HI');
+  await page.getByLabel('Teks', { exact: true }).fill('HIH');
+  await expect(height).toHaveValue('7');
+  await expect(page.getByLabel('Rata', { exact: false })).toHaveCount(0);
+  await page.getByLabel('Teks', { exact: true }).fill('HIH\nH');
+  await expect(height).toHaveValue('19');
+  await page.getByRole('radio', { name: 'Tengah' }).check();
+});
+
+test('text is kept while an SVG is open', async ({ page }) => {
+  await openSample(page);
+  await button(page, 'Tulis teks').click();
+  await page.getByLabel('Teks', { exact: true }).fill('Budi');
+  await openSample(page);
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveCount(0);
+  await button(page, 'Tulis teks').click();
+  await expect(page.getByLabel('Teks', { exact: true })).toHaveValue('Budi');
+});
+
+test('an uploaded font is used, and an unusable one explained', async ({ page }) => {
+  await button(page, 'Tulis teks').click();
+  const upload = page.getByTestId('font-file');
+  await upload.setInputFiles({ name: 'rusak.ttf', mimeType: 'font/ttf', buffer: Buffer.from('bukan font') });
+  await expect(page.getByRole('status')).toContainText('bukan font TTF atau OTF');
+  await upload.setInputFiles(file('apps/web/src/fonts/titanone/TitanOne-Regular.ttf'));
+  await expect(page.getByLabel('Font', { exact: true })).toHaveValue('TitanOne-Regular');
+  await page.getByLabel('Teks', { exact: true }).fill('A你');
+  await expect(page.getByText('tidak punya huruf: 你')).toBeVisible();
+  await page.getByLabel('Teks', { exact: true }).fill('');
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+});
+
+test('fonts on the computer can be used after permission', async ({ page }) => {
+  const data = readFileSync(file('apps/web/src/fonts/titanone/TitanOne-Regular.ttf')).toString('base64');
+  await page.addInitScript((base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const font = {
+      fullName: 'Titan Lokal',
+      postscriptName: 'TitanLokal',
+      blob: async () => new Blob([bytes]),
+    };
+    let asked = 0;
+    // Refused the first time, allowed the second.
+    Object.assign(window, { queryLocalFonts: async () => (asked++ ? [font] : []) });
+  }, data);
+  await page.reload();
+  await button(page, 'Tulis teks').click();
+  await button(page, 'Font komputer').click();
+  await expect(page.getByRole('status')).toContainText('tidak memberi izin');
+  await button(page, 'Font komputer').click();
+  const width = page.getByLabel('Lebar', { exact: true });
+  await expect(width).not.toHaveValue('0');
+  const before = await width.inputValue();
+  await page.getByLabel('Font', { exact: true }).selectOption('Titan Lokal');
+  await expect(width).not.toHaveValue(before);
+});
+
 test('stop works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);

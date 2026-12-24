@@ -11,11 +11,15 @@ const csp: Plugin = {
       attrs: {
         'http-equiv': 'Content-Security-Policy',
         content:
-          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'",
+          "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'",
       },
       injectTo: 'head-prepend',
     },
   ],
 };
 
-export default defineConfig({ plugins: [react(), csp] });
+export default defineConfig({
+  plugins: [react(), csp],
+  // Finds its .wasm file next to itself, which pre-bundling would break.
+  optimizeDeps: { exclude: ['harfbuzzjs'] },
+});

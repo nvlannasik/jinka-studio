@@ -8,14 +8,12 @@ interface InspectorProps {
   onSettings: Change<Settings>;
   placement: Placement;
   onPlacement: Change<Placement>;
-  /** Width divided by height; 0 when nothing is open or the design is a single straight line. */
-  ratio: number;
+  onResize: (side: 'width' | 'height', mm: number) => void;
   hasDesign: boolean;
   connected: boolean;
 }
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
-const round1 = (n: number) => Math.max(0.1, Math.round(n * 10) / 10);
 
 export function Inspector(props: InspectorProps) {
   const {
@@ -23,7 +21,7 @@ export function Inspector(props: InspectorProps) {
     onSettings: set,
     placement: p,
     onPlacement: place,
-    ratio,
+    onResize,
     hasDesign,
     connected,
   } = props;
@@ -56,7 +54,7 @@ export function Inspector(props: InspectorProps) {
             min={0.1}
             max={5000}
             disabled={!hasDesign}
-            onChange={(width) => place(ratio ? { width, height: round1(width / ratio) } : { width })}
+            onChange={(mm) => onResize('width', mm)}
           />
           <LengthField
             unit={s.displayUnit}
@@ -65,7 +63,7 @@ export function Inspector(props: InspectorProps) {
             min={0.1}
             max={5000}
             disabled={!hasDesign}
-            onChange={(height) => place(ratio ? { height, width: round1(height * ratio) } : { height })}
+            onChange={(mm) => onResize('height', mm)}
           />
         </div>
         <fieldset className="segments">

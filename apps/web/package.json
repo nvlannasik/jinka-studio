@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/overpass": "^5.3.1",
     "@jinka/core": "workspace:*",
+    "@jinka/text": "workspace:*",
     "@jinka/transport": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
