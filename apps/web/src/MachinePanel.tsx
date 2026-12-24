@@ -1,11 +1,13 @@
 import type { Point } from '@jinka/core';
 import type { SessionState } from '@jinka/transport';
 import { SelectField } from './fields';
-import { formatCm } from './text';
+import type { LengthUnit } from './settings';
+import { formatLength } from './text';
 
 interface MachinePanelProps {
   state: SessionState;
   details: string | undefined;
+  unit: LengthUnit;
   step: number;
   onStep: (step: number) => void;
   frontView: boolean;
@@ -28,10 +30,13 @@ const Arrow = ({ turn }: { turn: number }) => (
   </svg>
 );
 
+const STEPS = [0.5, 1, 10, 50];
+
 /** Everything that moves the machine without cutting the design. */
 export function MachinePanel(props: MachinePanelProps) {
-  const { state, details, step, onStep, frontView, onJog, onSetOrigin, onResync, onTest } = props;
+  const { state, details, unit, step, onStep, frontView, onJog, onSetOrigin, onResync, onTest } = props;
   const { head, origin, busy, moving } = state;
+  const length = (mm: number) => formatLength(mm, unit);
   // From the front, left and up move away from zero.
   const k = frontView ? step : -step;
   const jog = (across: number, along: number) => onJog([head[0] + across * k, head[1] + along * k]);
@@ -82,23 +87,18 @@ export function MachinePanel(props: MachinePanelProps) {
         <dl className="position">
           <dt>Pisau</dt>
           <dd>
-            {formatCm(head[0])} × {formatCm(head[1])} cm
+            {length(head[0])} × {length(head[1])} {unit}
           </dd>
           <dt>Awal potong</dt>
           <dd>
-            {formatCm(origin[0])} × {formatCm(origin[1])} cm
+            {length(origin[0])} × {length(origin[1])} {unit}
           </dd>
         </dl>
         <SelectField
           label="Langkah geser"
           value={step}
           onChange={onStep}
-          options={[
-            [0.5, '0,05 cm'],
-            [1, '0,1 cm'],
-            [10, '1 cm'],
-            [50, '5 cm'],
-          ]}
+          options={STEPS.map((mm) => [mm, `${length(mm)} ${unit}`] as const)}
         />
       </div>
       <div className="stack">

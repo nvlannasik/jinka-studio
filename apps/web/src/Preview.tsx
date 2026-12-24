@@ -1,9 +1,11 @@
 import { bounds, dist, type Job, type Point } from '@jinka/core';
 import { memo, useEffect, useRef } from 'react';
-import { formatCm } from './text';
+import type { LengthUnit } from './settings';
+import { formatLength } from './text';
 
 interface PreviewProps {
   job: Job | null;
+  unit: LengthUnit;
   areaWidth: number;
   margin: number;
   origin: Point;
@@ -93,14 +95,18 @@ function draw(canvas: HTMLCanvasElement, p: PreviewProps) {
   for (let u = 0; u <= edge; u += step) {
     line(toX(u), toY(0), toX(u), farY);
     g.textAlign = 'center';
-    g.fillText(formatCm(u), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
+    g.fillText(formatLength(u, p.unit), toX(u), p.frontView ? h - RULER / 2 : RULER / 2);
   }
   for (let v = 0; RULER + v * s <= h; v += step) {
     line(toX(0), toY(v), toX(edge), toY(v));
     g.textAlign = 'center';
-    if (v) g.fillText(formatCm(v), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
+    if (v) g.fillText(formatLength(v, p.unit), p.frontView ? w - RULER / 2 : RULER / 2, toY(v));
   }
-  g.fillText('cm', p.frontView ? w - RULER / 2 + 2 : RULER / 2 - 2, p.frontView ? h - RULER / 2 : RULER / 2);
+  g.fillText(
+    p.unit,
+    p.frontView ? w - RULER / 2 + 2 : RULER / 2 - 2,
+    p.frontView ? h - RULER / 2 : RULER / 2,
+  );
   g.stroke();
   if (edge === p.areaWidth) {
     g.strokeStyle = color('--mute');

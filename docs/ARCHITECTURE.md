@@ -29,7 +29,7 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 - Sanitasi SVG juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
 
 ## Satuan di layar
-Panjang ditampilkan dan diisi dalam cm (permintaan Noval), kecuali offset pisau dan overcut yang tetap mm. Pengaturan, `core`, dan `transport` tetap mm. Konversinya hanya di `LengthField` dan `formatCm`.
+Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm), kecuali offset pisau dan overcut yang tetap mm. Pengaturan, `core`, dan `transport` tetap mm. Konversinya hanya di `LengthField` dan `formatLength`.
 
 ## Import SVG
 `apps/web/src/importSvg.ts` memakai mesin SVG browser untuk transform dan CSS, jadi tidak bisa masuk `core`. Hasilnya `Path[]` dalam mm. Titiknya harus sama persis dengan v1, karena `simplify()` peka terhadap selisih pembulatan.

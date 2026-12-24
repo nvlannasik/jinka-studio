@@ -35,7 +35,7 @@ import {
   toMachine,
   toPacing,
 } from './settings';
-import { explainProblem, format, formatCm, formatDuration } from './text';
+import { explainProblem, format, formatDuration, formatLength } from './text';
 
 interface Design {
   name: string;
@@ -110,6 +110,7 @@ export function App() {
   );
   const ready = job && !job.problem;
   const pacing = toPacing(settings);
+  const unit = settings.displayUnit;
 
   async function openFile(file: File | undefined) {
     if (!file || machine.busy) return;
@@ -191,7 +192,7 @@ export function App() {
       send(encode([shape], options), done);
     } catch (e) {
       if (!(e instanceof EncodeError)) throw e;
-      say(explainProblem(e), true);
+      say(explainProblem(e, unit), true);
     }
   }
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
@@ -253,6 +254,7 @@ export function App() {
       >
         <div className="stage">
           <Preview
+            unit={unit}
             job={job}
             areaWidth={settings.areaWidth}
             margin={settings.margin}
@@ -274,6 +276,7 @@ export function App() {
         </div>
         {machine.connected && (
           <MachinePanel
+            unit={unit}
             state={machine}
             details={details}
             step={settings.jogStep}
@@ -310,7 +313,9 @@ export function App() {
             <dl className="stats">
               <div>
                 <dt>Panjang bahan</dt>
-                <dd>{formatCm(job.feedLength)} cm</dd>
+                <dd>
+                  {formatLength(job.feedLength, unit)} {unit}
+                </dd>
               </div>
               <div>
                 <dt>Garis potong</dt>
@@ -322,7 +327,7 @@ export function App() {
               </div>
             </dl>
           )}
-          {job?.problem && <p className="problem">{explainProblem(job.problem)}</p>}
+          {job?.problem && <p className="problem">{explainProblem(job.problem, unit)}</p>}
           {notes.map((note) => (
             <p key={note} className="note">
               {note}

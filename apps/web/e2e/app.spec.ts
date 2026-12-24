@@ -75,6 +75,29 @@ test('positions and jog steps are shown in cm', async ({ page }) => {
   await expect(page.getByText('0,05 × 0 cm')).toBeVisible();
 });
 
+test('the unit can be switched, changes nothing in the job, and is remembered', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('radio', { name: '180°' }).check();
+  const width = page.getByLabel('Lebar', { exact: true });
+  await page.getByLabel('Satuan', { exact: true }).selectOption('mm');
+  await expect(width).toHaveValue('92.2');
+  await width.fill('50');
+  await width.fill('92.2');
+  const download = page.waitForEvent('download');
+  await button(page, 'Unduh .plt').click();
+  expect(readFileSync(await (await download).path(), 'utf8')).toBe(golden('contoh-1x.plt'));
+
+  await connect(page);
+  await page.getByLabel('Langkah geser').selectOption('0,5 mm');
+  await button(page, 'Geser ke kiri').click();
+  await expect(page.getByText('0,5 × 0 mm')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel('Lebar area potong')).toHaveValue('630');
+  await page.getByLabel('Satuan', { exact: true }).selectOption('cm');
+  await expect(page.getByLabel('Lebar area potong')).toHaveValue('63');
+});
+
 test('cutting starts from the chosen position, and framing keeps the blade up', async ({ page }) => {
   await openSample(page);
   await disablePacing(page);

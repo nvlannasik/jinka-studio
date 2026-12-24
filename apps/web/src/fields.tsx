@@ -1,4 +1,6 @@
 import { type ReactNode, useId, useState } from 'react';
+import type { LengthUnit } from './settings';
+import { mmPer } from './text';
 
 interface NumberFieldProps {
   label: string;
@@ -53,18 +55,18 @@ export function NumberField({
 
 const round = (n: number) => Math.round(n * 1e4) / 1e4;
 
-/** A length shown in cm. All props stay in mm, like every length in the app; only the display differs. */
-export function LengthField(props: Omit<NumberFieldProps, 'unit' | 'step'>) {
-  const { value, min, max, onChange } = props;
+/** A length in the user's unit. Values and limits stay in mm, like every length in the app. */
+export function LengthField(props: Omit<NumberFieldProps, 'unit' | 'step'> & { unit: LengthUnit }) {
+  const { unit, value, min, max, onChange } = props;
+  const scale = mmPer(unit);
   return (
     <NumberField
       {...props}
-      unit="cm"
-      step={0.1}
-      value={round(value / 10)}
-      min={min / 10}
-      max={max / 10}
-      onChange={(cm) => onChange(round(cm * 10))}
+      step={1 / scale}
+      value={round(value / scale)}
+      min={min / scale}
+      max={max / scale}
+      onChange={(shown) => onChange(round(shown * scale))}
     />
   );
 }

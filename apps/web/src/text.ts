@@ -1,14 +1,16 @@
 import type { EncodeError } from '@jinka/core';
+import type { LengthUnit } from './settings';
 
 export const format = (n: number, digits = 1) => n.toLocaleString('id-ID', { maximumFractionDigits: digits });
 
-/** Lengths are kept in mm and shown in cm. */
-export const formatCm = (mm: number) => format(mm / 10, 2);
+/** Lengths are kept in mm and shown in the unit chosen by the user. */
+export const mmPer = (unit: LengthUnit) => (unit === 'mm' ? 1 : 10);
+export const formatLength = (mm: number, unit: LengthUnit) => format(mm / mmPer(unit), 2);
 
-export function explainProblem(e: EncodeError): string {
+export function explainProblem(e: EncodeError, unit: LengthUnit): string {
   switch (e.code) {
     case 'before-origin':
-      return 'Ada garis sebelum titik nol. Tambah jarak dari titik nol, misalnya jadi 0,5 cm.';
+      return `Ada garis sebelum titik nol. Tambah jarak dari titik nol, misalnya jadi ${formatLength(5, unit)} ${unit}.`;
     case 'beyond-width':
       return 'Desain melewati area potong. Kecilkan, putar, atau geser awal potong.';
     case 'beyond-length':

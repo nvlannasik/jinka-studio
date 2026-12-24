@@ -1,6 +1,8 @@
 import type { JobOptions, Machine, Point, Rotation } from '@jinka/core';
 import type { Pacing } from '@jinka/transport';
 
+export type LengthUnit = 'mm' | 'cm';
+
 /** Kept between visits. */
 export const DEFAULT_SETTINGS = {
   gap: 3,
@@ -13,6 +15,8 @@ export const DEFAULT_SETTINGS = {
   force: 60,
   speedUnit: 1,
   jogStep: 10,
+  /** Only for display. Every stored length is in mm. */
+  displayUnit: 'cm' as LengthUnit,
   frontView: true,
   link: 'usb' as 'usb' | 'serial' | 'simulator',
   language: 'hpgl' as Machine['language'],

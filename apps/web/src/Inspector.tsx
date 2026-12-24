@@ -29,9 +29,21 @@ export function Inspector(props: InspectorProps) {
   return (
     <>
       <section>
-        <h2>Ukuran</h2>
+        <div className="heading">
+          <h2>Ukuran</h2>
+          <SelectField
+            label="Satuan"
+            value={s.displayUnit}
+            onChange={(displayUnit) => set({ displayUnit })}
+            options={[
+              ['cm', 'cm'],
+              ['mm', 'mm'],
+            ]}
+          />
+        </div>
         <div className="grid">
           <LengthField
+            unit={s.displayUnit}
             label="Lebar"
             value={p.width}
             min={0.1}
@@ -40,6 +52,7 @@ export function Inspector(props: InspectorProps) {
             onChange={(width) => place(ratio ? { width, height: round1(width / ratio) } : { width })}
           />
           <LengthField
+            unit={s.displayUnit}
             label="Tinggi"
             value={p.height}
             min={0.1}
@@ -79,6 +92,7 @@ export function Inspector(props: InspectorProps) {
             onChange={(copies) => place({ copies: Math.floor(copies) })}
           />
           <LengthField
+            unit={s.displayUnit}
             label="Jarak antar-stiker"
             value={s.gap}
             min={0}
@@ -86,6 +100,7 @@ export function Inspector(props: InspectorProps) {
             onChange={(gap) => set({ gap })}
           />
           <LengthField
+            unit={s.displayUnit}
             label="Jarak dari titik nol"
             value={s.margin}
             min={0}
@@ -93,6 +108,7 @@ export function Inspector(props: InspectorProps) {
             onChange={(margin) => set({ margin })}
           />
           <LengthField
+            unit={s.displayUnit}
             label="Lebar area potong"
             value={s.areaWidth}
             min={50}
