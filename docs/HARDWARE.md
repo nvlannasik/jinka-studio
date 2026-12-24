@@ -10,6 +10,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Geser pisau dari web berhasil dan arahnya sesuai tampak depan mesin:
   - Panah kiri menambah HPGL **Y** (kepala bergerak melintang, nol di kanan).
   - Panah atas menambah HPGL **X** (arah gulungan bahan).
+- Tes kotak 15 cm dengan setelan bawaan 40 unit/mm terukur **15,2 cm** (dibaca Noval, satu angka, arahnya belum disebut). Jadi 40 unit/mm membuat hasil sekitar 1,3% terlalu besar. Hitungannya 40 x 150 / 152 = 39,47 unit/mm, dekat dengan 39,45 (1002 dpi) yang dilaporkan untuk mesin 721 lain.
 - Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
 
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
@@ -22,7 +23,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
-- Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm). Pakai "Tes kotak 15 cm" dan Kalibrasi ukuran di app, lalu catat angkanya di sini.
+- Unit per mm yang tepat untuk tiap sumbu. Perlu ukuran kedua sisi kotak, lalu kotak kedua setelah koreksi harus terukur 15,0 cm. Bawaan app tetap 40 seperti v1 sampai itu terbukti.
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
