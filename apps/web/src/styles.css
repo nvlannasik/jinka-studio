@@ -1,36 +1,36 @@
 /*
- * The stage is a cutting mat with the material on it. It is the only strong surface; everything around it is quiet.
+ * Neutral grays and the blue of the display on the machine (--strong), so the design has the strongest color.
  * Magenta (--blade) marks the cut line, as in print-and-cut software, and the buttons that make the blade cut.
  * Nothing else may use it.
  */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#eef2f0, #0c1513);
-  --panel: light-dark(#fff, #14201d);
-  --field: light-dark(#f1f5f3, #1e2d29);
-  --raised: light-dark(#fff, #2a3c37);
-  --ink: light-dark(#12211d, #e8f0ed);
-  --mute: light-dark(#566863, #9bb0a9);
-  --line: light-dark(#dde5e2, #26352f);
-  --strong: light-dark(#0e5a4f, #8fd6c6);
-  --on-strong: light-dark(#fff, #07231d);
-  --tint: light-dark(#e2f0ec, #1b3a33);
-  --desk: light-dark(#14685b, #0b2923);
-  --desk-grid: light-dark(#2b7b6e, #14392f);
-  --desk-ink: light-dark(#cdeae3, #7fa69b);
-  --mat: light-dark(#fff, #1c2826);
-  --mat-grid: light-dark(#e3ebe8, #2b3a37);
-  --body: light-dark(#bccac5, #3a4c47);
-  --clamp: light-dark(#a35200, #ffb84d);
-  --loose: light-dark(#d3dcd9, #111a18);
-  --travel: light-dark(#8a9a95, #6f857e);
+  --bg: light-dark(#f3f4f6, #0e1014);
+  --panel: light-dark(#fff, #17191e);
+  --field: light-dark(#f2f3f5, #23262d);
+  --raised: light-dark(#fff, #343841);
+  --ink: light-dark(#17181c, #eceef2);
+  --mute: light-dark(#5d626d, #9ba1ad);
+  --line: light-dark(#e3e5e9, #2a2d35);
+  --strong: light-dark(#3a40d4, #a3a8ff);
+  --on-strong: light-dark(#fff, #14163a);
+  --tint: light-dark(#ecedfd, #282b4d);
+  --desk: light-dark(#e4e6eb, #101216);
+  --desk-grid: light-dark(#d5d8df, #1e2127);
+  --desk-ink: light-dark(#666c78, #868d9b);
+  --mat: light-dark(#fff, #262a32);
+  --mat-grid: light-dark(#e6e8ec, #353a44);
+  --body: light-dark(#26282d, #3b3f48);
+  --clamp: light-dark(#a85a00, #ffb84d);
+  --loose: light-dark(#d6d9df, #17191e);
+  --travel: light-dark(#8d93a0, #737a88);
   --blade: light-dark(#c4006b, #ff62b2);
   --on-blade: light-dark(#fff, #2b0018);
-  --focus: light-dark(#2456d6, #8fb0ff);
+  --focus: light-dark(#3a40d4, #a3a8ff);
   --bad: light-dark(#a3150c, #ff9d92);
   --bad-bg: light-dark(#fdeae7, #3d1c1f);
   --warn-bg: light-dark(#fff4e0, #33270f);
-  --float: 0 1px 2px light-dark(#0e2a2414, #0006), 0 8px 24px light-dark(#0e2a241f, #0008);
+  --float: 0 1px 2px light-dark(#0f121914, #0006), 0 8px 24px light-dark(#0f12191f, #0008);
   font:
     14px / 1.45 "Figtree Variable",
     system-ui,
@@ -243,7 +243,7 @@ legend {
   height: 19px;
   margin: 1px 0 0;
   border-radius: 10px;
-  background: light-dark(#b4c2bd, #43564f);
+  background: light-dark(#b9bdc6, #474c57);
   cursor: pointer;
   transition: background-color 0.15s;
 }
@@ -310,7 +310,7 @@ legend {
 .segments input:checked + span {
   background: var(--raised);
   color: var(--ink);
-  box-shadow: 0 1px 2px light-dark(#0e2a2426, #0006);
+  box-shadow: 0 1px 2px light-dark(#0f121926, #0006);
 }
 
 /* Text */
@@ -448,7 +448,7 @@ h1 {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: light-dark(#a9b8b3, #5b7068);
+  background: light-dark(#a9adb7, #636977);
 }
 .connection[data-on="true"] {
   color: var(--ink);
@@ -657,7 +657,11 @@ main[data-dragging="true"] .stage {
   max-width: calc(100% - 28px);
 }
 .camera .hint {
-  flex: 1 1 260px;
+  flex: 0 1 auto;
+  max-width: 62ch;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
 }
 
 /* Machine */
@@ -857,6 +861,10 @@ footer {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px 14px;
+}
+.stats:has(div:nth-child(4)) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 .stats dt {
   font-size: 12.5px;

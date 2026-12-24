@@ -195,6 +195,13 @@ function draw({ g, w, h, font, color, guides }: Pen, p: PreviewProps, { s, from,
   g.clip();
   grid('--mat-grid');
   g.restore();
+  g.strokeStyle = color('--travel');
+  g.strokeRect(
+    Math.min(matFrom, matTo),
+    Math.min(matBottom, matTop),
+    Math.abs(matTo - matFrom),
+    Math.abs(matTop - matBottom),
+  );
 
   g.font = `500 11px ${font}`;
   g.textBaseline = 'middle';

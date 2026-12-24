@@ -586,7 +586,7 @@ test('objects can be moved in the 3D view of the machine', async ({ page }) => {
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
   await page.getByRole('radio', { name: 'Mesin 3D' }).check();
   await openSample(page);
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('.machine-view');
   /** Middle of the cut lines on the screen. */
   const middle = () =>
     canvas.evaluate((c: HTMLCanvasElement) => {
@@ -630,6 +630,51 @@ test('objects can be moved in the 3D view of the machine', async ({ page }) => {
   await expect(right).toHaveValue(place);
   await button(page, 'Dari depan').click();
   await expect.poll(async () => Math.abs((await middle())[0] - mx)).toBeLessThan(1);
+});
+
+/** Width of the cut lines on the screen. */
+const cutWidth = (page: Page) =>
+  page.locator('.machine-view').evaluate((c: HTMLCanvasElement) => {
+    const { data, width } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    let [from, to] = [width, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] !== 196 || data[i + 1] !== 0 || data[i + 2] !== 107) continue;
+      from = Math.min(from, (i / 4) % width);
+      to = Math.max(to, (i / 4) % width);
+    }
+    return to - from;
+  });
+
+test('the 3D view is enlarged with the wheel and put back with a button', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('radio', { name: 'Mesin 3D' }).check();
+  await expect(page.locator('.machine-view')).toBeVisible();
+  await expect.poll(() => cutWidth(page)).toBeGreaterThan(20);
+  const before = await cutWidth(page);
+  const area = (await page.locator('.machine-view').boundingBox())!;
+  await page.mouse.move(area.x + area.width * 0.7, area.y + area.height * 0.55);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => cutWidth(page)).toBeGreaterThan(before * 1.4);
+  await button(page, 'Dari depan').click();
+  await expect.poll(() => cutWidth(page)).toBe(before);
+});
+
+test('without WebGL the design can still be placed on the machine', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      return type.startsWith('webgl') ? null : original.call(this, type as '2d', ...(rest as []));
+    } as typeof original;
+  });
+  await page.reload();
+  await openSample(page);
+  await page.getByRole('radio', { name: 'Mesin 3D' }).check();
+  await expect(page.getByText('WebGL mati')).toBeVisible();
+  await expect.poll(() => cutWidth(page)).toBeGreaterThan(20);
 });
 
 /** A 400 x 400 PNG: a disc of 200 pixels wide with a hole of 60, and a speck. */
@@ -1317,7 +1362,7 @@ test('works without a machine through the simulator', async ({ page }) => {
 
 for (const [colorScheme, material, blade] of [
   ['light', '255,255,255', '196,0,107'],
-  ['dark', '28,40,38', '255,98,178'],
+  ['dark', '38,42,50', '255,98,178'],
 ] as const) {
   test(`preview shows the material and the cut line in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });

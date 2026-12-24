@@ -37,13 +37,12 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { Tabs } from 'radix-ui';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadCurrent, saveCurrent } from './autosave';
 import { ImagePanel } from './ImagePanel';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
-import { MachineView } from './MachineView';
 import { coversMark, MARK_PLACES, marksOn, REGISTER_PROBLEMS } from './marks';
 import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
@@ -70,6 +69,8 @@ import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 import { nameOf, useDesign } from './useDesign';
 
+/** Loaded when it is first opened: three.js is as large as the rest of the app. */
+const MachineView = lazy(() => import('./MachineView').then((m) => ({ default: m.MachineView })));
 const TABS = [
   ['object', 'Objek', Shapes],
   ['material', 'Bahan', Layers],
@@ -544,13 +545,15 @@ export function App() {
       >
         <div className="stage" data-view={view}>
           {view === 'machine' ? (
-            <MachineView
-              {...shown}
-              originRuler={originOnRuler(settings)}
-              materialWidth={settings.materialWidth}
-              materialLength={settings.isSheet ? settings.materialLength : null}
-              clamps={clamps}
-            />
+            <Suspense fallback={null}>
+              <MachineView
+                {...shown}
+                originRuler={originOnRuler(settings)}
+                materialWidth={settings.materialWidth}
+                materialLength={settings.isSheet ? settings.materialLength : null}
+                clamps={clamps}
+              />
+            </Suspense>
           ) : (
             <Preview
               {...shown}

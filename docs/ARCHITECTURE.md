@@ -53,7 +53,8 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Magenta (`--blade`) hanya untuk garis potong dan tombol yang membuat pisau memotong.
 - `Preview` (bahan, untuk menyusun) dan `MachineView` (mesin 3D) memakai `useObjectCanvas` untuk memilih dan menggeser objek.
 - Ukur lewat sudut dan snap dihitung di `core/arrange.ts` (`cornerScale`, `snap`). Putaran hanya kelipatan 90 derajat, seperti v1. Gagang ukur dan putar hanya ada di `Preview`.
-- 3D digambar di canvas biasa. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, jadi tidak perlu library 3D.
+- Tampilan mesin memakai Three.js (`machineScene.ts`), dimuat baru saat pertama dibuka. Bentuknya meniru foto mesin Noval; yang terukur hanya penggaris, jarak dan celah roller, dan lebar klip.
+- Desain dan label digambar di canvas 2D di atasnya. `camera.ts` mengubah titik mesin ke layar dan sebaliknya, dan `aim` membuat kamera Three.js melihat titik yang sama persis. Tanpa WebGL, letak desain tetap bisa diatur.
 - Letak klip dihitung `suggestClamps` di `core`, dalam mm pada penggaris mesin.
 
 ## Objek (Fase 1)

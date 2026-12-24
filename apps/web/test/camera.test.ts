@@ -1,5 +1,6 @@
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { project, unproject } from '../src/camera';
+import { aim, place, project, unproject } from '../src/camera';
 
 const cameras = [
   { yaw: 0, pitch: 90 },
@@ -29,6 +30,25 @@ describe('a point on the screen is found back on the material', () => {
       const found = unproject(camera, project(camera, [...point, 0]));
       expect(found[0]).toBeCloseTo(point[0], 6);
       expect(found[1]).toBeCloseTo(point[1], 6);
+    }
+  });
+});
+
+describe('three.js draws a point where the design is drawn over it', () => {
+  test.each(cameras)('%o', (camera) => {
+    const [w, h] = [900, 600];
+    const view = { camera, scale: 0.8, center: [410, 350] as [number, number] };
+    const target = new PerspectiveCamera();
+    aim(target, view, w, h);
+    for (const point of [
+      [0, 0, 0],
+      [300, -80, 60],
+      [-350, 250, -40],
+    ] as const) {
+      const seen = new Vector3(...place(point)).project(target);
+      const [x, y] = project(camera, point);
+      expect(((seen.x + 1) / 2) * w).toBeCloseTo(x * view.scale + view.center[0], 4);
+      expect(((1 - seen.y) / 2) * h).toBeCloseTo(y * view.scale + view.center[1], 4);
     }
   });
 });
