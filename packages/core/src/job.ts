@@ -1,4 +1,4 @@
-import { bounds, dist, type Path, type Point } from './geometry';
+import { applyMatrix, bounds, dist, type Matrix, type Path, type Point } from './geometry';
 import { type Command, EncodeError, type EncodeOptions, encode } from './hpgl';
 import { type LayoutItem, type LayoutOptions, layout } from './layout';
 import { toolpath } from './toolpath';
@@ -10,6 +10,11 @@ export interface JobOptions extends LayoutOptions, Omit<EncodeOptions, 'penUp'> 
   overcut: number;
   /** Adds a rectangle around everything, so the waste can be peeled off in one piece. */
   weedBox?: boolean;
+  /**
+   * A printed sheet. The design is laid out on it, wherever the cut starts. `matrix` tells how it lies in the machine:
+   * from the sheet to the machine origin. Until that is known, the sheet is taken to start where the cut does.
+   */
+  sheet?: { width: number; length: number; matrix?: Matrix | undefined } | undefined;
 }
 export interface Job {
   /** Outlines as they will appear on the material: [across, along] mm from the start of the cut. */
@@ -21,12 +26,23 @@ export interface Job {
   travelLength: number;
   feedLength: number;
   shapeCount: number;
+  /** Around the design as it lies in the machine, to check its place with the blade up. */
+  frame: Point[];
 }
 
 export function buildJob(design: LayoutItem[], o: JobOptions): Job {
-  const paths = layout(design, o, o.machine.areaWidth - o.origin[0]);
-  if (o.weedBox) paths.push(weedBox(paths, o));
-  const toolpaths = paths.map((p) => toolpath(p, o.offset, o.overcut)).filter((t) => t.length > 1);
+  const width = o.sheet?.width ?? o.machine.areaWidth - o.origin[0];
+  const length = o.sheet?.length ?? (o.machine.areaLength ?? Number.POSITIVE_INFINITY) - o.origin[1];
+  const paths = layout(design, o, width);
+  if (o.weedBox) paths.push(weedBox(paths, o, width, length));
+  const inMachine = (all: Path[]) => {
+    if (!o.sheet?.matrix) return all;
+    const [a, b, c, d, e, f] = o.sheet.matrix;
+    return applyMatrix(all, [a, b, c, d, e - o.origin[0], f - o.origin[1]]);
+  };
+  const toolpaths = inMachine(paths)
+    .map((p) => toolpath(p, o.offset, o.overcut))
+    .filter((t) => t.length > 1);
 
   let [cutLength, travelLength, feedLength] = [0, 0, 0];
   let last: Point = [0, 0];
@@ -39,8 +55,23 @@ export function buildJob(design: LayoutItem[], o: JobOptions): Job {
     last = t.at(-1)!;
   }
 
-  const job: Job = { paths, commands: [], cutLength, travelLength, feedLength, shapeCount: toolpaths.length };
+  const box = bounds(paths);
+  const job: Job = {
+    paths,
+    commands: [],
+    cutLength,
+    travelLength,
+    feedLength: o.sheet ? box.y + box.h : feedLength,
+    shapeCount: toolpaths.length,
+    frame: inMachine([{ closed: true, pts: frameToolpath(paths) }])[0]!.pts,
+  };
   try {
+    if (o.sheet) {
+      const { x, y, w, h } = box;
+      if (Math.min(x, y) < 0) throw new EncodeError('before-origin', Math.min(x, y));
+      if (x + w > width) throw new EncodeError('beyond-width', x + w);
+      if (y + h > length) throw new EncodeError('beyond-length', y + h);
+    }
     job.commands = encode(toolpaths, o);
   } catch (e) {
     if (!(e instanceof EncodeError)) throw e;
@@ -50,13 +81,13 @@ export function buildJob(design: LayoutItem[], o: JobOptions): Job {
 }
 
 /** As far from the design as the stickers from each other, but on the material, with room for the blade offset. */
-function weedBox(paths: Path[], { gap, offset, origin, machine }: JobOptions): Path {
+function weedBox(paths: Path[], { gap, offset }: JobOptions, width: number, length: number): Path {
   const { x, y, w, h } = bounds(paths);
   const low = (edge: number) => Math.min(edge, Math.max(edge - gap, offset));
   const high = (edge: number, end: number) => Math.max(edge, Math.min(edge + gap, end - offset));
   const [x0, y0] = [low(x), low(y)];
-  const x1 = high(x + w, machine.areaWidth - origin[0]);
-  const y1 = high(y + h, (machine.areaLength ?? Number.POSITIVE_INFINITY) - origin[1]);
+  const x1 = high(x + w, width);
+  const y1 = high(y + h, length);
   return {
     closed: true,
     pts: [

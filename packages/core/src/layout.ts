@@ -56,13 +56,24 @@ export function layout(items: LayoutItem[], o: LayoutOptions, availableWidth: nu
     .sort((a, b) => a.area - b.area)
     .map((sorted) => sorted.path);
 
+  return copyPlaces(items, o, availableWidth).flatMap(([across, along]) => {
+    const [dx, dy] = [o.margin + across, o.margin + along];
+    return placed.map((p) => ({ closed: p.closed, pts: p.pts.map(([x, y]): Point => [x + dx, y + dy]) }));
+  });
+}
+
+/** How far each copy is moved from the first one. */
+export function copyPlaces(
+  items: Placed[],
+  o: Omit<LayoutOptions, 'mirror'>,
+  availableWidth: number,
+): Point[] {
   const { x: start, w, h } = extent(items);
   const columns = columnsIn(availableWidth - 2 * o.margin - start, w, o.gap);
-  return Array.from({ length: o.copies }, (_, i) => {
-    const dx = o.margin + (i % columns) * (w + o.gap);
-    const dy = o.margin + Math.floor(i / columns) * (h + o.gap);
-    return placed.map((p) => ({ closed: p.closed, pts: p.pts.map(([x, y]): Point => [x + dx, y + dy]) }));
-  }).flat();
+  return Array.from({ length: o.copies }, (_, i) => [
+    (i % columns) * (w + o.gap),
+    Math.floor(i / columns) * (h + o.gap),
+  ]);
 }
 
 /** How many copies fit beside each other. At least one: too large a design is refused by the encoder. */

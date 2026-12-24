@@ -5,6 +5,7 @@ export * from './hpgl';
 export * from './job';
 export * from './layout';
 export * from './pack';
+export * from './register';
 export * from './svg';
 export * from './svgPath';
 export * from './toolpath';
