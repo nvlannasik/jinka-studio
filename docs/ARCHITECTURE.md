@@ -102,6 +102,7 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Pemakai menggeser pisau ke tiap tanda dan mencatatnya. `register` menghitung matriks affine dari lembar ke mesin, dan menolak urutan terbalik, skala meleset lebih dari 10%, miring lebih dari 10 derajat, atau sudut antar-tanda yang meleset lebih dari 1 derajat.
 - `buildJob` menata desain pada lembar (`sheet`), lalu mengubah garisnya dengan matriks itu sebelum kompensasi pisau. Awal potong hanya menentukan tempat kepala menunggu.
 - Catatan tanda dihapus saat koneksi putus, Origin ditekan, atau ukuran bahan berubah. Memotong diblokir sampai ketiga tanda dicatat.
+- "Gambar dengan pulpen" menggantikan printer: `penDrawing` di `core` membuat tanda, garis desain (`artOf`), dan garis potong sebagai garis putus-putus, tanpa kompensasi pisau. Lembarnya dianggap tepat di awal potong, dan encoder menolak apa pun di luar lembar. Catatan tanda dihapus, karena lembarnya akan dipasang ulang.
 - Hanya untuk `feedAxis` X, karena pada sumbu Y encoder membalik arah desain.
 
 ## Kalibrasi ukuran

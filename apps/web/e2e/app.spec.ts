@@ -1624,6 +1624,98 @@ test('a printed sheet is cut after its three marks are recorded', async ({ page 
   await expect(cut).toBeDisabled();
 });
 
+test('a pen draws the sheet in place of a printer, with dashes where it will be cut', async ({ page }) => {
+  await openPrintable(page);
+  await tab(page, 'Objek');
+  await page.getByLabel('Garis tepi').fill('0.2');
+  await tab(page, 'Mesin');
+  await page.getByLabel('Overcut').fill('0');
+  await page.getByLabel('Offset pisau').fill('0');
+  type Line = [number, number][];
+  // From where the pen goes down.
+  const linesIn = (plt: string): Line[] =>
+    [...plt.matchAll(/PU\d+,\d+;(?:PD\d+,\d+;)+/g)].map(([line]) =>
+      [...line.matchAll(/(\d+),(\d+)/g)].map((m): [number, number] => [+m[2]! / 40, +m[1]! / 40]),
+    );
+  const lengthOf = (line: Line) =>
+    line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i]![0], y - line[i]![1]), 0);
+  const [outline] = linesIn(await plt(page)) as [Line];
+  // Whatever pen it is, it has no blade that trails behind.
+  await page.getByLabel('Overcut').fill('1');
+  await page.getByLabel('Offset pisau').fill('0.25');
+
+  await tab(page, 'Bahan');
+  const draw = button(page, 'Gambar dengan pulpen');
+  await expect(draw).toBeDisabled();
+  await disablePacing(page);
+  await connect(page);
+  await tab(page, 'Bahan');
+  await draw.click();
+  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  const lines = linesIn(await received(page));
+  expect(lines.slice(0, 6)).toEqual([
+    [
+      [5, 8],
+      [11, 8],
+    ],
+    [
+      [8, 5],
+      [8, 11],
+    ],
+    [
+      [199, 8],
+      [205, 8],
+    ],
+    [
+      [202, 5],
+      [202, 11],
+    ],
+    [
+      [5, 269],
+      [11, 269],
+    ],
+    [
+      [8, 266],
+      [8, 272],
+    ],
+  ]);
+  // The picture itself, 2 mm inside the cut line.
+  const art = lines[6]!;
+  expect(art[0]).toEqual(art.at(-1));
+  const across = (line: Line) => Math.max(...line.map(([x]) => x)) - Math.min(...line.map(([x]) => x));
+  expect(across(outline) - across(art)).toBeCloseTo(4, 0);
+  const dashes = lines.slice(7);
+  expect(dashes.length).toBeGreaterThan(20);
+  expect(dashes.reduce((sum, line) => sum + lengthOf(line), 0) / lengthOf(outline)).toBeCloseTo(0.6, 1);
+  const toOutline = ([x, y]: [number, number]) =>
+    Math.min(
+      ...outline.slice(1).map(([bx, by], i) => {
+        const [ax, ay] = outline[i]!;
+        const [dx, dy] = [bx - ax, by - ay];
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      }),
+    );
+  expect(Math.max(...dashes.flat().map(toOutline))).toBeLessThan(0.06);
+
+  // Nothing is cut before the marks are found, and a change to the design is noticed.
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+  await expect(button(page, 'Catat tanda 1')).toBeVisible();
+  await tab(page, 'Objek');
+  await page.getByLabel('Dari tepi depan').fill('8');
+  await expect(page.getByText('berubah sejak terakhir dicetak')).toBeVisible();
+});
+
+test('a pen never draws beside the sheet', async ({ page }) => {
+  await openPrintable(page);
+  await connect(page);
+  await tab(page, 'Objek');
+  await page.getByLabel('Dari tepi kanan').fill('16');
+  await tab(page, 'Bahan');
+  await expect(button(page, 'Gambar dengan pulpen')).toBeDisabled();
+  await expect(page.getByText('Desain belum muat di lembar ini').first()).toBeVisible();
+});
+
 test('marks that cannot be right are refused', async ({ page }) => {
   await openPrintable(page);
   await connect(page);

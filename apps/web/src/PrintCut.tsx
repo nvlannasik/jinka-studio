@@ -1,5 +1,5 @@
 import { MARK_MARGIN_MM } from '@jinka/core';
-import { Printer } from 'lucide-react';
+import { PenLine, Printer } from 'lucide-react';
 import { CheckField, LengthField } from './fields';
 import { Info } from './Info';
 import { type Change, canPrintCut, isPrintCut, type Settings } from './settings';
@@ -12,9 +12,20 @@ interface PrintCutProps {
   /** Whether anything has a color of its own, so that bleed matters. */
   hasColor: boolean;
   onPrint: () => void;
+  /** Why a pen in the machine cannot draw the sheet now. */
+  penProblem: string | undefined;
+  onDraw: () => void;
 }
 
-export function PrintCut({ settings: s, onSettings, problem, hasColor, onPrint }: PrintCutProps) {
+export function PrintCut({
+  settings: s,
+  onSettings,
+  problem,
+  hasColor,
+  onPrint,
+  penProblem,
+  onDraw,
+}: PrintCutProps) {
   return (
     <section>
       <div className="heading">
@@ -36,6 +47,11 @@ export function PrintCut({ settings: s, onSettings, problem, hasColor, onPrint }
           <p>
             Di dialog cetak, pilih skala 100% (bukan “Sesuaikan halaman”), ukuran kertas yang sama, dan warna
             latar tidak diperlukan.
+          </p>
+          <p>
+            Tanpa printer, pulpen di tempat pisau bisa menggambar lembarnya: tanda silang, garis desain, dan
+            garis putus-putus di tempat yang akan dipotong. Setelah itu lepas lembarnya, ganti pulpen dengan
+            pisau, pasang lagi, lalu catat ketiga tanda.
           </p>
           <p>Beri garis tepi 2 mm pada gambar, supaya selisih kecil tidak terlihat.</p>
         </Info>
@@ -79,6 +95,21 @@ export function PrintCut({ settings: s, onSettings, problem, hasColor, onPrint }
                 ? 'Cetak dengan skala 100%, di kertas stiker yang akan dipotong.'
                 : 'Tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan. Pilih skala 100%.')}
           </p>
+        </>
+      )}
+      {isPrintCut(s) && (
+        <>
+          <button type="button" disabled={penProblem !== undefined} onClick={onDraw}>
+            <PenLine size={17} aria-hidden="true" />
+            Gambar dengan pulpen
+          </button>
+          {/* The same problem is already explained below the other button. */}
+          {(!penProblem || penProblem !== problem) && (
+            <p className="hint">
+              {penProblem ??
+                'Ganti pisau dengan pulpen dulu. Pojok kanan depan lembar harus tepat di awal potong.'}
+            </p>
+          )}
         </>
       )}
     </section>

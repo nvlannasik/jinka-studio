@@ -118,6 +118,15 @@ export async function outlineImage(spec: ImageSpec): Promise<{ paths: Path[]; no
   };
 }
 
+/** The lines that show what an object looks like, for a pen, where the cut lines do not. In the units of the object. */
+export async function artOf({ paths, letters, text, svg, image, printOnly }: DesignObject): Promise<Path[]> {
+  if (text?.spec.cut === 'outline') return letters ?? [];
+  if (svg?.cut === 'outline') return svg.lines;
+  if (image && (image.distance > 0 || printOnly))
+    return (await outlineImage({ ...image, distance: 0, fillHoles: false })).paths;
+  return printOnly ? paths : [];
+}
+
 /** Starts with what fits most images: a sticker around a transparent one, the exact shape otherwise. */
 export async function readImage(data: Uint8Array): Promise<ImageSpec> {
   const { pixels, density } = await load(data);

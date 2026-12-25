@@ -1,4 +1,5 @@
 import {
+  applyMatrix,
   bounds,
   buildJob,
   type Command,
@@ -10,6 +11,8 @@ import {
   MAX_FEED_MM,
   type Path,
   type Point,
+  penDrawing,
+  placePaths,
   RegisterError,
   register,
   testBox,
@@ -51,6 +54,7 @@ import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
 import { PrintCut } from './PrintCut';
 import { PrintSheet } from './PrintSheet';
+import { artOf } from './pictures';
 import { type Project, readProject, writeProject } from './project';
 import { SvgPanel } from './SvgPanel';
 import {
@@ -269,6 +273,18 @@ export function App() {
         : coversMark(printed, places, mirror, margin, settings.bleed, marks)
           ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
           : undefined;
+
+  const penProblem = !job
+    ? 'Belum ada garis yang akan dipotong.'
+    : job.problem
+      ? 'Desain belum muat di lembar ini.'
+      : coversMark(objects, places, mirror, margin, 0, marks)
+        ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
+        : !machine.connected
+          ? 'Hubungkan mesin dulu.'
+          : machine.busy || machine.moving
+            ? 'Tunggu mesin selesai.'
+            : undefined;
 
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
   /** The middle of the material, and its other edge with the same margin. */
@@ -511,8 +527,8 @@ export function App() {
     say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
-  function sendShapes(shapes: Point[][], done: string, penUp = false) {
-    const options: EncodeOptions = { ...toJobOptions(settings, design, machine.origin), penUp };
+  function sendShapes(shapes: Point[][], done: string, penUp = false, s = settings) {
+    const options: EncodeOptions = { ...toJobOptions(s, design, machine.origin), penUp };
     try {
       send(encode(shapes, options), done);
     } catch (e) {
@@ -526,6 +542,31 @@ export function App() {
       shapes.map((shape) => toolpath(shape, settings.offset, settings.overcut)),
       sent,
     );
+
+  /** Does what the printer would do, with a pen in place of the blade. */
+  async function drawSheet() {
+    if (!job || penProblem) return;
+    try {
+      const art = await Promise.all(
+        objects.map(async (o) => placePaths(o, o.paths.length ? await artOf(o) : [], mirror)),
+      );
+      const onSheet = places.flatMap(([dx, dy]) =>
+        applyMatrix(art.flat(), [1, 0, 0, 1, margin + dx, margin + dy]),
+      );
+      // The sheet is about to be taken out, so it will lie in another place.
+      setFound([]);
+      setPrintedFrom(printable);
+      sendShapes(
+        penDrawing(marks, onSheet, job.paths),
+        'Semua data terkirim. Tunggu pulpen selesai, lepas lembarnya, ganti pulpen dengan pisau, pasang lagi, lalu catat ketiga tanda.',
+        false,
+        // Without the marks the sheet itself is the limit, so the encoder refuses anything beside it.
+        { ...settings, printCut: false },
+      );
+    } catch (e) {
+      fail(e);
+    }
+  }
 
   function download(content: BlobPart, type: string, extension: string, object = objects[0]) {
     const url = URL.createObjectURL(new Blob([content], { type }));
@@ -776,6 +817,8 @@ export function App() {
                 onSettings={changeSettings}
                 problem={printProblem}
                 hasColor={printed.some((o) => !o.image)}
+                penProblem={penProblem}
+                onDraw={drawSheet}
                 onPrint={() => {
                   if (isPrinted) setPrintedFrom(printable);
                   setIsPrinting(true);

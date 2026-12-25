@@ -1,5 +1,6 @@
 export * from './arrange';
 export * from './clamps';
+export * from './drawing';
 export * from './geometry';
 export * from './hpgl';
 export * from './job';
