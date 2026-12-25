@@ -17,6 +17,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 ### Potong mengikuti tanda (25 Des 2026)
 - Lembar digambar mesin dengan pulpen ("Gambar dengan pulpen"), dilepas, dipasang lagi, ketiga tandanya dicatat, lalu dipotong dengan pisau. Menurut Noval, hasilnya sesuai dengan perhitungan (target di bawah 1 mm). Angka selisih dan kemiringan lembarnya tidak dicatat.
 - Pulpen bisa dipasang di tempat pisau dan menggambar dari app.
+- Lembar yang tidak dipindah: digambar pulpen, pulpen diganti pisau, lalu dipotong setelah letaknya dicatat ulang ("Lembar tidak dipindah"). Menurut Noval hasilnya presisi (dicatat 26 Des 2026). Angka selisihnya tidak dicatat.
 
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
 - Penggaris depan 0 sampai 72 cm, angka 0 di kanan.
