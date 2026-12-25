@@ -101,4 +101,6 @@ More detail, in Indonesian: [architecture](docs/ARCHITECTURE.md) and [roadmap](d
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now. The bundled fonts are under the SIL Open Font License; each license is next to its font in `apps/web/src/fonts`.
+[MIT](LICENSE), © 2026 Ahmad Naoval Annasik. The software comes without any warranty, also for damage to a machine or material.
+
+The bundled fonts are not covered by it. They are under the SIL Open Font License; each license is next to its font in `apps/web/src/fonts`.
