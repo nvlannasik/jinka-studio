@@ -18,6 +18,7 @@ import {
   rotateItems,
   type ShapeSpec,
   shapePaths,
+  silhouette,
   type TraceMode,
   type TraceOptions,
   tidy,
@@ -29,6 +30,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_FONTS, type FontChoice } from './fonts';
 import { amend, commit, redo, start, undo } from './history';
 import { outlineImage, readImage } from './pictures';
+import { type Art, loadArt } from './svgPicture';
 
 export interface TextSpec extends TextOptions {
   fontId: string;
@@ -48,6 +50,17 @@ export interface ImageSpec extends TraceOptions {
   mode: TraceMode;
   sensitivity: number;
 }
+/** Lengths are in mm at the size of the file, so the distance grows with the object. */
+export interface SvgSpec {
+  art: Art;
+  /** Every line in the file. */
+  lines: Path[];
+  cut: 'all' | 'outline';
+  /** From the drawing to the line around it. */
+  distance: number;
+  /** Printed as it is in the file. */
+  isColored: boolean;
+}
 interface Outlines {
   paths: Path[];
   /** Of a text with a line around it, because `paths` may then be only that line. */
@@ -64,9 +77,11 @@ export interface DesignObject extends LayoutItem, Outlines {
   text?: { spec: TextSpec; scale: number };
   image?: ImageSpec;
   shape?: Shape;
+  /** Not in SVG objects from before their colors could be printed. */
+  svg?: SvgSpec;
   /** Printed inside the cut lines, as #rrggbb. Not for images, which have their own colors. */
   fill?: string | undefined;
-  /** Printed between the letters and the line around them. */
+  /** Printed between the letters or the colors of an SVG and the line around them. */
   backing?: string | undefined;
 }
 
@@ -92,6 +107,10 @@ const EMPTY: Content = { objects: [], mirror: false, copies: 1 };
 
 const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
 const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height: round1(box.h * scale) });
+
+/** From the size an object was made at to its real size. */
+export const scaleOf = ({ box, width, height }: DesignObject) =>
+  box.w > box.h ? width / box.w : height / box.h;
 
 const drawn = (shape: Shape, width: number, height: number) => ({
   shape,
@@ -186,7 +205,7 @@ export function useDesign(onError: (e: unknown) => void) {
   const [selection, setSelection] = useState({ ids: [] as number[], isNew: false });
   const [fonts, setFonts] = useState(BUILT_IN_FONTS);
   const lastId = useRef(0);
-  const outlined = useRef(new WeakSet<TextSpec | ImageSpec>());
+  const outlined = useRef(new WeakSet<TextSpec | ImageSpec | Art>());
   const report = useRef(onError);
   report.current = onError;
 
@@ -211,7 +230,12 @@ export function useDesign(onError: (e: unknown) => void) {
   // Redraws a text or an image after its spec changed, in every step that has this spec. Otherwise undo could bring
   // back a text with the outlines of another one.
   useEffect(() => {
-    for (const { text, image } of objects) {
+    for (const { text, image, svg } of objects) {
+      if (svg && !outlined.current.has(svg.art)) {
+        outlined.current.add(svg.art);
+        const show = () => setHistory((h) => amend(h, (c) => ({ ...c, objects: [...c.objects] })));
+        loadArt(svg.art).then(show, (e) => report.current(e));
+      }
       const spec = text?.spec ?? image;
       if (!spec || outlined.current.has(spec)) continue;
       outlined.current.add(spec);
@@ -234,7 +258,7 @@ export function useDesign(onError: (e: unknown) => void) {
 
   function add(
     outlines: Outlines,
-    content: Pick<DesignObject, 'file' | 'text' | 'image' | 'shape'>,
+    content: Pick<DesignObject, 'file' | 'text' | 'image' | 'shape' | 'svg'>,
     gap: number,
     availableWidth: number,
   ) {
@@ -284,8 +308,8 @@ export function useDesign(onError: (e: unknown) => void) {
     redo: useCallback(() => setHistory(redo), []),
     clear: () => step(() => EMPTY),
 
-    addSvg: (file: string, outlines: Outlines, gap: number, availableWidth: number) =>
-      add(outlines, { file }, gap, availableWidth),
+    addSvg: (file: string, outlines: Outlines, svg: SvgSpec, gap: number, availableWidth: number) =>
+      add(outlines, { file, svg }, gap, availableWidth),
     addShape(kind: Shape['kind'], radius: number, gap: number, availableWidth: number) {
       const isCircle = kind === 'ellipse';
       const shape = { kind, radius, isLocked: isCircle };
@@ -439,6 +463,23 @@ export function useDesign(onError: (e: unknown) => void) {
       change(id, 'shape', ({ shape, width, height }) =>
         shape ? drawn({ ...shape, ...to }, width, height) : {},
       ),
+    changeSvg: (id: number, to: Partial<Pick<SvgSpec, 'cut' | 'distance'>>) =>
+      change(id, 'svg', (o) => {
+        if (!o.svg) return {};
+        const svg = { ...o.svg, ...to };
+        const outline = svg.cut === 'outline' ? silhouette(svg.lines, svg.distance) : [];
+        // Only loose lines and no distance: there is no edge to cut.
+        const paths = outline.length ? outline : svg.lines;
+        const box = bounds(paths);
+        return { svg, paths, box, ...sizeOf(box, scaleOf(o)) };
+      }),
+    showSvgColors: (isColored: boolean) =>
+      step((c) => ({
+        ...c,
+        objects: c.objects.map((o) =>
+          o.svg && chosenIds.includes(o.id) ? { ...o, svg: { ...o.svg, isColored } } : o,
+        ),
+      })),
     changeText: (id: number, to: Partial<TextSpec>) =>
       change(id, 'text', ({ text }) => ({ text: text && { ...text, spec: { ...text.spec, ...to } } })),
     changeImage: (id: number, to: Partial<Omit<ImageSpec, 'data' | 'scale'>>) =>

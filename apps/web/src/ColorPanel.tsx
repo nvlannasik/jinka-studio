@@ -1,8 +1,10 @@
 import { BringToFront, SendToBack, X } from 'lucide-react';
 import { useId } from 'react';
+import { hasBacking } from './colors';
 import { CheckField } from './fields';
 import { IconButton } from './IconButton';
 import { Info } from './Info';
+import { isPicture } from './pictures';
 import type { Design } from './useDesign';
 
 interface ColorFieldProps {
@@ -33,8 +35,9 @@ function ColorField({ label, value, onChange }: ColorFieldProps) {
 /** How the chosen objects are printed. */
 export function ColorPanel({ design }: { design: Design }) {
   const { chosen, objects, paint } = design;
-  const colored = chosen.filter((o) => !o.image);
-  const hasBacking = colored.some((o) => o.text && o.text.spec.cut !== 'text');
+  const colored = chosen.filter((o) => !isPicture(o));
+  const backed = chosen.filter(hasBacking);
+  const svgs = chosen.filter((o) => o.svg);
   /** Only when all agree. */
   const common = <T,>(values: T[]) => (values.every((v) => v === values[0]) ? values[0] : undefined);
   return (
@@ -47,20 +50,28 @@ export function ColorPanel({ design }: { design: Design }) {
             “Hanya dicetak” cocok untuk tulisan di dalam label: tulisannya dicetak, dan pisau hanya memotong
             tepi label.
           </p>
+          <p>Warna asli SVG mencetak SVG seperti di berkasnya, termasuk gradasi.</p>
           <p>Objek yang ada di depan menutupi yang di belakangnya.</p>
         </Info>
       </div>
-      {colored.length > 0 && (
+      {svgs.length > 0 && (
+        <CheckField checked={svgs.every((o) => o.svg!.isColored)} onChange={design.showSvgColors}>
+          Warna asli SVG
+        </CheckField>
+      )}
+      {colored.length + backed.length > 0 && (
         <div className="grid">
-          <ColorField
-            label={hasBacking ? 'Warna huruf' : 'Warna'}
-            value={common(colored.map((o) => o.fill))}
-            onChange={(fill) => paint({ fill })}
-          />
-          {hasBacking && (
+          {colored.length > 0 && (
+            <ColorField
+              label={colored.some(hasBacking) ? 'Warna huruf' : 'Warna'}
+              value={common(colored.map((o) => o.fill))}
+              onChange={(fill) => paint({ fill })}
+            />
+          )}
+          {backed.length > 0 && (
             <ColorField
               label="Warna alas"
-              value={common(colored.map((o) => o.backing))}
+              value={common(backed.map((o) => o.backing))}
               onChange={(backing) => paint({ backing })}
             />
           )}

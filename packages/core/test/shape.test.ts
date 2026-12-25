@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { areaOf, bounds, outlineAround, type Path, type Point, shapePaths } from '../src';
+import { describe, expect, test } from 'vitest';
+import { areaOf, bounds, outlineAround, type Path, type Point, shapePaths, silhouette } from '../src';
 
 const pointsOf = (paths: Path[]) => paths[0]!.pts;
 
@@ -50,4 +50,45 @@ test('an outline goes around everything, without holes, and joins what is close'
   expect(y).toBeCloseTo(-2, 1);
   expect(w).toBeCloseTo(47, 1);
   expect(h).toBeCloseTo(24, 1);
+});
+
+describe('the outer edge of a drawing', () => {
+  const box = (x: number, y: number, size: number, isReversed = false): Path => {
+    const pts: Point[] = [
+      [x, y],
+      [x + size, y],
+      [x + size, y + size],
+      [x, y + size],
+    ];
+    return { closed: true, pts: isReversed ? pts.reverse() : pts };
+  };
+  test('leaves out what lies inside, whichever way the lines go', () => {
+    for (const [a, b] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ]) {
+      const outline = silhouette([box(0, 0, 40, a), box(10, 10, 10, b)], 0);
+      expect(outline).toHaveLength(1);
+      expect(bounds(outline)).toEqual({ x: 0, y: 0, w: 40, h: 40 });
+    }
+  });
+  test('joins parts that overlap, and keeps separate parts apart', () => {
+    expect(silhouette([box(0, 0, 20), box(10, 10, 20, true)], 0)).toHaveLength(1);
+    expect(silhouette([box(0, 0, 20), box(30, 0, 20)], 0)).toHaveLength(2);
+    expect(silhouette([box(0, 0, 20), box(30, 0, 20)], 6)).toHaveLength(1);
+  });
+  test('goes around open lines too, when there is a distance', () => {
+    const line: Path = {
+      closed: false,
+      pts: [
+        [0, 0],
+        [30, 0],
+      ],
+    };
+    const { x, y, w, h } = bounds(silhouette([line], 2));
+    expect([x, y, w, h].map(Math.round)).toEqual([-2, -2, 34, 4]);
+    expect(silhouette([line], 0)).toEqual([]);
+  });
 });

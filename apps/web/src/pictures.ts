@@ -7,7 +7,8 @@ import {
   type TraceMode,
   traceField,
 } from '@jinka/core';
-import type { ImageSpec } from './useDesign';
+import { loadedArt } from './svgPicture';
+import type { DesignObject, ImageSpec } from './useDesign';
 
 /** An image at the size it is traced at. */
 interface Picture {
@@ -35,8 +36,33 @@ export const SENSITIVITY: Record<TraceMode, number> = { alpha: 0.5, dark: 0.5, b
 const loading = new WeakMap<Uint8Array, Promise<Picture>>();
 const loaded = new WeakMap<Uint8Array, Picture>();
 
-/** The image to draw below the cut lines, once it is loaded. */
-export const pictureOf = (data: Uint8Array) => loaded.get(data);
+/** Has colors of its own, instead of the ones that were picked for it. */
+export const isPicture = ({ image, svg }: DesignObject) => image !== undefined || svg?.isColored === true;
+
+/** What to draw below the cut lines, once it is loaded. Its place is in the same units as the lines. */
+export function pictureIn({ image, svg, box }: DesignObject) {
+  const art = svg?.isColored ? loadedArt(svg.art) : undefined;
+  if (svg && art) return { canvas: art.canvas, place: svg.art.region, clip: null, toUrl: () => art.url };
+  const picture = image && loaded.get(image.data);
+  if (!picture) return;
+  const scale = image.scale / picture.density;
+  const { width, height } = picture.canvas;
+  return {
+    canvas: picture.canvas,
+    // The lines count from the middle of the first pixel.
+    place: { x: -scale / 2, y: -scale / 2, w: width * scale, h: height * scale },
+    // The background of an image would cover other objects.
+    clip: box,
+    /** Not `convertToBlob`: Chrome does that when it is idle, so on a busy computer the dialog might never open. */
+    toUrl() {
+      // The same pixels that were traced, so the print cannot differ from the cut line.
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [width, height];
+      canvas.getContext('2d')!.drawImage(picture.canvas, 0, 0);
+      return canvas.toDataURL();
+    },
+  };
+}
 
 function load(data: Uint8Array): Promise<Picture> {
   const read = async (): Promise<Picture> => {

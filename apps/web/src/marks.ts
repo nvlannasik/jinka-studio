@@ -1,7 +1,7 @@
 import { MARK_ARM_MM, marksFor, type Point, type RegisterProblem } from '@jinka/core';
+import { printBoxOf } from './colors';
 import { heldLengthOf, type Settings } from './settings';
 import type { DesignObject } from './useDesign';
-import { boxOf } from './useObjectCanvas';
 
 /** In the order of `marksFor`, as seen from the front of the machine. */
 export const MARK_PLACES = ['kanan depan', 'kiri depan', 'kanan belakang'];
@@ -19,13 +19,14 @@ export const REGISTER_PROBLEMS: Record<RegisterProblem, string> = {
 export function coversMark(
   objects: DesignObject[],
   places: Point[],
+  mirror: boolean,
   margin: number,
   bleed: number,
   marks: Point[],
 ) {
   const reach = MARK_ARM_MM + Math.max(1, bleed);
   return objects.some((object) => {
-    const { x, y, w, h } = boxOf(object, margin);
+    const { x, y, w, h } = printBoxOf(object, mirror, margin);
     return places.some(([dx, dy]) =>
       marks.some(
         ([mx, my]) =>

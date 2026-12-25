@@ -41,7 +41,7 @@ import {
 import { Tabs } from 'radix-ui';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadCurrent, saveCurrent } from './autosave';
-import { isPrintable } from './colors';
+import { isPrintable, printBoxOf } from './colors';
 import { ImagePanel } from './ImagePanel';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
@@ -52,6 +52,7 @@ import { Preview } from './Preview';
 import { PrintCut } from './PrintCut';
 import { PrintSheet } from './PrintSheet';
 import { type Project, readProject, writeProject } from './project';
+import { SvgPanel } from './SvgPanel';
 import {
   clampsFor,
   heldLengthOf,
@@ -67,11 +68,11 @@ import {
   toMachine,
   toPacing,
 } from './settings';
+import { loadArt, readArt } from './svgPicture';
 import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
-import { type DesignObject, nameOf, useDesign } from './useDesign';
-import { boxOf } from './useObjectCanvas';
+import { type DesignObject, nameOf, scaleOf, useDesign } from './useDesign';
 import { useUpdate } from './useUpdate';
 
 /** Loaded when it is first opened: three.js is as large as the rest of the app. */
@@ -254,8 +255,10 @@ export function App() {
   }, [job, objects, copies, gap, margin, materialWidth]);
   const printed = objects.filter(isPrintable);
   const isOnSheet = printed.every((o) => {
-    const { x, y, w, h } = boxOf(o, margin);
-    return places.every(([dx, dy]) => x + dx + w <= materialWidth && y + dy + h <= materialLength);
+    const { x, y, w, h } = printBoxOf(o, mirror, margin);
+    return places.every(
+      ([dx, dy]) => Math.min(x, y) >= 0 && x + dx + w <= materialWidth && y + dy + h <= materialLength,
+    );
   });
   const printProblem = !printed.length
     ? 'Beri warna pada objek di tab Objek, atau tambahkan gambar.'
@@ -263,7 +266,7 @@ export function App() {
       ? 'Semua objek hanya dicetak. Matikan pilihan di atas untuk mencetak tanpa tanda.'
       : !isOnSheet || (isPrinted && job?.problem)
         ? 'Desain belum muat di lembar ini.'
-        : coversMark(objects, places, margin, settings.bleed, marks)
+        : coversMark(printed, places, mirror, margin, settings.bleed, marks)
           ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
           : undefined;
 
@@ -382,12 +385,16 @@ export function App() {
         await design.addImage(file.name, new Uint8Array(await file.arrayBuffer()), settings.gap, room);
         return say('Gambar ditambahkan. Periksa garis potong dan ukurannya sebelum memotong.');
       }
-      const { paths, notes } = importSvg(await file.text());
+      const text = await file.text();
+      const { paths, notes, view } = importSvg(text);
       if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
       const box = bounds(paths);
       if (box.w <= 0 && box.h <= 0) throw new Error('Desain kosong.');
+      const { art, isColorful } = await readArt(text, view);
+      await loadArt(art);
+      const svg = { art, lines: paths, cut: 'all' as const, distance: 0, isColored: isColorful };
       setTab('object');
-      design.addSvg(file.name, { paths, notes }, settings.gap, room);
+      design.addSvg(file.name, { paths, notes }, svg, settings.gap, room);
       say('SVG ditambahkan. Periksa ukurannya sebelum memotong.');
     } catch (e) {
       say(messageOf(e), true);
@@ -729,6 +736,16 @@ export function App() {
                 }}
                 design={design}
                 unit={unit}
+              />
+            )}
+            {tab === 'object' && selected?.svg && (
+              <SvgPanel
+                key={selected.id}
+                id={selected.id}
+                spec={selected.svg}
+                scale={scaleOf(selected)}
+                unit={unit}
+                design={design}
               />
             )}
             {tab === 'object' && selected?.text && (

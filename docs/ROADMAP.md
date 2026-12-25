@@ -31,5 +31,4 @@ Mulai potong tetap butuh konfirmasi bahwa bahan sudah terpasang.
 
 ## Utang (ditunda, bukan dibatalkan)
 - **Tes cetak lalu potong di mesin (Fase 4).** Kodenya sudah ada dan lolos tes dengan mesin tiruan, tetapi kriteria selesainya belum terbukti. Ditunda 25 Des 2026 karena printer Noval bermasalah. Sampai dites, jangan sebut Fase 4 selesai. Sejak 25 Des 2026 warna teks dan bentuk juga ikut dicetak; ketelitiannya sama-sama belum terbukti. Yang dibutuhkan: selisih garis potong terhadap cetakan di sisi kiri, kanan, atas, dan bawah dalam mm.
-- **SVG dengan warna aslinya.** Sekarang SVG hanya bisa dicetak dengan satu warna. Gradasi, efek, dan gambar di dalam SVG butuh cara lain daripada garis.
 - **Fakta mesin yang belum dicatat.** Lihat "Belum terbukti" di HARDWARE.md, terutama apakah mesin memakai kecepatan dan tekanan dari app.

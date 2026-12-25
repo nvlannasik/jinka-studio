@@ -3,7 +3,7 @@ import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
 import { paint } from './colors';
 import { IconButton } from './IconButton';
-import { pictureOf } from './pictures';
+import { pictureIn } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
 import type { DesignObject } from './useDesign';
@@ -262,11 +262,12 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
     );
   }
 
-  function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject, [dx, dy]: Point) {
-    const picture = image && pictureOf(image.data);
+  function drawPicture(object: DesignObject, [dx, dy]: Point) {
+    const picture = pictureIn(object);
     if (!picture) return;
-    const scale = image.scale / picture.density;
-    const b = boxOf({ box, width, height, rotate, ...object }, p.margin);
+    const { box, width, height, rotate } = object;
+    const { canvas, place, clip } = picture;
+    const b = boxOf(object, p.margin);
     g.save();
     g.globalAlpha = isPrint ? 1 : 0.45;
     // Turned around the middle of the object, in the same order as the cut lines: mirrored first.
@@ -274,18 +275,12 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
     g.rotate(((rotate + (p.frontView ? 0 : 180)) * Math.PI) / 180);
     g.scale(((p.mirror ? -1 : 1) * s * width) / box.w, (s * height) / box.h);
     g.translate(-box.x - box.w / 2, -box.y - box.h / 2);
-    // The background of an image would cover other objects.
-    g.beginPath();
-    g.rect(box.x, box.y, box.w, box.h);
-    g.clip();
-    // The lines count from the middle of the first pixel.
-    g.drawImage(
-      picture.canvas,
-      -scale / 2,
-      -scale / 2,
-      picture.canvas.width * scale,
-      picture.canvas.height * scale,
-    );
+    if (clip) {
+      g.beginPath();
+      g.rect(clip.x, clip.y, clip.w, clip.h);
+      g.clip();
+    }
+    g.drawImage(canvas, place.x, place.y, place.w, place.h);
     g.restore();
   }
 

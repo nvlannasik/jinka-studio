@@ -1,7 +1,7 @@
 import type { Path, Point } from '@jinka/core';
 import { BUILT_IN_FONTS } from './fonts';
 import type { Settings } from './settings';
-import type { Content, DesignObject, ImageSpec, Shape, TextSpec } from './useDesign';
+import type { Content, DesignObject, ImageSpec, Shape, SvgSpec, TextSpec } from './useDesign';
 
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
 export type Material = Pick<
@@ -67,13 +67,12 @@ export function parseProject(raw: unknown): Project {
 }
 
 function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
-  const box = object(o.box);
   return {
     id: number(o.id),
     file: string(o.file),
     notes: list(o.notes).map(string),
     paths: list(o.paths).map(parsePath),
-    box: { x: number(box.x), y: number(box.y), w: number(box.w, 0), h: number(box.h, 0) },
+    box: parseBox(object(o.box)),
     width: number(o.width, 0.1),
     height: number(o.height, 0.1),
     rotate: check(number(o.rotate, 0), (degrees) => degrees < 360),
@@ -85,6 +84,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     ...(o.backing !== undefined && { backing: color(o.backing) }),
     ...(o.letters !== undefined && { letters: list(o.letters).map(parsePath) }),
     ...(o.text !== undefined && { text: parseText(object(o.text), fontIds) }),
+    ...(o.svg !== undefined && { svg: parseSvg(object(o.svg)) }),
     ...(o.shape !== undefined && { shape: parseShape(object(o.shape)) }),
     ...(o.image !== undefined && { image: parseImage(object(o.image)) }),
   };
@@ -105,6 +105,26 @@ function parseText(text: Raw, fontIds: Set<string>): { spec: TextSpec; scale: nu
       cut: oneOf(s.cut ?? 'text', ['text', 'both', 'outline']),
       outline: number(s.outline ?? 0, 0, 1000),
     },
+  };
+}
+
+const parseBox = (box: Raw) => ({
+  x: number(box.x),
+  y: number(box.y),
+  w: number(box.w, 0),
+  h: number(box.h, 0),
+});
+
+function parseSvg(svg: Raw): SvgSpec {
+  const art = object(svg.art);
+  const region = parseBox(object(art.region));
+  return {
+    // Not trusted: `svgPicture.ts` cleans it each time it is loaded.
+    art: { source: string(art.source), region: check(region, ({ w, h }) => w > 0 && h > 0) },
+    lines: list(svg.lines).map(parsePath),
+    cut: oneOf(svg.cut, ['all', 'outline']),
+    distance: number(svg.distance, 0),
+    isColored: boolean(svg.isColored),
   };
 }
 

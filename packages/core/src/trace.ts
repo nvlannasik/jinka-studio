@@ -189,6 +189,21 @@ export function finishTrace(traced: Path[], o: TraceOptions): Path[] {
 export const outlineAround = (paths: Path[], distance: number): Path[] =>
   finishTrace(paths, { scale: 1, speck: 0, fillHoles: true, distance });
 
+/** The outer edge of a drawing whose lines may go either way, at a distance. Open lines need one to have an edge. */
+export function silhouette(paths: Path[], distance: number): Path[] {
+  const closed = paths
+    .filter((p) => p.closed)
+    .map((p) => (signedArea(p.pts) < 0 ? { ...p, pts: p.pts.toReversed() } : p));
+  const lines = paths.filter((p) => !p.closed).map(({ pts }) => pts.map(([x, y]) => ({ x, y })));
+  const around =
+    distance > 0
+      ? inflatePathsD(lines, distance, JoinType.Round, EndType.Round, 2, PRECISION, TOLERANCE_MM / 4)
+      : [];
+  const outlines = around.map((loop) => ({ closed: true, pts: loop.map(({ x, y }): Point => [x, y]) }));
+  const edge = outlineAround(closed, distance);
+  return outlines.length ? outlineAround([...edge, ...outlines], 0) : edge;
+}
+
 /** Positive for outer lines, negative for holes. */
 function signedArea(pts: Point[]): number {
   let sum = 0;

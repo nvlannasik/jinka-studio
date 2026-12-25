@@ -34,6 +34,21 @@ const project: Project = {
       ],
       box: { x: 0, y: 0, w: 1 / 3, h: 5 },
       notes: ['catatan'],
+      svg: {
+        art: { source: '<svg xmlns="http://www.w3.org/2000/svg"/>', region: { x: -1, y: 0, w: 3, h: 6 } },
+        lines: [
+          {
+            closed: false,
+            pts: [
+              [0, 0],
+              [1, 2],
+            ],
+          },
+        ],
+        cut: 'outline',
+        distance: 0.4,
+        isColored: true,
+      },
     },
     {
       ...placed,

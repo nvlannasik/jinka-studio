@@ -1,6 +1,15 @@
-import { applyMatrix, cleanPaths, type Path, parsePath, type SvgShape, shapeToPath } from '@jinka/core';
+import {
+  applyMatrix,
+  type Box,
+  bounds,
+  cleanPaths,
+  type Path,
+  parsePath,
+  type SvgShape,
+  shapeToPath,
+} from '@jinka/core';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+export const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
 const MM_PER: Record<string, number> = {
   mm: 1,
@@ -16,6 +25,8 @@ const FLATTEN_MM = 0.02;
 export interface ImportedSvg {
   paths: Path[];
   notes: string[];
+  /** Where there may be something to see, in mm like the paths. */
+  view: Box;
 }
 
 /** Reads an SVG as outlines in mm. Needs a browser: transforms and CSS are resolved by its SVG engine. */
@@ -33,7 +44,7 @@ export function importSvg(text: string): ImportedSvg {
   }
   if (svg.querySelector('image')) {
     notes.push(
-      'Ada gambar PNG atau JPG di dalam SVG ini yang diabaikan. Tambahkan gambarnya sebagai file sendiri, nanti diubah menjadi garis potong.',
+      'Ada gambar PNG atau JPG di dalam SVG ini yang tidak ikut dipotong. Untuk memotongnya, tambahkan gambarnya sebagai file sendiri.',
     );
   }
 
@@ -52,15 +63,21 @@ export function importSvg(text: string): ImportedSvg {
   try {
     const root = document.importNode(svg, true) as unknown as SVGSVGElement;
     host.attachShadow({ mode: 'open' }).append(root);
-    return { paths: cleanPaths(readOutlines(root, mmPerUnit)), notes };
+    return { paths: cleanPaths(readOutlines(root, mmPerUnit)), notes, view: readView(root, mmPerUnit) };
   } finally {
     host.remove();
   }
 }
 
-/** Removes everything that can run script or load something from outside. Only outlines matter here. */
-function sanitize(svg: Element) {
-  const blocked = 'script,foreignObject,image,feImage,animate,animateTransform,animateMotion,set';
+const LOCAL_URL = /^url\(\s*(["']?)#[^"'()\s]+\1\s*\)$/i;
+const EMBEDDED_IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+
+/**
+ * Removes everything that can run script or load something from outside. For outlines nothing else matters. A picture
+ * keeps what lies inside the file: gradients, masks and embedded images. It must only be shown as an image.
+ */
+export function sanitize(svg: Element, isPicture = false) {
+  const blocked = `script,foreignObject,feImage,animate,animateTransform,animateMotion,set${isPicture ? '' : ',image'}`;
   for (const e of svg.querySelectorAll(blocked)) e.remove();
   for (const e of svg.querySelectorAll('*')) if (e.namespaceURI !== SVG_NS) e.remove();
 
@@ -68,18 +85,31 @@ function sanitize(svg: Element) {
     css
       .replace(/\\/g, '') // escapes can spell "url" without writing it
       .replace(/@import[^;]*;?/gi, '')
-      .replace(/(?:url|src|image-set)\([^)]*\)?/gi, 'none');
+      .replace(/(?:url|src|image-set)\([^)]*\)?/gi, (url) =>
+        isPicture && LOCAL_URL.test(url) ? url : 'none',
+      );
   for (const e of svg.querySelectorAll('style')) e.textContent = withoutUrls(e.textContent ?? '');
   for (const e of [svg, ...svg.querySelectorAll('*')]) {
     for (const a of [...e.attributes]) {
-      if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !a.value.startsWith('#')))
+      const isEmbedded = isPicture && e.localName === 'image' && EMBEDDED_IMAGE.test(a.value);
+      if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !a.value.startsWith('#') && !isEmbedded))
         e.removeAttributeNode(a);
       else if (a.name === 'style' || /url\(/i.test(a.value)) a.value = withoutUrls(a.value);
     }
   }
 }
 
-function readScale(svg: Element): number {
+export function readViewBox(svg: Element): number[] | null {
+  const viewBox = (svg.getAttribute('viewBox') ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  return viewBox.length === 4 && viewBox.every(Number.isFinite) && viewBox[2]! > 0 && viewBox[3]! > 0
+    ? viewBox
+    : null;
+}
+
+export function readScale(svg: Element): number {
   const width = /^\s*([\d.]+)\s*([a-z]*)\s*$/i.exec(svg.getAttribute('width') ?? '');
   const viewBox = (svg.getAttribute('viewBox') ?? '')
     .trim()
@@ -120,11 +150,35 @@ function expandUses(svg: Element) {
   }
 }
 
+/** All of the drawing with room for its strokes, and the page it was drawn on. */
+function readView(root: SVGSVGElement, mmPerUnit: number): Box {
+  const { x, y, width, height } = root.getBBox();
+  const toRoot = root.getScreenCTM()!.inverse();
+  let widest = 0;
+  for (const e of root.querySelectorAll<SVGGraphicsElement>(SHAPES)) {
+    const { stroke, strokeWidth } = getComputedStyle(e);
+    const ctm = stroke !== 'none' && e.getScreenCTM();
+    if (!ctm) continue;
+    const { a, b, c, d } = toRoot.multiply(ctm);
+    widest = Math.max(widest, Number.parseFloat(strokeWidth) * Math.sqrt(Math.abs(a * d - b * c)) || 0);
+  }
+  // Pointed corners stick out further than half the stroke.
+  const [left, top] = [x - 2 * widest, y - 2 * widest];
+  const corners: [number, number][] = [
+    [left, top],
+    [left + width + 4 * widest, top + height + 4 * widest],
+  ];
+  const page = readViewBox(root);
+  if (page) corners.push([page[0]!, page[1]!], [page[0]! + page[2]!, page[1]! + page[3]!]);
+  return bounds(applyMatrix([{ closed: false, pts: corners }], [mmPerUnit, 0, 0, mmPerUnit, 0, 0]));
+}
+
+const SHAPES = 'path,rect,circle,ellipse,line,polyline,polygon';
+
 function readOutlines(root: SVGSVGElement, mmPerUnit: number): Path[] {
   const toRoot = root.getScreenCTM()!.inverse();
   const out: Path[] = [];
-  const selector = 'path,rect,circle,ellipse,line,polyline,polygon';
-  for (const e of root.querySelectorAll<SVGGraphicsElement>(selector)) {
+  for (const e of root.querySelectorAll<SVGGraphicsElement>(SHAPES)) {
     if (e.closest('defs,clipPath,mask,symbol,pattern,marker') || isHidden(e)) continue;
     const ctm = e.getScreenCTM();
     if (!ctm) continue;

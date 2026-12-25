@@ -21,8 +21,8 @@ export function PrintCut({ settings: s, onSettings, problem, hasColor, onPrint }
         <h2>Cetak</h2>
         <Info topic="Cetak">
           <p>
-            Yang dicetak adalah gambar, dan objek yang diberi warna di tab Objek. SVG dicetak dengan satu
-            warna.
+            Yang dicetak adalah gambar, dan objek yang diberi warna di tab Objek. SVG dicetak dengan warna
+            aslinya, atau dengan satu warna.
           </p>
           <p>
             Lebihan warna mencetak warna sedikit melewati garis potong, supaya tidak ada tepi putih kalau

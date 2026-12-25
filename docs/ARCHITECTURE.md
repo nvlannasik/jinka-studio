@@ -29,7 +29,7 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 - Salinan juga menyisakan margin di tepi kiri bahan. v1 mengisi sampai tepat di tepi, sehingga kompensasi pisau bisa keluar bahan. Hanya berpengaruh kalau salinan terakhir lebih dekat ke tepi kiri daripada margin.
 - "Perintah awal" hanya boleh berisi perintah yang tidak menggerakkan kepala.
 - Pengaturan koneksi terkunci selama mesin terhubung.
-- Sanitasi SVG juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
+- Sanitasi SVG untuk garis potong juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
 
 ## Satuan di layar
 Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm), kecuali offset pisau dan overcut yang tetap mm. Pengaturan, `core`, dan `transport` tetap mm. Konversinya hanya di `LengthField` dan `formatLength`.
@@ -91,6 +91,11 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Objek selain gambar dicetak kalau punya warna (`fill`, dan `backing` untuk alas teks). `colors.ts` menempatkan warnanya dengan `placePaths`, fungsi yang juga menempatkan garis potong, jadi keduanya tidak bisa berbeda.
 - `printOnly`: objek dicetak tetapi tidak pernah masuk ke data potong. Penyaringannya di `layout()` di `core`. Tempatnya tetap dihitung untuk jarak antarsalinan.
 - Lebihan warna (bleed) digambar lebih dulu, di bawah semua warna, jadi tidak pernah menutupi objek lain. Urutan daftar objek adalah urutan cetak: yang terakhir paling depan.
+- SVG dengan warna asli (`svgPicture.ts`) dicetak sebagai gambar vektor dari berkasnya sendiri, bukan dari garis potong. Untuk layar dipakai versi piksel 2000. `region` adalah bagian yang terlihat, dalam mm yang sama dengan garisnya, jadi keduanya digambar dengan satu transform.
+- SVG berwarna selalu ditampilkan lewat elemen `image`, tempat browser tidak menjalankan skrip dan tidak memuat apa pun dari luar. Isinya tetap disanitasi setiap kali dimuat, termasuk dari berkas proyek. Yang boleh tersisa hanya `url(#...)` dan gambar PNG, JPG, WebP, atau GIF yang tertanam.
+- "Tepi luar saja" memakai `silhouette` di `core`. Jaraknya dihitung dari garis SVG, tanpa tebal stroke.
+- Lebihan warna SVG dibuat dari 12 salinan yang digeser ke sekeliling. Kalau hanya tepi luar yang dipotong, bagian dalamnya diputihkan lagi supaya lubang tetap warna kertas.
+- Tampilan 3D tidak menggambar gambar dan SVG berwarna, hanya garis potongnya.
 - Cetak saja memakai lembar yang sama tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan.
 - `PrintSheet` mencetak objek gambar dan 3 tanda silang lewat dialog cetak browser, dengan ukuran halaman dari ukuran bahan. Gambarnya memakai piksel yang sama dengan yang di-trace, jadi cetakan dan garis potong berasal dari sumber yang sama.
 - `marksFor` menaruh tanda 8 mm dari tepi, di bagian lembar yang masih terjepit. Mode ini menaikkan margin menjadi minimal 12 mm supaya desain tidak menutupi tanda.

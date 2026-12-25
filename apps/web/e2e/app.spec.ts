@@ -1782,6 +1782,129 @@ test('a name sticker has colored letters on a backing of another color', async (
   ).toEqual([RED, YELLOW, YELLOW, WHITE]);
 });
 
+/** A blue square of 40 mm with a clipped gradient on it, and a hole through which the paper shows. */
+const COLORED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="60mm" viewBox="0 0 60 60">
+  <defs>
+    <linearGradient id="g"><stop offset="0.5" stop-color="#ff0000"/><stop offset="0.5" stop-color="#00ff00"/></linearGradient>
+    <clipPath id="c"><rect x="10" y="10" width="40" height="15"/></clipPath>
+  </defs>
+  <path fill="#0000ff" d="M10 10H50V50H10ZM20 35V45H40V35Z"/>
+  <rect x="20" y="15" width="20" height="15" fill="url(#g)" clip-path="url(#c)"/>
+</svg>`;
+
+test('an SVG is printed in its own colors, and cut only around the outside', async ({ page }) => {
+  // Also after the page is loaded again.
+  await page.addInitScript(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await page.reload();
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await page
+    .getByTestId('file')
+    .setInputFiles({ name: 'warna.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(COLORED_SVG) });
+  const width = page.getByLabel('Lebar', { exact: true });
+  await expect(width).toHaveValue('4');
+  await expect(page.getByLabel('Warna asli SVG')).toBeChecked();
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('5');
+  const all = await cutLengthOf(page);
+  await page.getByLabel('Garis yang dipotong').selectOption('Tepi luar saja');
+  await expect(page.getByLabel('Jarak garis tepi')).toHaveValue('0.2');
+  await expect(width).toHaveValue('4.4');
+  await page.getByLabel('Jarak garis tepi').fill('0');
+  await expect(width).toHaveValue('4');
+  // Without the hole (60 mm around) and the rectangle (70 mm).
+  await expect.poll(async () => all - (await cutLengthOf(page))).toBeGreaterThan(125);
+
+  // The drawing runs from 90 down to 50 across, because left on paper is far from the start.
+  const print = async (points: [number, number][]) => {
+    await tab(page, 'Bahan');
+    await button(page, 'Cetak saja').click();
+    const colors = await printedColors(page, points);
+    await tab(page, 'Objek');
+    return colors;
+  };
+  const [BLUE, GREEN] = ['0,0,255', '0,255,0'];
+  const at = (x: number, y: number): [number, number] => [100 - x, 100 - y];
+  expect(
+    await print([at(12, 12), at(25, 20), at(35, 20), at(30, 40), at(9.5, 30), at(8.5, 30), at(20.5, 40)]),
+  ).toEqual(
+    // The color goes on past the cut line, but not into the hole that is not cut.
+    [BLUE, RED, GREEN, WHITE, BLUE, WHITE, WHITE],
+  );
+
+  // A sticker with an edge of its own color. The art stays 5 mm from the edges plus that border.
+  await page.getByLabel('Jarak garis tepi').fill('0.3');
+  await page.getByLabel('Warna alas').fill('#ffdd00');
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('5');
+  const inner = (x: number, y: number): [number, number] => [103 - x, 103 - y];
+  expect(await print([inner(12, 12), inner(30, 40), inner(8.5, 30), inner(6.5, 30), inner(5.5, 30)])).toEqual(
+    [BLUE, YELLOW, YELLOW, YELLOW, WHITE],
+  );
+
+  // Turned, mirrored and enlarged it still covers its cut line.
+  await button(page, 'Hapus warna alas').click();
+  await page.getByLabel('Jarak garis tepi').fill('0');
+  await page.getByRole('radio', { name: '90°' }).check();
+  await width.fill('8');
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('5');
+  // Clockwise: what was on top is now at the right, which is near the start.
+  expect(
+    await print([
+      [60 + 10, 50 + 30],
+      [60 + 10, 50 + 50],
+      [50 + 60, 50 + 40],
+      [50 + 78, 50 + 40],
+    ]),
+  ).toEqual([GREEN, RED, WHITE, BLUE]);
+
+  await page.waitForTimeout(600);
+  await page.reload();
+  await button(page, 'warna.svg').click();
+  await expect(page.getByLabel('Garis yang dipotong')).toHaveValue('outline');
+  expect(await print([[60 + 10, 50 + 30]])).toEqual([GREEN]);
+  await page.getByLabel('Warna asli SVG').uncheck();
+  await page.getByLabel('Warna', { exact: true }).fill('#ff0000');
+  expect(await print([[60 + 10, 50 + 30]])).toEqual([RED]);
+});
+
+test('an image inside an SVG is printed, but only when it is part of the file', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  const green = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#00ff00';
+    g.fillRect(0, 0, 8, 8);
+    return canvas.toDataURL();
+  });
+  const nested = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ff0000"/></svg>').toString('base64')}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="40mm" viewBox="0 0 40 40">
+    <path fill="#0000ff" d="M0 0H40V40H0Z"/>
+    <image href="${green}" x="5" y="5" width="10" height="10"/><image href="${nested}" x="25" y="5" width="10" height="10"/>
+  </svg>`;
+  await page
+    .getByTestId('file')
+    .setInputFiles({ name: 'foto.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+  await expect(page.getByLabel('Warna asli SVG')).toBeChecked();
+  await tab(page, 'Bahan');
+  await button(page, 'Cetak saja').click();
+  // 5 mm from the edges of the sheet.
+  expect(
+    await printedColors(page, [
+      [45 - 10, 45 - 10],
+      [45 - 30, 45 - 10],
+    ]),
+  ).toEqual(['0,255,0', '0,0,255']);
+});
+
 test('nothing is printed over the marks, and rolls cannot be printed', async ({ page }) => {
   await openPrintable(page);
   await tab(page, 'Bahan');
