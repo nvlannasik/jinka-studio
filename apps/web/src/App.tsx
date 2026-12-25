@@ -4,6 +4,7 @@ import {
   buildJob,
   type Command,
   copyPlaces,
+  cutUntil,
   dist,
   EncodeError,
   type EncodeOptions,
@@ -11,6 +12,7 @@ import {
   encodeDrawing,
   extent,
   footprint,
+  liftBlade,
   MAX_FEED_MM,
   MAX_TOOL_MM,
   type Matrix,
@@ -42,7 +44,6 @@ import {
   ImageDown,
   Info as InfoIcon,
   Layers,
-  OctagonX,
   Scissors,
   Shapes,
   SlidersHorizontal,
@@ -61,6 +62,7 @@ import { ObjectList } from './ObjectList';
 import { Preview } from './Preview';
 import { PrintCut } from './PrintCut';
 import { PrintSheet } from './PrintSheet';
+import { ProcessPanel, type Run } from './ProcessPanel';
 import { artOf } from './pictures';
 import { type Project, readProject, writeProject } from './project';
 import { SvgPanel } from './SvgPanel';
@@ -80,6 +82,7 @@ import {
   toMachine,
   toPacing,
 } from './settings';
+import { steadySleep } from './steadySleep';
 import { loadArt, readArt } from './svgPicture';
 import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
@@ -111,7 +114,9 @@ export function App() {
   });
   const [view, setView] = useState<View>('material');
   const [tab, setTab] = useState<Tab>('object');
-  const [progress, setProgress] = useState(0);
+  /** What the machine is doing. Stays until the user has seen how it ended. */
+  const [run, setRun] = useState<Run | null>(null);
+  const changeRun = (change: Partial<Run>) => setRun((r) => r && { ...r, ...change });
   /** The design that was just cut, until the rest of the material is used. */
   const [cut, setCut] = useState<{ length: number; ids: number[]; places: Point[] } | null>(null);
   const [details, setDetails] = useState<string>();
@@ -123,14 +128,16 @@ export function App() {
   const say = (text: string, bad = false) => setStatus({ text, bad });
   const onEvent = (e: SessionEvent) => {
     if (e.type === 'state') setMachine(e.state);
-    else if (e.type === 'progress') setProgress(e.ratio);
+    else if (e.type === 'progress')
+      changeRun({ ratio: e.ratio, left: e.left, isSent: e.isSent, isStalled: false });
     else if (e.type === 'stalled') {
+      changeRun({ isStalled: true });
       const fix =
         settings.link === 'usb'
           ? 'nyalakan sinyal aktivasi serial di Pengaturan mesin'
           : 'ubah Flow control ke "Tidak ada"';
       say(
-        `Mesin belum menerima data. Pastikan mesin online. Jika diam sejak awal, tekan Stop kirim, ${fix}, lalu hubungkan ulang.`,
+        `Mesin belum menerima data. Pastikan mesin online. Jika diam sejak awal, tekan Batalkan, ${fix}, lalu hubungkan ulang.`,
         true,
       );
     } else if (e.action === 'send')
@@ -142,7 +149,7 @@ export function App() {
   };
   const latestOnEvent = useRef(onEvent);
   latestOnEvent.current = onEvent;
-  const [session] = useState(() => new MachineSession((e) => latestOnEvent.current(e)));
+  const [session] = useState(() => new MachineSession((e) => latestOnEvent.current(e), steadySleep));
   const [machine, setMachine] = useState(session.state);
   const hasUpdate = useUpdate();
   // Closing the window would stop the cut halfway.
@@ -350,12 +357,18 @@ export function App() {
   }, [settings, machine.origin, materialWidth, isSheet, materialLength, margin]);
   /** What is hidden lies where it was cut, so it can only be shown again or removed. */
   const isLocked = chosen.some((o) => o.hidden);
+  /** How far the design on the screen is cut. */
+  const live = useMemo(
+    () => (machine.busy && run?.job ? cutUntil(run.job.paths, run.ratio) : null),
+    [machine.busy, run?.job, run?.ratio],
+  );
   const shown = {
     job,
+    cutPaths: live?.done ?? null,
     places,
     mirror,
     objects,
-    chosen: isLocked ? [] : chosen,
+    chosen: isLocked || machine.busy ? [] : chosen,
     onSelect: design.select,
     onMove: design.move,
     onTurn: design.turn,
@@ -366,11 +379,15 @@ export function App() {
     snapLines,
     theme,
     origin: machine.origin,
-    head: machine.connected ? machine.head : null,
+    head: live
+      ? ([machine.origin[0] + live.at[0], machine.origin[1] + live.at[1]] as Point)
+      : machine.connected
+        ? machine.head
+        : null,
   };
   const heldLength = heldLengthOf(settings);
   const ready = job && !job.problem;
-  const canCut = ready && machine.connected && !machine.moving && (!isPrinted || matrix);
+  const canCut = ready && machine.connected && !machine.busy && !machine.moving && (!isPrinted || matrix);
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
   const reach = reachOf(settings);
@@ -395,7 +412,7 @@ export function App() {
 
   const isFromFront = view === 'machine' || settings.frontView;
   function onKey(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.altKey) return;
+    if (e.defaultPrevented || e.altKey || machine.busy) return;
     const key = e.key.toLowerCase();
     const target = e.target as Element;
     const isTyping = target.closest?.('textarea, input[type="text"], input[type="number"]');
@@ -597,11 +614,19 @@ export function App() {
     say('Koneksi diputus.');
   }
 
-  async function send(commands: Command[], done: string, design: typeof cut = null) {
-    setProgress(0);
+  async function send(title: string, commands: Command[], done: string, design: typeof cut = null) {
+    const since = performance.now();
+    const running = { ratio: 0, left: null, isSent: false, isStalled: false, took: 0 };
+    setRun({ title, job: design && job, phase: 'running', ...running });
     setCut(null);
     say('Mengirim ke mesin.');
-    const result = await session.send(commands, pacing);
+    const result = await session.send(commands, pacing, liftBlade(toMachine(settings)));
+    // Without its cable the machine was not stopped by the user.
+    const isUnplugged = settings.link !== 'simulator' && device.current === null;
+    if (result === 'sent' && pacing.enabled)
+      changeRun({ phase: 'done', took: (performance.now() - since) / 1000 });
+    else if (result === 'sent' || result === 'refused') setRun(null);
+    else changeRun({ phase: result === 'failed' || isUnplugged ? 'failed' : 'cancelled' });
     if (result === 'sent') {
       say(done);
       setCut(design);
@@ -610,6 +635,7 @@ export function App() {
       say('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.');
     if (result === 'stopped' && settings.link === 'simulator')
       say('Simulasi dihentikan. Di mesin asli, Reset mesin sebelum menghubungkan lagi.');
+    return result;
   }
   /** The sheet stays as it is, with its marks. Another tool may come next, so the marks are recorded again. */
   function reuseSheet() {
@@ -635,10 +661,10 @@ export function App() {
     say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
-  function sendShapes(shapes: Point[][], done: string, penUp = false) {
+  function sendShapes(title: string, shapes: Point[][], done: string, penUp = false) {
     const options: EncodeOptions = { ...toJobOptions(settings, design, machine.origin), penUp };
     try {
-      send(encode(shapes, options), done);
+      send(title, encode(shapes, options), done);
     } catch (e) {
       if (!(e instanceof EncodeError)) throw e;
       say(explainProblem(e, unit, limits), true);
@@ -647,6 +673,7 @@ export function App() {
   const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
   const sendTest = (shapes: Path[]) =>
     sendShapes(
+      'Sedang memotong tes',
       shapes.map((shape) => toolpath(shape, settings.offset, settings.overcut)),
       sent,
     );
@@ -667,10 +694,13 @@ export function App() {
       forgetMarks();
       setLastMatrix(matrix ?? [1, 0, 0, 1, ...machine.origin]);
       setPrintedFrom({ sheet, objects: active });
-      send(
+      const result = await send(
+        'Sedang menggambar dengan pulpen',
         commands,
         'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu klik Geser ke tanda 1.',
       );
+      // Only half of it is on the sheet.
+      if (result !== 'sent') setPrintedFrom(printedFrom);
     } catch (e) {
       if (e instanceof EncodeError) say(explainProblem(e, unit, limits), true);
       else fail(e);
@@ -736,8 +766,8 @@ export function App() {
         }}
         onOpen={() => projectInput.current?.click()}
         onSave={save}
-        onUndo={design.canUndo ? undo : undefined}
-        onRedo={design.canRedo ? redo : undefined}
+        onUndo={design.canUndo && !machine.busy ? undo : undefined}
+        onRedo={design.canRedo && !machine.busy ? redo : undefined}
         onTheme={() => changeSettings({ theme: isDark ? 'light' : 'dark' })}
         onConnect={machine.connected ? disconnect : connect}
       />
@@ -805,28 +835,31 @@ export function App() {
         }}
       >
         <div className="stage" data-view={view}>
-          {view === 'machine' ? (
-            <Suspense fallback={null}>
-              <MachineView
+          {/* What is on the screen is what is being cut, so it must not change meanwhile. */}
+          <div className="picture" inert={machine.busy}>
+            {view === 'machine' ? (
+              <Suspense fallback={null}>
+                <MachineView
+                  {...shown}
+                  originRuler={originOnRuler(settings)}
+                  materialWidth={settings.materialWidth}
+                  materialLength={settings.isSheet ? settings.materialLength : null}
+                  clamps={clamps}
+                />
+              </Suspense>
+            ) : (
+              <Preview
                 {...shown}
-                originRuler={originOnRuler(settings)}
+                unit={unit}
+                reach={reach}
                 materialWidth={settings.materialWidth}
                 materialLength={settings.isSheet ? settings.materialLength : null}
-                clamps={clamps}
+                frontView={settings.frontView}
+                mirror={mirror}
+                marks={marks}
               />
-            </Suspense>
-          ) : (
-            <Preview
-              {...shown}
-              unit={unit}
-              reach={reach}
-              materialWidth={settings.materialWidth}
-              materialLength={settings.isSheet ? settings.materialLength : null}
-              frontView={settings.frontView}
-              mirror={mirror}
-              marks={marks}
-            />
-          )}
+            )}
+          </div>
           {!objects.length && view === 'material' && (
             <div className="empty">
               <ImageDown size={40} strokeWidth={1.5} aria-hidden="true" />
@@ -850,7 +883,21 @@ export function App() {
             <span>{status.text}</span>
           </p>
         </div>
-        {machine.connected && (
+        {run && (
+          <ProcessPanel
+            run={run}
+            onCancel={() => {
+              changeRun({ phase: 'stopping' });
+              session.stop();
+            }}
+            onReconnect={() => {
+              setRun(null);
+              connect();
+            }}
+            onClose={() => setRun(null)}
+          />
+        )}
+        {machine.connected && !machine.busy && (
           <MachinePanel
             unit={unit}
             state={machine}
@@ -877,7 +924,12 @@ export function App() {
       </main>
 
       <aside>
-        <Tabs.Root className="tabs" value={tab} onValueChange={(value) => setTab(value as Tab)}>
+        <Tabs.Root
+          className="tabs"
+          inert={machine.busy}
+          value={tab}
+          onValueChange={(value) => setTab(value as Tab)}
+        >
           <Tabs.List className="tablist" aria-label="Setelan">
             {TABS.map(([id, name, Icon]) => (
               <Tabs.Trigger key={id} value={id}>
@@ -1101,66 +1153,55 @@ export function App() {
               </div>
             </div>
           )}
-          {machine.busy ? (
-            <>
-              <progress max={1} value={progress} aria-label="Data terkirim" />
-              <button type="button" className="stop" onClick={() => session.stop()}>
-                <OctagonX size={19} aria-hidden="true" />
-                Stop kirim
-              </button>
-              <p className="hint">
-                Data yang sudah masuk ke mesin tetap terpotong. Darurat: tekan Offline/Pause di mesin atau
-                matikan sakelarnya.
-              </p>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="cut"
-                disabled={!canCut}
-                onClick={() =>
-                  canCut &&
-                  send(job.commands, sent, { length: job.feedLength, ids: active.map((o) => o.id), places })
-                }
-              >
-                <Scissors size={19} aria-hidden="true" />
-                Potong sekarang
-              </button>
-              {machine.connected && cut && (
-                <button
-                  type="button"
-                  disabled={machine.moving}
-                  onClick={isPrinted ? reuseSheet : continueAfterCut}
-                >
-                  {isPrinted ? 'Pakai sisa lembar ini' : 'Lanjut di sisa bahan'}
-                </button>
-              )}
-              <div className="pair">
-                <button
-                  type="button"
-                  disabled={!canCut}
-                  onClick={() =>
-                    job &&
-                    sendShapes(
-                      [job.frame],
-                      'Pisau mengelilingi batas desain, lalu kembali ke awal potong.',
-                      true,
-                    )
-                  }
-                >
-                  Keliling desain
-                </button>
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={() => ready && download(toPlt(job.commands), 'application/octet-stream', 'plt')}
-                >
-                  Unduh .plt
-                </button>
-              </div>
-            </>
+          <button
+            type="button"
+            className="cut"
+            disabled={!canCut}
+            onClick={() =>
+              canCut &&
+              send('Sedang memotong', job.commands, sent, {
+                length: job.feedLength,
+                ids: active.map((o) => o.id),
+                places,
+              })
+            }
+          >
+            <Scissors size={19} aria-hidden="true" />
+            Potong sekarang
+          </button>
+          {machine.connected && cut && (
+            <button
+              type="button"
+              disabled={machine.moving}
+              onClick={isPrinted ? reuseSheet : continueAfterCut}
+            >
+              {isPrinted ? 'Pakai sisa lembar ini' : 'Lanjut di sisa bahan'}
+            </button>
           )}
+          <div className="pair">
+            <button
+              type="button"
+              disabled={!canCut}
+              onClick={() =>
+                job &&
+                sendShapes(
+                  'Sedang mengelilingi desain',
+                  [job.frame],
+                  'Pisau mengelilingi batas desain, lalu kembali ke awal potong.',
+                  true,
+                )
+              }
+            >
+              Keliling desain
+            </button>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => ready && download(toPlt(job.commands), 'application/octet-stream', 'plt')}
+            >
+              Unduh .plt
+            </button>
+          </div>
         </footer>
       </aside>
       {isPrinting && (

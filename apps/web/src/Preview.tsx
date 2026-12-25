@@ -13,6 +13,7 @@ import {
   type ObjectViewProps,
   type Pen,
   stroke,
+  TO_CUT,
   usedArea,
   useObjectCanvas,
 } from './useObjectCanvas';
@@ -357,7 +358,10 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
     ] as const) {
       g.strokeStyle = color(name);
       g.lineWidth = width;
+      g.globalAlpha = p.cutPaths ? TO_CUT : 1;
       for (const path of p.job.paths) stroke(g, path, at);
+      g.globalAlpha = 1;
+      for (const path of p.cutPaths ?? []) stroke(g, path, at);
     }
   }
 

@@ -6,6 +6,14 @@ const NO_RESPONSE_MS = 8000;
 const CLOSE_MS = 2000;
 /** The blade is assumed 30% slower than its nominal speed, for acceleration at corners. */
 export const SLOWDOWN = 1.3;
+/**
+ * What was sent is always cut, so this is also how long the blade goes on after a stop. A few bytes can be meters of
+ * straight line, which a limit in bytes does not see.
+ */
+const MAX_AHEAD_MS = 3000;
+/** For the last data and for lifting the blade, when a job is stopped. */
+const LIFT_MS = 1000;
+const PROGRESS_MS = 200;
 
 export interface Pacing {
   enabled: boolean;
@@ -25,7 +33,8 @@ export interface SessionState {
 }
 export type SessionEvent =
   | { type: 'state'; state: SessionState }
-  | { type: 'progress'; ratio: number }
+  /** `ratio`: how far the blade is thought to be. `left`: seconds. Without pacing only what was sent is known. */
+  | { type: 'progress'; ratio: number; left: number | null; isSent: boolean }
   | { type: 'stalled' }
   | { type: 'failed'; action: 'send' | 'jog'; reason: string };
 export type SendResult = 'sent' | 'stopped' | 'failed' | 'refused';
@@ -43,7 +52,11 @@ export class MachineSession {
   private halt = () => {};
   private target: Point = [0, 0];
 
-  constructor(private readonly emit: (event: SessionEvent) => void) {}
+  constructor(
+    private readonly emit: (event: SessionEvent) => void,
+    /** For pacing, which must go on while nobody looks at the page. */
+    private readonly pause = sleep,
+  ) {}
 
   attach(link: MachineLink) {
     this.link = link;
@@ -69,7 +82,7 @@ export class MachineSession {
     this.set({ connected: false, head: [0, 0], origin: [0, 0] });
   }
 
-  /** Only stops sending. Data already in the machine is still cut. */
+  /** Only stops sending. Data already in the machine is still cut, and then the blade goes up. */
   stop() {
     this.cancelled = true;
     this.halt();
@@ -91,7 +104,8 @@ export class MachineSession {
     this.set({ head: [0, 0], origin: [0, 0] });
   }
 
-  async send(commands: Command[], pacing: Pacing): Promise<SendResult> {
+  /** Ends when the blade is thought to be done, or without pacing when everything was sent. `lift` is for a stop. */
+  async send(commands: Command[], pacing: Pacing, lift?: Command): Promise<SendResult> {
     const link = this.link;
     if (!link || this.state.busy || this.state.moving || !commands.length) return 'refused';
     const speed = Math.max(5, pacing.speed);
@@ -107,11 +121,27 @@ export class MachineSession {
 
     let result: SendResult = 'sent';
     let stall: ReturnType<typeof setTimeout> | undefined;
+    let writing: Promise<void> | undefined;
     try {
       const total = queue.reduce((n, c) => n + c.text.length, 0);
+      const totalMs = (queue.reduce((n, c) => n + c.mm, 0) / speed) * 1000 * SLOWDOWN;
       let sent = 0;
+      let sentMs = 0;
       let ahead = 0;
       let bladeDone = performance.now();
+      let told = Number.NEGATIVE_INFINITY;
+      const tell = (isLast = false) => {
+        const now = performance.now();
+        if (!isLast && now - told < PROGRESS_MS) return;
+        told = now;
+        const isSent = sent === total;
+        const doneMs = sentMs - Math.max(0, bladeDone - now);
+        this.emit(
+          pacing.enabled && totalMs
+            ? { type: 'progress', ratio: doneMs / totalMs, left: (totalMs - doneMs) / 1000, isSent }
+            : { type: 'progress', ratio: sent / total, left: null, isSent },
+        );
+      };
       const inMachine: { until: number; bytes: number }[] = [];
 
       for (let i = 0; i < queue.length; ) {
@@ -128,21 +158,31 @@ export class MachineSession {
         while (pacing.enabled && !this.cancelled) {
           const now = performance.now();
           while (inMachine[0] && inMachine[0].until <= now) ahead -= inMachine.shift()!.bytes;
-          if (!inMachine[0] || ahead + text.length <= maxAhead) break;
-          await sleep(Math.min(100, Math.max(5, inMachine[0].until - now)));
+          const hasRoom = ahead + text.length <= maxAhead && bladeDone - now <= MAX_AHEAD_MS;
+          if (!inMachine[0] || hasRoom) break;
+          tell();
+          await this.pause(Math.min(100, Math.max(5, inMachine[0].until - now)));
         }
         if (this.cancelled) break;
 
         stall = setTimeout(() => this.emit({ type: 'stalled' }), NO_RESPONSE_MS);
-        await Promise.race([link.write(encoder.encode(text)), halted]);
+        writing = link.write(encoder.encode(text));
+        await Promise.race([writing, halted]);
         clearTimeout(stall);
 
-        bladeDone = Math.max(bladeDone, performance.now()) + (mm / speed) * 1000 * SLOWDOWN;
+        const ms = (mm / speed) * 1000 * SLOWDOWN;
+        bladeDone = Math.max(bladeDone, performance.now()) + ms;
+        sentMs += ms;
         inMachine.push({ until: bladeDone, bytes: text.length });
         ahead += text.length;
         sent += text.length;
-        this.emit({ type: 'progress', ratio: sent / total });
+        tell();
       }
+      while (pacing.enabled && !this.cancelled && performance.now() < bladeDone) {
+        tell();
+        await this.pause(Math.min(100, Math.max(5, bladeDone - performance.now())));
+      }
+      if (!this.cancelled) tell(true);
     } catch (e) {
       if (!this.cancelled) {
         result = 'failed';
@@ -150,7 +190,11 @@ export class MachineSession {
       }
     }
     clearTimeout(stall);
-    if (this.cancelled) result = 'stopped';
+    if (this.cancelled) {
+      result = 'stopped';
+      // Not after an unplugged cable: then there is no machine to lift anything.
+      if (lift && this.link === link) await this.finish(link, lift, writing);
+    }
     if (result === 'sent') this.set({ head: this.state.origin });
     else await this.closeAfterError(link);
     this.set({ busy: false });
@@ -195,6 +239,19 @@ export class MachineSession {
       else await this.closeAfterError(link);
     }
     this.set({ moving: false });
+  }
+
+  private async finish(link: MachineLink, lift: Command, writing: Promise<void> | undefined) {
+    const write = async () => {
+      // A command that is only half there would spoil the next one.
+      await writing;
+      await link.write(encoder.encode(lift.text));
+    };
+    try {
+      await Promise.race([write(), sleep(LIFT_MS)]);
+    } catch {
+      // The connection is closed next in any case.
+    }
   }
 
   private async closeAfterError(link: MachineLink) {

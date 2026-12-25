@@ -14,7 +14,7 @@ The interface is in Indonesian. This guide writes each label as it is on the scr
 
 ## Safety
 
-- In an emergency, press **Offline/Pause** on the machine or switch off its power. **Stop kirim** (Stop sending) in the app does not stop what the machine has already received.
+- In an emergency, press **Offline/Pause** on the machine or switch off its power. **Batalkan** (Cancel) in the app is slower: the machine still finishes what it has already received, usually a few seconds.
 - After stopping halfway, reset the machine and connect again. The app cannot know where the head is.
 - The machine does not report its position. What the app shows is counted. Do not push the head by hand while connected.
 - Try new material, a new blade, or new settings on scrap first.
@@ -42,6 +42,20 @@ Magenta lines are cut. **Satuan** at the bottom left switches between cm and mm.
 6. Add your design and set its size.
 7. Click **Keliling desain** (Go around the design). The raised blade follows the border of the design, so you see whether it fits.
 8. Click **Potong sekarang** (Cut now).
+
+### While it cuts
+
+The panel below the material shows how far the cut is and about how long it still takes. Lines that are already cut are strong, the rest is pale. The machine does not report its position, so all of this is calculated from the speed at **Kecepatan di panel** (Speed on the panel). Keep that number the same as on the machine. The design and the settings are locked until the cut ends.
+
+### If the material gets stuck
+
+1. Press **Offline/Pause** on the machine. This is the fastest way to stop.
+2. Click **Batalkan** (Cancel) in the app. It sends nothing more and tells the machine to lift the blade. A machine that is paused does not take that command, so the blade may still be down.
+3. Take the material out. If the blade is still in it, switch the machine off first.
+4. Press **Reset** on the machine and load the material again.
+5. Click **Hubungkan lagi** (Connect again) and set the start of the cut again.
+
+### The Origin button
 
 If you press Origin on the machine itself, click **Saya sudah tekan Origin di mesin** (I pressed Origin on the machine) so that the app counts from there.
 

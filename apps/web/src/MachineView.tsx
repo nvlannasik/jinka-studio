@@ -10,6 +10,7 @@ import {
   type ObjectViewProps,
   type Pen,
   stroke,
+  TO_CUT,
   usedArea,
   useObjectCanvas,
 } from './useObjectCanvas';
@@ -226,7 +227,10 @@ function draw(
   g.strokeStyle = color('--blade');
   g.lineWidth = 1.5;
   g.lineJoin = 'round';
+  g.globalAlpha = p.cutPaths ? TO_CUT : 1;
   for (const path of p.job?.paths ?? []) stroke(g, path, onMaterial);
+  g.globalAlpha = 1;
+  for (const path of p.cutPaths ?? []) stroke(g, path, onMaterial);
 
   g.strokeStyle = color('--focus');
   g.lineWidth = 1;

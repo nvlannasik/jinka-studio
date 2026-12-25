@@ -40,6 +40,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
 - Ujung kiri dan kanan roller. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
+- Batal dari app (26 Des 2026): apakah pisau benar terangkat, dan berapa lama mesin masih bergerak setelah Batalkan ditekan. Perhitungannya sekitar 3 detik, lebih lama kalau ada satu garis yang sangat panjang.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.
 
@@ -48,7 +49,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Jangan pakai `PR` (relatif). SK-720L mengabaikannya dan kepala menabrak ujung.
 - Transport: bulk OUT, lebih disukai kelas antarmuka 7 (printer), lalu 10, lalu 255. Potongan sekitar 64 byte. USB NAK adalah flow control alaminya.
 - Mesin tidak melaporkan posisi atau progres. Posisi di app hanya hitungan.
-- Membatalkan pengiriman tidak menghentikan data yang sudah di buffer. Darurat: tombol Offline/Pause atau sakelar daya.
+- Membatalkan pengiriman tidak menghentikan data yang sudah di buffer. App menambahkan `PU;` di belakangnya supaya pisau terangkat. Darurat: tombol Offline/Pause atau sakelar daya.
 - Setelah batal di tengah jalan: tutup koneksi, minta Reset mesin, anggap posisi tidak diketahui.
 - Di Linux, perangkat berkelas printer biasanya muncul sebagai `/dev/usb/lp*`. Belum dicoba dengan mesin ini.
 

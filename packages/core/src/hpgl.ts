@@ -84,6 +84,12 @@ const clamp = (value: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, value));
 };
 
+/** Ends every shape, and a job that is stopped halfway. */
+export const liftBlade = ({ language }: Machine): Command => ({
+  text: language === 'dmpl' ? 'U ' : 'PU;',
+  mm: 0,
+});
+
 /** Encodes blade paths given as [across, along] mm from `origin`. Throws EncodeError; never returns a partial job. */
 export function encode(toolpaths: Point[][], o: EncodeOptions): Command[] {
   const m = o.machine;
@@ -119,7 +125,7 @@ export function encode(toolpaths: Point[][], o: EncodeOptions): Command[] {
       if (i === 0) move('U', to);
       else if (to[0] !== last[0] || to[1] !== last[1]) move(o.penUp ? 'U' : 'D', to);
     });
-    commands.push({ text: dmpl ? 'U ' : 'PU;', mm: 0 });
+    commands.push(liftBlade(m));
   }
   move('U', start);
   return commands;

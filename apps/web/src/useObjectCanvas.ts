@@ -20,9 +20,13 @@ import { type MouseEvent, type PointerEvent, useEffect, useRef } from 'react';
 import { type Design, type DesignObject, unitOf } from './useDesign';
 
 /** What both views show and change. */
+/** How strong the lines are that the blade has yet to cut. */
+export const TO_CUT = 0.3;
 export interface ObjectViewProps {
   /** null when nothing is cut. */
   job: Job | null;
+  /** The part of it that is cut already, while the machine is at work. */
+  cutPaths: Path[] | null;
   objects: DesignObject[];
   chosen: DesignObject[];
   /** How far each copy lies from the first. */

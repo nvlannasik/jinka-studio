@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript({ path: file('reference/webusb-mock.js') });
   // The golden files come from v1, which used 40 units per mm.
   await page.addInitScript(() => {
-    localStorage['jinka-studio'] ??= JSON.stringify({ unitX: 40, unitY: 40 });
+    localStorage['jinka-studio'] ??= JSON.stringify({ unitX: 40, unitY: 40, pacing: false });
   });
   await page.goto('/');
 });
@@ -2263,16 +2263,83 @@ test('nothing is printed over the marks, and rolls cannot be printed', async ({ 
   await expect(button(page, 'Cetak lembar')).toHaveCount(0);
 });
 
-test('stop works while the machine is not reading', async ({ page }) => {
+/** As it is for a real machine: data goes out as fast as the blade is thought to move. */
+async function openPaced(page: Page, panelSpeed: number) {
+  await page.evaluate((speed) => {
+    localStorage['jinka-studio'] = JSON.stringify({ unitX: 40, unitY: 40, panelSpeed: speed });
+  }, panelSpeed);
+  await page.reload();
+  await openSample(page);
+  await connect(page);
+}
+
+test('a cut shows how far it is, and nothing can be changed meanwhile', async ({ page }) => {
+  await openPaced(page, 200);
+  await button(page, 'Potong sekarang').click();
+  const process = page.getByRole('region', { name: 'Proses mesin' });
+  await expect(process).toContainText('Sedang memotong');
+  await expect(process).toContainText('Sisa sekitar');
+  const share = () => process.getByRole('progressbar').evaluate((e: HTMLProgressElement) => e.value);
+  await expect.poll(share).toBeGreaterThan(0.1);
+  expect(await share()).toBeLessThan(1);
+  // The arrows for the blade would do nothing now.
+  await expect(button(page, 'Geser ke kiri')).toHaveCount(0);
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+  await expect(button(page, 'Tambah teks')).toBeDisabled();
+  // Keeps the data coming while the page is hidden.
+  expect(page.workers()).toHaveLength(1);
+  await page.keyboard.press('Delete');
+  await expect(process).toContainText('Selesai dalam', { timeout: 15_000 });
+  await expect(page.getByLabel('Lebar', { exact: true })).toHaveValue('9.22');
+  await expect(button(page, 'Geser ke kiri')).toBeVisible();
+  await process.getByRole('button', { name: 'Tutup' }).click();
+  await expect(process).toHaveCount(0);
+});
+
+test('a cut can be cancelled: the blade goes up and the next steps are shown', async ({ page }) => {
+  await openPaced(page, 20);
+  await button(page, 'Potong sekarang').click();
+  await expect.poll(async () => (await received(page)).length).toBeGreaterThan(50);
+  await button(page, 'Batalkan').click();
+  const process = page.getByRole('region', { name: 'Proses mesin' });
+  await expect(process).toContainText('Dibatalkan');
+  await expect(process).toContainText('Reset');
+  const sent = await received(page);
+  // Not lifted by the design itself: the way back to the start is missing.
+  expect(sent.endsWith('PU;')).toBe(true);
+  expect(sent.endsWith('PU;PU0,0;')).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await received(page)).toBe(sent);
+  await process.getByRole('button', { name: 'Hubungkan lagi' }).click();
+  await expect(process).toHaveCount(0);
+  await expect(button(page, 'Potong sekarang')).toBeEnabled();
+});
+
+test('cancel works while the machine is not reading', async ({ page }) => {
   await openSample(page);
   await connect(page);
   await page.evaluate(() => {
     (window as unknown as Mock).stall = true;
   });
   await button(page, 'Potong sekarang').click();
-  await button(page, 'Stop kirim').click();
+  await button(page, 'Batalkan').click();
   await expect(page.getByRole('status')).toContainText('Reset mesin');
   await expect(button(page, 'Hubungkan mesin')).toBeVisible();
+});
+
+test('a drawing that was cancelled does not count as drawn', async ({ page }) => {
+  await openPrintable(page);
+  await connect(page);
+  await page.evaluate(() => {
+    (window as unknown as Mock).stall = true;
+  });
+  await tab(page, 'Bahan');
+  await button(page, 'Gambar dengan pulpen').click();
+  await expect(page.getByRole('region', { name: 'Proses mesin' })).toContainText('Sedang menggambar');
+  await button(page, 'Batalkan').click();
+  await expect(page.getByRole('region', { name: 'Proses mesin' })).toContainText('Dibatalkan');
+  await expect(button(page, 'Pakai sisa lembar ini')).toHaveCount(0);
+  await expect(button(page, 'Geser ke tanda 1')).toHaveCount(0);
 });
 
 test('the window asks before it closes during a cut', async ({ page }) => {
@@ -2282,13 +2349,13 @@ test('the window asks before it closes during a cut', async ({ page }) => {
     (window as unknown as Mock).stall = true;
   });
   await button(page, 'Potong sekarang').click();
-  await expect(button(page, 'Stop kirim')).toBeVisible();
+  await expect(button(page, 'Batalkan')).toBeVisible();
   const asked = page.waitForEvent('dialog');
   await page.close({ runBeforeUnload: true });
   const dialog = await asked;
   expect(dialog.type()).toBe('beforeunload');
   await dialog.dismiss();
-  await expect(button(page, 'Stop kirim')).toBeVisible();
+  await expect(button(page, 'Batalkan')).toBeVisible();
 });
 
 test('settings and the design survive a reload', async ({ page }) => {

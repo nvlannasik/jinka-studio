@@ -813,6 +813,86 @@ main[data-dragging="true"] .stage {
   margin-bottom: 3px;
   font-weight: 700;
 }
+.picture {
+  display: contents;
+}
+/* Locked while the machine is at work. */
+.layers[inert],
+.tabs[inert] {
+  opacity: 0.55;
+}
+.process {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  padding: 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.process h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 17px;
+}
+.process [data-bad="true"] {
+  color: var(--bad);
+}
+.process p {
+  margin: 0;
+}
+.going {
+  display: grid;
+  flex: 3 1 300px;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  align-content: start;
+}
+.going progress,
+.going .hint {
+  grid-column: 1 / -1;
+}
+.percent {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.halt {
+  display: grid;
+  flex: 2 1 240px;
+  gap: 8px;
+  align-content: start;
+}
+.outcome {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+}
+.outcome span {
+  flex: 1;
+}
+.process ol {
+  display: grid;
+  flex-basis: 100%;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+}
+.spin {
+  animation: spin 1.2s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
 .machine .info {
   align-self: flex-start;
 }

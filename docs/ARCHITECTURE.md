@@ -29,6 +29,14 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 - Salinan juga menyisakan margin di tepi kiri bahan. v1 mengisi sampai tepat di tepi, sehingga kompensasi pisau bisa keluar bahan. Hanya berpengaruh kalau salinan terakhir lebih dekat ke tepi kiri daripada margin.
 - "Perintah awal" hanya boleh berisi perintah yang tidak menggerakkan kepala.
 - Pengaturan koneksi terkunci selama mesin terhubung.
+- Data yang dikirim lebih dulu dibatasi dua hal: jumlah byte (seperti v1) dan 3 detik gerakan. Beberapa byte bisa berarti garis bermeter-meter, dan semua yang sudah terkirim tetap dipotong setelah batal. HPGL-nya sama, hanya waktu pengirimannya yang berbeda.
+- Setelah batal, satu perintah angkat pisau (`liftBlade`) dikirim di belakang data terakhir, lalu koneksi ditutup. Kalau mesin tidak menerima data dalam 1 detik, koneksi langsung ditutup. v1 meninggalkan pisau di dalam bahan.
+
+## Proses mesin
+- `MachineSession.send` baru selesai saat pisau diperkirakan selesai, bukan saat data habis terkirim. Tanpa "Kirim bertahap", perkiraannya tidak ada, jadi selesai saat data habis.
+- Persentase dan sisa waktu dihitung dari panjang jalur dan kecepatan, karena mesin tidak melaporkan posisi. `cutUntil` di `core` mengubahnya menjadi garis yang sudah terpotong dan letak pisau, untuk tampilan bahan dan 3D.
+- Selama mesin bekerja, desain dan setelan dikunci (`inert`), supaya yang terlihat sama dengan yang sedang dipotong.
+- Jeda pengiriman memakai pewaktu di Web Worker (`steadySleep`). Browser memperlambat pewaktu halaman yang tersembunyi sampai sekali per menit, dan pisau akan menunggu di dalam bahan.
 - Sanitasi SVG untuk garis potong juga membuang `url()` di semua atribut dan elemen di luar namespace SVG. Build memakai CSP sebagai lapis kedua.
 
 ## Satuan di layar

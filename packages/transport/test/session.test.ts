@@ -70,7 +70,7 @@ describe('sending a job', () => {
     expect(await session.send(job.commands, pacing)).toBe('sent');
     expect(link.received).toBe(job.commands.map((c) => c.text).join(''));
     expect(Math.max(...link.chunks.map((c) => c.length))).toBeLessThanOrEqual(64);
-    expect(events).toContainEqual({ type: 'progress', ratio: 1 });
+    expect(events).toContainEqual({ type: 'progress', ratio: 1, left: null, isSent: true });
   });
 
   test('sends IN only once per connection', async () => {
@@ -140,6 +140,39 @@ describe('when something goes wrong', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(link.chunks.length).toBe(count);
     expect(count).toBeLessThanOrEqual(3);
+  });
+
+  const lift: Command = { text: 'PU;', mm: 0 };
+  test('stop lifts the blade after what was sent, then closes', async () => {
+    const { link, session } = setup();
+    const many = commands(...Array.from({ length: 200 }, (_, i) => `PD${1000 + i},1000;`));
+    link.accept = async () => {
+      if (link.chunks.length === 2) session.stop();
+    };
+    expect(await session.send(many, pacing, lift)).toBe('stopped');
+    expect(link.received).toMatch(/^(PD\d+,1000;)+PU;$/);
+    expect(link.chunks.length).toBeLessThanOrEqual(4);
+    expect(link.closed).toBe(true);
+  });
+
+  test('stop does not wait long for a machine that takes no data', async () => {
+    vi.useFakeTimers();
+    const { link, session } = setup();
+    link.accept = () => new Promise(() => {});
+    const sending = session.send(commands('PU1,1;'), pacing, lift);
+    session.stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    expect(await sending).toBe('stopped');
+    expect(link.received).toBe('');
+    expect(link.closed).toBe(true);
+  });
+
+  test('nothing is sent to a machine that was unplugged', async () => {
+    const { link, session } = setup();
+    link.accept = async () => session.unplugged();
+    expect(await session.send(commands('PU1,1;', 'PU2,2;'), pacing, lift)).toBe('stopped');
+    expect(link.received).not.toContain('PU;');
   });
 
   test('a write error reports the reason and closes the connection', async () => {
@@ -238,6 +271,45 @@ describe('pacing', () => {
     await vi.advanceTimersByTimeAsync(20000);
     expect(await sending).toBe('sent');
     expect(link.received.length).toBe(800);
+  });
+
+  test('long lines are held back by time, so a stop is not followed by minutes of cutting', async () => {
+    const { link, session } = setup();
+    // 500 mm each: 6.5 s at 100 mm/s with 30% slack.
+    const many = commands(...Array.from({ length: 20 }, (_, i) => `PD${i}${'0'.repeat(40)},1;`));
+    for (const c of many) c.mm = 500;
+    const sending = session.send(many, { speed: 100, maxAhead: 1024, enabled: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(link.chunks.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(link.chunks.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(link.chunks.length).toBe(2);
+    session.stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await sending).toBe('stopped');
+  });
+
+  test('tells how far the blade is and how long it takes, until it is done', async () => {
+    const { session, events } = setup();
+    // 10 mm each, so 1.3 s in all.
+    const sending = session.send(commands(...Array.from({ length: 10 }, () => 'PD10,10;')), {
+      speed: 100,
+      maxAhead: 1024,
+      enabled: true,
+    });
+    let isDone = false;
+    sending.then(() => (isDone = true));
+    await vi.advanceTimersByTimeAsync(650);
+    const last = events.filter((e) => e.type === 'progress').at(-1)!;
+    expect(last.isSent).toBe(true);
+    expect(last.ratio).toBeGreaterThan(0.3);
+    expect(last.ratio).toBeLessThan(0.55);
+    expect(last.left).toBeCloseTo((1 - last.ratio) * 1.3);
+    expect([isDone, session.state.busy]).toEqual([false, true]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(await sending).toBe('sent');
+    expect(events.filter((e) => e.type === 'progress').at(-1)).toMatchObject({ ratio: 1, left: 0 });
   });
 
   test('warns when the machine takes no data for 8 seconds', async () => {

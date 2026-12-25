@@ -114,7 +114,7 @@ export function ObjectList({
     );
   };
   return (
-    <nav className="layers" aria-label="Isi desain">
+    <nav className="layers" aria-label="Isi desain" inert={busy}>
       <div className="add">
         <button type="button" disabled={busy} onClick={onAddImage}>
           <ImagePlus size={20} aria-hidden="true" />
