@@ -10,6 +10,8 @@ const server = (command: string, port: number) => ({
 // Both servers are tested, because the build rewrites CSS that the dev server passes on unchanged.
 export default defineConfig({
   testDir: 'e2e',
+  // Without a graphics card, as on GitHub, the first picture of the 3D view alone takes about 5 s.
+  expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   use: {
     channel: process.env.CI ? undefined : 'chrome',
     viewport: { width: 1440, height: 900 },
