@@ -3,16 +3,19 @@ import {
   type Box,
   bounds,
   type Corner,
+  cornerOf,
   extent,
   findSpot,
   footprint,
+  frameAround,
   type LayoutItem,
   mirrorItems,
+  opposite,
   outlineAround,
   type PackOptions,
   type Path,
   pack,
-  type Rotation,
+  rotateItems,
   type ShapeSpec,
   shapePaths,
   type TraceMode,
@@ -83,8 +86,6 @@ const EMPTY: Content = { objects: [], mirror: false, copies: 1 };
 
 const round1 = (n: number) => Math.max(0.1, Math.round((n || 1) * 10) / 10);
 const sizeOf = (box: Box, scale = 1) => ({ width: round1(box.w * scale), height: round1(box.h * scale) });
-
-const tenth = (n: number) => Math.round(n * 10) / 10;
 
 const drawn = (shape: Shape, width: number, height: number) => ({
   shape,
@@ -184,6 +185,13 @@ export function useDesign(onError: (e: unknown) => void) {
     const now = Date.now();
     setHistory((h) => commit(h, update(h.present), key, now));
   }, []);
+  const replace = useCallback(
+    (changed: DesignObject[], key: string) => {
+      const byId = new Map(changed.map((o) => [o.id, o]));
+      step((c) => ({ ...c, objects: c.objects.map((o) => byId.get(o.id) ?? o) }), key);
+    },
+    [step],
+  );
   const change = (id: number, what: string, update: (o: DesignObject) => Partial<DesignObject>) =>
     step(
       (c) => ({ ...c, objects: c.objects.map((o) => (o.id === id ? { ...o, ...update(o) } : o)) }),
@@ -326,7 +334,13 @@ export function useDesign(onError: (e: unknown) => void) {
       });
     },
     ungroup: () => changeChosen((all) => all.map(({ group: _, ...o }) => o)),
-    rotate: (id: number, rotate: Rotation) => change(id, 'rotate', () => ({ rotate })),
+    /** The corner nearest to the start of the cut stays, so an object at the margin stays there. */
+    setAngle: (id: number, degrees: number) => change(id, 'rotate', () => ({ rotate: degrees % 360 })),
+    /** Around the middle. `from` and `key` are as for `move`. */
+    rotate: useCallback(
+      (from: DesignObject[], degrees: number, key: string) => replace(rotateItems(from, degrees), key),
+      [replace],
+    ),
     turn: () => changeChosen(turnItems),
     align: (axis: 'x' | 'y', edge: 'min' | 'center' | 'max', within: Box) =>
       changeChosen((all) => alignItems(all, axis, edge, within)),
@@ -377,13 +391,16 @@ export function useDesign(onError: (e: unknown) => void) {
               next,
               drawn({ ...next.shape, radius: tidy(next.shape.radius * scale) }, next.width, next.height),
             );
-          const [old, now] = [footprint(o), footprint(next)];
-          if (from.length === 1)
+          if (from.length === 1) {
+            const fixed = cornerOf(frameAround([o]), opposite(corner));
+            const now = cornerOf(frameAround([{ ...next, across: 0, along: 0 }]), opposite(corner));
             return {
               ...next,
-              across: corner.x ? old.x : Math.max(0, tenth(old.x + old.w - now.w)),
-              along: corner.y ? old.y : Math.max(0, tenth(old.y + old.h - now.h)),
+              across: Math.max(0, tidy(fixed[0] - now[0])),
+              along: Math.max(0, tidy(fixed[1] - now[1])),
             };
+          }
+          const [old, now] = [footprint(o), footprint(next)];
           const place = (fixed: number, at: number, size: number, newSize: number) =>
             Math.max(0, tidy(fixed + (at + size / 2 - fixed) * scale - newSize / 2));
           return {
@@ -392,10 +409,9 @@ export function useDesign(onError: (e: unknown) => void) {
             along: place(corner.y ? all.y : all.y + all.h, old.y, old.h, now.h),
           };
         });
-        const byId = new Map(larger.map((o) => [o.id, o]));
-        step((c) => ({ ...c, objects: c.objects.map((o) => byId.get(o.id) ?? o) }), key);
+        replace(larger, key);
       },
-      [step],
+      [replace],
     ),
     changeShape: (id: number, to: Partial<Omit<Shape, 'kind'>>) =>
       change(id, 'shape', ({ shape, width, height }) =>

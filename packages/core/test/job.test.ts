@@ -12,7 +12,6 @@ import {
   type LayoutItem,
   type Path,
   type Point,
-  type Rotation,
   testBox,
   testShape,
   toolpath,
@@ -102,7 +101,7 @@ describe('golden files', () => {
 describe('same commands and distances as v1', () => {
   const m = defaults.machine;
   const cases: [string, Partial<Options>][] = [
-    ...([0, 90, 180, 270] as Rotation[]).flatMap((rotate): [string, Partial<Options>][] => [
+    ...[0, 90, 180, 270].flatMap((rotate): [string, Partial<Options>][] => [
       [`rotate ${rotate}`, { rotate, copies: 7 }],
       [`rotate ${rotate} mirrored`, { rotate, mirror: true }],
     ]),

@@ -744,6 +744,98 @@ test('an object is resized by its corners, and turned with its button', async ({
   await expect(right).toHaveValue('3');
 });
 
+test('an object is turned to any angle from outside its corners', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  await page.getByLabel('Dari tepi kanan').fill('6');
+  await page.getByLabel('Dari tepi depan').fill('12');
+  const [angle, width] = [
+    page.getByLabel('Sudut', { exact: true }),
+    page.getByLabel('Lebar', { exact: true }),
+  ];
+  const at = await sheetPoint(page);
+  const [cx, cy] = at(60 + 40, 120 + 25);
+  const [left, top] = at(60 + 80, 120 + 50);
+  /** A place on the screen, turned clockwise around the middle of the box. */
+  const spin = ([x, y]: readonly [number, number], degrees: number) => {
+    const a = (degrees * Math.PI) / 180;
+    return [
+      cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a),
+      cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a),
+    ] as const;
+  };
+  const beside = [left - 16, top - 16] as const;
+  await page.mouse.move(...beside);
+  const cursor = () => page.locator('canvas').evaluate((c) => c.style.cursor);
+  expect(await cursor()).toContain('data:image/svg+xml');
+  await drag(page, beside, spin(beside, 33));
+  await expect(angle).toHaveValue('33');
+  await expect(page.getByLabel('Dari tepi kanan')).toHaveValue(/^\d+(\.\d{1,3})?$/);
+  await expect(width).toHaveValue('8');
+  // One drag is one step.
+  await button(page, 'Urungkan').click();
+  await expect(angle).toHaveValue('0');
+
+  // With Shift in steps of 15 degrees.
+  await page.keyboard.down('Shift');
+  await drag(page, beside, spin(beside, 33));
+  await page.keyboard.up('Shift');
+  await expect(angle).toHaveValue('30');
+
+  // The corners went along: this one resizes, straight along the tilted diagonal.
+  const corner = spin([left - 5, top - 5], 30);
+  await page.mouse.move(...corner);
+  expect(await cursor()).toContain('-resize');
+  await drag(page, corner, [corner[0] + (corner[0] - cx) / 2, corner[1] + (corner[1] - cy) / 2]);
+  expect(Number(await width.inputValue())).toBeCloseTo(10, 0);
+  await expect(angle).toHaveValue('30');
+  await button(page, 'Urungkan').click();
+  await button(page, 'Urungkan').click();
+  // Clicking the round arrow still turns by a quarter; dragging it turns freely.
+  const arrow = [cx, top - 5 - 22] as const;
+  await drag(page, arrow, spin(arrow, -20));
+  await expect(angle).toHaveValue('340');
+  await button(page, 'Urungkan').click();
+  await page.mouse.click(...arrow);
+  await expect(angle).toHaveValue('90');
+});
+
+test('a tilted object is picked where it is, and several turn together', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  await page.getByLabel('Dari tepi kanan').fill('6');
+  await page.getByLabel('Dari tepi depan').fill('12');
+  await page.getByLabel('Sudut', { exact: true }).fill('45');
+  await addShape(page, 'Lingkaran');
+  await page.getByLabel('Dari tepi kanan').fill('2');
+  await page.getByLabel('Dari tepi depan').fill('2');
+  const at = await sheetPoint(page);
+  // Inside the footprint of the box, which is 91.9 mm on both sides, but beside the box.
+  await page.mouse.click(...at(106 - 40, 166 + 40));
+  await expect(button(page, 'Lingkaran')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(...at(106, 166));
+  await expect(button(page, 'Kotak')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('h1').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const [right, front] = await place(page);
+  const [w, h] = [
+    Number(await page.getByLabel('Lebar', { exact: true }).inputValue()),
+    Number(await page.getByLabel('Tinggi', { exact: true }).inputValue()),
+  ];
+  const [cx, cy] = at((right + w / 2) * 10, (front + h / 2) * 10);
+  const [x, y] = at((right + w) * 10, (front + h) * 10);
+  const from = [x - 16, y - 16] as const;
+  // A quarter turn, counterclockwise.
+  await drag(page, from, [cx + (from[1] - cy), cy - (from[0] - cx)]);
+  await button(page, 'Kotak').click();
+  await expect(page.getByLabel('Sudut', { exact: true })).toHaveValue('315');
+  await button(page, 'Lingkaran').click();
+  await expect(page.getByLabel('Sudut', { exact: true })).toHaveValue('270');
+});
+
 test('a dragged object snaps to the material and to other objects, unless Alt is held', async ({ page }) => {
   await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');

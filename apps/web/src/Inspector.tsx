@@ -1,4 +1,4 @@
-import { extent, type Rotation, unitsOf } from '@jinka/core';
+import { extent, unitsOf } from '@jinka/core';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -43,8 +43,10 @@ interface InspectorProps {
   onArrange: (isFull: boolean) => void;
 }
 
-const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+const QUARTERS = [0, 90, 180, 270];
 
+/** Of a tilted object the place is rarely a round number. */
+const hundredth = (mm: number) => Math.round(mm * 100) / 100;
 const tenth = (mm: number) => Math.round(mm * 10) / 10;
 
 const CUSTOM = 'Ukuran sendiri';
@@ -161,6 +163,11 @@ export function Inspector({
                 Perbandingannya terkunci, kecuali untuk bentuk.
               </p>
               <p>
+                Untuk memutar bebas, arahkan mouse sedikit di luar sudut objek sampai penunjuknya menjadi
+                panah melengkung, lalu tarik. Tahan Shift untuk kelipatan 15°. Klik tombol panah bulat untuk
+                memutar 90°.
+              </p>
+              <p>
                 Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung
                 di pratinjau.
               </p>
@@ -210,13 +217,13 @@ export function Inspector({
             <fieldset>
               <legend>Putar</legend>
               <div className="segments">
-                {ROTATIONS.map((rotate) => (
+                {QUARTERS.map((rotate) => (
                   <label key={rotate}>
                     <input
                       type="radio"
                       name="rotate"
                       checked={p.rotate === rotate}
-                      onChange={() => design.rotate(id, rotate)}
+                      onChange={() => design.setAngle(id, rotate)}
                     />
                     <span>{rotate}°</span>
                   </label>
@@ -224,11 +231,23 @@ export function Inspector({
               </div>
             </fieldset>
           )}
+          {p && (
+            <div className="grid">
+              <NumberField
+                label="Sudut"
+                unit="°"
+                value={hundredth(p.rotate)}
+                min={0}
+                max={360}
+                onChange={(degrees) => design.setAngle(id, degrees)}
+              />
+            </div>
+          )}
           <div className="grid">
             <LengthField
               unit={s.displayUnit}
               label="Dari tepi kanan"
-              value={s.margin + all.x}
+              value={hundredth(s.margin + all.x)}
               min={s.margin}
               max={5000}
               onChange={(mm) => design.move(chosen, { across: mm - s.margin })}
@@ -236,7 +255,7 @@ export function Inspector({
             <LengthField
               unit={s.displayUnit}
               label="Dari tepi depan"
-              value={s.margin + all.y}
+              value={hundredth(s.margin + all.y)}
               min={s.margin}
               max={5000}
               onChange={(mm) => design.move(chosen, { along: mm - s.margin })}

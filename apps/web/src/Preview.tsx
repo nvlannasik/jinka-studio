@@ -1,4 +1,13 @@
-import { type Box, bounds, dist, type Job, MARK_ARM_MM, type Point } from '@jinka/core';
+import {
+  type Box,
+  bounds,
+  dist,
+  frameAround,
+  type Job,
+  MARK_ARM_MM,
+  type Point,
+  rotatePoint,
+} from '@jinka/core';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
 import { IconButton } from './IconButton';
@@ -6,7 +15,14 @@ import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
 import type { DesignObject } from './useDesign';
-import { boxAround, boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
+import {
+  boxOf,
+  cornersAround,
+  type ObjectViewProps,
+  type Pen,
+  stroke,
+  useObjectCanvas,
+} from './useObjectCanvas';
 import { keepInside, type Viewport, zoomAt } from './viewport';
 
 interface PreviewProps extends ObjectViewProps {
@@ -88,11 +104,15 @@ export const Preview = memo(function Preview(props: PreviewProps) {
     handleAt([x, y], view, w, h) {
       const frame = frameOf(props, view, w, h);
       if (!frame) return;
-      if (dist([x, y], turnButton(frame)) <= TURN_RADIUS + 2) return { handle: 'turn', cursor: 'pointer' };
-      const corner = frame.corners.find(({ at }) => dist([x, y], at) <= 10);
-      if (!corner) return;
-      const isFalling = (corner.at[0] === frame.left) === (corner.at[1] === frame.top);
-      return { handle: corner.corner, cursor: isFalling ? 'nwse-resize' : 'nesw-resize' };
+      const px: Point = [x, y];
+      if (dist(px, frame.button) <= TURN_RADIUS + 2) return { handle: 'button', cursor: 'pointer' };
+      const near = frame.corners
+        .map((c) => ({ ...c, away: dist(px, c.at) }))
+        .sort((a, b) => a.away - b.away)[0]!;
+      const degrees = (Math.atan2(near.out[1], near.out[0]) * 180) / Math.PI;
+      if (near.away <= 10)
+        return { handle: near.corner, cursor: RESIZE_CURSORS[(Math.round(degrees / 45) + 4) % 4]! };
+      if (near.away <= 24 && !frame.contains(px)) return { handle: 'beside', cursor: turnCursor(degrees) };
     },
   });
   return (
@@ -109,29 +129,55 @@ export const Preview = memo(function Preview(props: PreviewProps) {
 
 const TURN_RADIUS = 11;
 
-/** What is chosen on the screen, a little larger so the lines stay visible. */
+/** By direction on the screen, from the right and clockwise in steps of 45 degrees. */
+const RESIZE_CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'];
+
+/** Browsers have no cursor for turning. */
+function turnCursor(degrees: number): string {
+  const arrow = 'M4 16A9.5 9.5 0 0 1 20 16M4 10.500V16h5.500M20 10.500V16h-5.500';
+  const line = (color: string, width: number) =>
+    `<path d="${arrow}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><g transform="rotate(${Math.round(degrees) + 90} 12 12)">${line('#fff', 4.5)}${line('#15171c', 2)}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, grab`;
+}
+
+/** Around what is chosen, on the screen. A little larger so the lines stay visible. */
 function frameOf(p: PreviewProps, { s, start, from }: Viewport, w: number, h: number) {
   if (!p.chosen.length) return;
-  const b = boxAround(p.chosen, p.margin);
-  const side = (mm: number, far: 0 | 1, size: number) => {
-    const px = RULER + mm * s + (far ? 5 : -5);
-    return p.frontView ? size - px : px;
-  };
-  const corners = ([0, 1] as const).flatMap((x) =>
-    ([0, 1] as const).map((y) => ({
-      corner: { x, y },
-      at: [
-        side(p.origin[0] - start + b.x + x * b.w, x, w),
-        side(p.origin[1] - from + b.y + y * b.h, y, h),
-      ] as Point,
-    })),
-  );
-  const [xs, ys] = [corners.map((c) => c.at[0]), corners.map((c) => c.at[1])];
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  return { corners, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+  const { tilt } = frameAround(p.chosen);
+  const way = p.frontView ? -1 : 1;
+  const [ax, ay] = (
+    [
+      [way, 0],
+      [0, way],
+    ] as Point[]
+  ).map((axis) => rotatePoint(axis, tilt, [0, 0])) as [Point, Point];
+  const corners = cornersAround(p.chosen, p.margin).map(({ corner, at: [across, along] }) => {
+    const [sx, sy] = [corner.x * 2 - 1, corner.y * 2 - 1];
+    const out: Point = [sx * ax[0] + sy * ay[0], sx * ax[1] + sy * ay[1]];
+    const x = RULER + (p.origin[0] + across - start) * s;
+    const y = RULER + (p.origin[1] + along - from) * s;
+    const at: Point = p.frontView ? [w - x, h - y] : [x, y];
+    return { corner, out, at: [at[0] + 5 * out[0], at[1] + 5 * out[1]] as Point };
+  });
+  // Above whichever side is at the top, so it stays within reach.
+  const sides = corners.map(({ at, out }, i) => {
+    const next = corners[(i + 1) % 4]!;
+    const up = [(out[0] + next.out[0]) / 2, (out[1] + next.out[1]) / 2] as const;
+    return {
+      up,
+      button: [(at[0] + next.at[0]) / 2 + 22 * up[0], (at[1] + next.at[1]) / 2 + 22 * up[1]] as Point,
+    };
+  });
+  const { button } = sides.sort((a, b) => a.up[1] - b.up[1])[0]!;
+  const contains = ([x, y]: Point) =>
+    [ax, ay].every((axis) => {
+      const along = corners.map(({ at }) => at[0] * axis[0] + at[1] * axis[1]);
+      const here = x * axis[0] + y * axis[1];
+      return here >= Math.min(...along) && here <= Math.max(...along);
+    });
+  return { corners, button, contains };
 }
-type Frame = NonNullable<ReturnType<typeof frameOf>>;
-const turnButton = ({ left, top, width }: Frame): Point => [left + width / 2, top - 22];
 
 interface View extends Viewport {
   materialEnd: number;
@@ -167,7 +213,7 @@ function fit(p: PreviewProps, w: number, h: number): View {
   };
 }
 
-function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, view: View) {
+function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewProps, view: View) {
   const { s, start, from, materialEnd } = view;
   const toX = (across: number) =>
     p.frontView ? w - RULER - (across - start) * s : RULER + (across - start) * s;
@@ -353,7 +399,20 @@ function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, v
       b.w * s,
       b.h * s,
     );
-  if (p.chosen.length > 1) for (const o of p.chosen) outline(boxOf(o, p.margin));
+  const polygon = (points: Point[]) => {
+    g.beginPath();
+    for (const q of points) g.lineTo(...q);
+    g.closePath();
+    g.stroke();
+  };
+  if (p.chosen.length > 1)
+    for (const o of p.chosen)
+      polygon(
+        cornersAround([o], p.margin).map(({ at: [across, along] }) => [
+          toX(p.origin[0] + across),
+          toY(p.origin[1] + along),
+        ]),
+      );
   if (marquee) {
     g.setLineDash([4, 3]);
     outline(marquee);
@@ -361,7 +420,7 @@ function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, v
   }
   if (frame) {
     g.lineWidth = 1.5;
-    g.strokeRect(frame.left, frame.top, frame.width, frame.height);
+    polygon(frame.corners.map(({ at }) => at));
     g.fillStyle = color('--field');
     for (const { at } of frame.corners) {
       g.beginPath();
@@ -369,8 +428,10 @@ function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, v
       g.fill();
       g.stroke();
     }
-    // A round arrow: turns by 90 degrees.
-    const [x, y] = turnButton(frame);
+  }
+  // Not while turning: the button would jump from side to side.
+  if (frame && !angle) {
+    const [x, y] = frame.button;
     g.beginPath();
     g.arc(x, y, TURN_RADIUS, 0, 7);
     g.fill();
@@ -405,5 +466,15 @@ function draw({ g, w, h, font, color, guides, marquee }: Pen, p: PreviewProps, v
     g.fillStyle = color('--desk-ink');
     if (across >= start) g.fillRect(toX(across) - 9, toY(from) - (p.frontView ? 0 : 4), 18, 4);
     if (along >= from) g.fillRect(toX(start) - (p.frontView ? 0 : 4), toY(along) - 9, 4, 18);
+  }
+  if (angle) {
+    const [x, y] = [Math.min(angle.at[0] + 16, w - 52), Math.min(angle.at[1] + 16, h - 26)];
+    g.fillStyle = color('--focus');
+    g.beginPath();
+    g.roundRect(x, y, 48, 24, 7);
+    g.fill();
+    g.fillStyle = color('--panel');
+    g.font = `600 13px ${font}`;
+    g.fillText(angle.text, x + 24, y + 12.5);
   }
 }

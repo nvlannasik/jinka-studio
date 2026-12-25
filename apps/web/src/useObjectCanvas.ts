@@ -1,10 +1,13 @@
 import {
   type Box,
   type Corner,
+  cornerOf,
   cornerScale,
   dist,
   extent,
   footprint,
+  frameAround,
+  isInside,
   type Path,
   type Point,
   type SnapLines,
@@ -21,7 +24,8 @@ export interface ObjectViewProps {
   onSelect: Design['select'];
   onMove: Design['move'];
   /** Turns what is chosen by 90 degrees. */
-  onRotate: () => void;
+  onTurn: () => void;
+  onRotate: Design['rotate'];
   onResize: Design['resizeCorner'];
   margin: number;
   /** Not read here: a new theme only has to draw the picture again. */
@@ -42,9 +46,11 @@ export interface Pen {
   guides: Snapped['guides'];
   /** Drawn to choose what it touches, in mm from the start of the cut. */
   marquee: Box | null;
+  /** While turning: how far, and where the pointer is on the canvas. */
+  angle: { text: string; at: Point } | null;
 }
-/** What can be dragged or clicked around the selected object. */
-export type Handle = Corner | 'turn';
+/** Around what is chosen. The `button` also turns by 90 degrees when it is only clicked. */
+export type Handle = Corner | 'button' | 'beside';
 interface CanvasView<V> {
   fit: (w: number, h: number) => V;
   draw: (pen: Pen, view: V) => void;
@@ -61,6 +67,9 @@ interface CanvasView<V> {
 }
 
 const SNAP_PIXELS = 7;
+/** A hand is never quite still while it clicks. */
+const CLICK_PIXELS = 3;
+const TURN_STEP = 15;
 
 /** What the object covers, in mm from the start of the cut. */
 export function boxOf(object: DesignObject, margin: number): Box {
@@ -74,11 +83,20 @@ const boxBetween = (a: Point, b: Point): Box => ({
   w: Math.abs(a[0] - b[0]),
   h: Math.abs(a[1] - b[1]),
 });
-/** What several objects cover, as `boxOf`. */
-export function boxAround(objects: DesignObject[], margin: number): Box {
-  const b = extent(objects);
-  return { ...b, x: b.x + margin, y: b.y + margin };
-}
+/** The corners of the frame around objects, one after the other, in mm from the start of the cut. */
+export const cornersAround = (objects: DesignObject[], margin: number) =>
+  (
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const
+  ).map(([x, y]) => {
+    const corner: Corner = { x, y };
+    const [across, along] = cornerOf(frameAround(objects), corner);
+    return { corner, at: [across + margin, along + margin] as Point };
+  });
 
 /** A canvas on which objects can be picked and dragged. Redraws on resize and theme change. */
 export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
@@ -89,8 +107,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     objects: DesignObject[];
     /** Chosen when it turns out to be a click, because then only this was meant. */
     clicked: number[];
-    /** Only while resizing. */
-    corner?: Corner;
+    handle?: Handle;
     from: Point;
     view: V;
     key: string;
@@ -98,31 +115,31 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   } | null>(null);
   const marquee = useRef<{ from: Point; to: Point; view: V; isAdding: boolean } | null>(null);
   const guides = useRef<Snapped['guides']>({});
+  const angle = useRef<Pen['angle']>(null);
   const turnFrom = useRef<Point | null>(null);
 
   const pointOf = (e: MouseEvent<HTMLCanvasElement>) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
     const seen = drag.current?.view ?? marquee.current?.view ?? view.fit(width, height);
     const px: Point = [e.clientX - left, e.clientY - top];
-    return {
-      at: view.toMaterial(px, seen, width, height),
-      seen,
-      handle: view.handleAt?.(px, seen, width, height),
-    };
+    const at = view.toMaterial(px, seen, width, height);
+    const over = view.handleAt?.(px, seen, width, height);
+    const object = objectAt(at);
+    // Stickers lie close together: beside a corner there may be another object, which can be picked as usual.
+    const isCovered = over?.handle === 'beside' && object && !p.chosen.includes(object);
+    return { px, at, seen, handle: isCovered ? undefined : over };
   };
   /** The smallest one, so an object inside another can be picked. */
   const objectAt = ([x, y]: Point) =>
     p.objects
-      .map((object) => ({ object, box: boxOf(object, p.margin) }))
-      .filter(({ box: b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
-      .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0]?.object;
+      .filter((o) => isInside(frameAround([o]), [x - p.margin, y - p.margin]))
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0];
 
   function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
     if (e.button) return;
     const { at, seen, handle: over } = pointOf(e);
     const chosenIds = p.chosen.map((o) => o.id);
     const isAdding = e.shiftKey || e.metaKey || e.ctrlKey;
-    if (over?.handle === 'turn') return p.onRotate();
     const object = objectAt(at);
     if (object && isAdding && !over) {
       const unit = unitOf(p.objects, object);
@@ -143,7 +160,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
         key: `drag ${e.timeStamp}`,
         hasMoved: false,
       };
-      if (over) drag.current.corner = over.handle as Corner;
+      if (over) drag.current.handle = over.handle;
       if (!isChosen) p.onSelect(clicked);
     } else if (view.hasMarquee && (isAdding || !view.onTurn))
       marquee.current = { from: at, to: at, view: seen, isAdding };
@@ -158,7 +175,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
       view.onTurn?.(e.clientX - x, e.clientY - y);
       return;
     }
-    const { at, handle } = pointOf(e);
+    const { px, at, handle } = pointOf(e);
     if (marquee.current) {
       marquee.current.to = at;
       redraw.current();
@@ -168,13 +185,30 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
       e.currentTarget.style.cursor = handle?.cursor ?? (objectAt(at) ? 'grab' : '');
       return;
     }
-    const { objects, corner, from, key, view: seen } = drag.current;
+    const { objects, handle: held, from, key, view: seen } = drag.current;
     const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
-    if (dx || dy) drag.current.hasMoved = true;
+    const isTurning = held === 'button' || held === 'beside';
+    if (Math.hypot(dx, dy) > (isTurning ? CLICK_PIXELS * view.mmPerPixel(seen) : 0))
+      drag.current.hasMoved = true;
     const box = extent(objects);
-    if (corner) {
-      const to: Point = [box.x + corner.x * box.w + dx, box.y + corner.y * box.h + dy];
-      p.onResize(objects, corner, cornerScale(box, corner, to), key);
+    if (isTurning) {
+      if (!drag.current.hasMoved) return;
+      const directionOf = ([x, y]: Point) =>
+        (Math.atan2(y - p.margin - box.y - box.h / 2, x - p.margin - box.x - box.w / 2) * 180) / Math.PI;
+      // Several objects have no angle of their own, so theirs counts from how they were.
+      const before = objects.length === 1 ? objects[0]!.rotate : 0;
+      const stepSize = e.shiftKey ? TURN_STEP : 1;
+      const wanted = Math.round((before + directionOf(at) - directionOf(from)) / stepSize) * stepSize;
+      angle.current = { text: `${((wanted % 360) + 360) % 360}°`, at: px };
+      p.onRotate(objects, wanted - before, key);
+      // The angle can stay the same while the pointer moves on.
+      redraw.current();
+      return;
+    }
+    if (held) {
+      const frame = frameAround(objects);
+      const [x, y] = cornerOf(frame, held);
+      p.onResize(objects, held, cornerScale(frame, held, [x + dx, y + dy]), key);
       return;
     }
     const place = (start: number, by: number) => Math.max(0, Math.round((start + by) * 10) / 10);
@@ -201,7 +235,11 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
         p.onSelect(area.isAdding ? [...new Set([...p.chosen.map((o) => o.id), ...ids])] : [...ids]);
     }
     marquee.current = null;
-    if (drag.current && !drag.current.hasMoved && !drag.current.corner) p.onSelect(drag.current.clicked);
+    if (drag.current && !drag.current.hasMoved) {
+      if (drag.current.handle === 'button') p.onTurn();
+      else if (!drag.current.handle) p.onSelect(drag.current.clicked);
+    }
+    angle.current = null;
     drag.current = null;
     guides.current = {};
     turnFrom.current = null;
@@ -239,6 +277,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
           font: css.fontFamily,
           color,
           guides: guides.current,
+          angle: angle.current,
           marquee: marquee.current && boxBetween(marquee.current.from, marquee.current.to),
         },
         drag.current?.view ?? marquee.current?.view ?? view.fit(w, h),

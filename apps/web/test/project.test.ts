@@ -69,6 +69,7 @@ const project: Project = {
       width: 2,
       paths: [],
       box: { x: 0, y: 0, w: 2, h: 5 },
+      rotate: 12.5,
       shape: { kind: 'box', radius: 0.5, isLocked: false },
     },
   ],
@@ -155,7 +156,7 @@ describe('files that cannot be used', () => {
     [
       'odd turn',
       (p) => {
-        p.objects[0].rotate = 45;
+        p.objects[0].rotate = 400;
       },
     ],
     [

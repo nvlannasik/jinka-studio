@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path, type Rotation } from '../src';
+import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path } from '../src';
 
 /** An L shape, so that a wrong turn or a missing mirror shows. */
 const shape: Path = {
@@ -63,9 +63,7 @@ test('copies keep the margin on the other side too', () => {
 });
 
 describe('mirroring', () => {
-  const items = ([0, 90, 180, 270] as Rotation[]).map((rotate, i) =>
-    item({ rotate, across: 12 + i * 25, along: i * 4 }),
-  );
+  const items = [0, 90, 180, 270].map((rotate, i) => item({ rotate, across: 12 + i * 25, along: i * 4 }));
   test('turns the whole design into its mirror image, in the same place', () => {
     const before = layout(items, plain, 500);
     const after = layout(mirrorItems(items), { ...plain, mirror: true }, 500);

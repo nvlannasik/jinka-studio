@@ -4,7 +4,7 @@ import { type Camera, type Point3, project, unproject, type View } from './camer
 import { BODY, createMachineScene, type MachineLayout, type MachineScene, PIVOT } from './machineScene';
 import { ROLLER_BEHIND_MM, ROLLER_GAP } from './settings';
 import { format } from './text';
-import { boxOf, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
+import { cornersAround, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
 
 interface MachineViewProps extends ObjectViewProps {
   job: Job | null;
@@ -234,8 +234,8 @@ function draw(
   if (p.objects.length > 1) {
     g.strokeStyle = color('--focus');
     for (const o of p.chosen) {
-      const b = boxOf(o, p.margin);
-      flat(start + b.x, start + b.x + b.w, y0 + b.y, y0 + b.y + b.h);
+      trace(cornersAround([o], p.margin).map(({ at: [across, along] }) => [start + across, y0 + along, 0]));
+      g.closePath();
       g.stroke();
     }
   }

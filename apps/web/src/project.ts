@@ -76,7 +76,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     box: { x: number(box.x), y: number(box.y), w: number(box.w, 0), h: number(box.h, 0) },
     width: number(o.width, 0.1),
     height: number(o.height, 0.1),
-    rotate: oneOf(o.rotate, [0, 90, 180, 270]),
+    rotate: check(number(o.rotate, 0), (degrees) => degrees < 360),
     across: number(o.across, 0),
     along: number(o.along, 0),
     ...(o.group !== undefined && { group: number(o.group) }),

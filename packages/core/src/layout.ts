@@ -1,15 +1,14 @@
 import { areaOf, type Box, bounds, type Path, type Point } from './geometry';
 
-export type Rotation = 0 | 90 | 180 | 270;
 /** One object of the design. */
 export interface LayoutItem {
   paths: Path[];
   /** Size before rotation. */
   width: number;
   height: number;
-  /** Clockwise, as seen from the front of the machine. */
-  rotate: Rotation;
-  /** Place of the corner nearest to the start of the cut, not counting the margin. */
+  /** Degrees clockwise, as seen from the front of the machine. From 0 up to 360. */
+  rotate: number;
+  /** Place of the corner of its `footprint` nearest to the start of the cut, not counting the margin. */
   across: number;
   along: number;
   /** Objects with the same number stay together. */
@@ -26,10 +25,30 @@ export interface LayoutOptions {
   margin: number;
 }
 
-/** What the object covers on the material: x is across, y is along, not counting the margin. */
+/** Cosine and sine. Exact at quarter turns, so those give the same numbers as v1. */
+function direction(degrees: number): Point {
+  const quarter = (((degrees / 90) % 4) + 4) % 4;
+  const exact = (
+    [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ] as Point[]
+  )[quarter];
+  return exact ?? [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+}
+
+/** Clockwise on the screen, both seen from the front and from the back. */
+export function rotatePoint([x, y]: Point, degrees: number, [cx, cy]: Point): Point {
+  const [cos, sin] = direction(degrees);
+  return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+}
+
+/** The box that the turned object fits in: x is across, y is along, not counting the margin. */
 export function footprint(o: Placed): Box {
-  const [w, h] = o.rotate % 180 ? [o.height, o.width] : [o.width, o.height];
-  return { x: o.across, y: o.along, w, h };
+  const [cos, sin] = direction(o.rotate).map(Math.abs) as Point;
+  return { x: o.across, y: o.along, w: o.width * cos + o.height * sin, h: o.width * sin + o.height * cos };
 }
 
 export function extent(items: Placed[]): Box {
@@ -88,6 +107,8 @@ function place(item: LayoutItem, mirror: boolean): Path[] {
   const sx = width / (box.w || 1);
   const sy = height / (box.h || 1);
   const turn = (item.rotate + 180) % 360;
+  const covered = footprint(item);
+  const middle: Point = [across + covered.w / 2, along + covered.h / 2];
   return item.paths.map((p) => ({
     closed: p.closed,
     pts: p.pts.map(([px, py]): Point => {
@@ -96,7 +117,8 @@ function place(item: LayoutItem, mirror: boolean): Path[] {
       if (turn === 90) return [height - y + across, x + along];
       if (turn === 180) return [width - x + across, height - y + along];
       if (turn === 270) return [y + across, width - x + along];
-      return [x + across, y + along];
+      if (turn === 0) return [x + across, y + along];
+      return rotatePoint([middle[0] + x - width / 2, middle[1] + y - height / 2], turn, middle);
     }),
   }));
 }
@@ -112,7 +134,7 @@ export function mirrorItems<T extends Placed>(items: T[]): T[] {
     return {
       ...item,
       across: 2 * all.x + all.w - x - w,
-      rotate: ((360 - item.rotate) % 360) as Rotation,
+      rotate: tidy((360 - item.rotate) % 360),
     };
   });
 }
@@ -127,11 +149,33 @@ export function turnItems<T extends Placed>(items: T[]): T[] {
     const { x, y, h } = footprint(item);
     return {
       ...item,
-      rotate: ((item.rotate + 90) % 360) as Rotation,
+      rotate: tidy((item.rotate + 90) % 360),
       across: tidy(all.x + all.y + all.h - y - h),
       along: tidy(all.y + x - all.x),
     };
   });
+}
+
+/**
+ * Turns objects clockwise around the middle of all of them, as if they were one drawing. Where that would end below
+ * zero, everything moves inwards.
+ */
+export function rotateItems<T extends Placed>(items: T[], degrees: number): T[] {
+  const all = extent(items);
+  const middle: Point = [all.x + all.w / 2, all.y + all.h / 2];
+  const turned = items.map((item) => {
+    const old = footprint(item);
+    const [x, y] = rotatePoint([old.x + old.w / 2, old.y + old.h / 2], degrees, middle);
+    const next = { ...item, rotate: tidy((((item.rotate + degrees) % 360) + 360) % 360) % 360 };
+    const { w, h } = footprint(next);
+    return { ...next, across: x - w / 2, along: y - h / 2 };
+  });
+  const { x, y } = extent(turned);
+  return turned.map((item) => ({
+    ...item,
+    across: tidy(item.across - Math.min(0, x)),
+    along: tidy(item.along - Math.min(0, y)),
+  }));
 }
 
 /** What moves as one: a group, or an object without a group. */

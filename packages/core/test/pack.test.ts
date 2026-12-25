@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bounds, footprint, type LayoutItem, layout, type Path, pack, type Rotation } from '../src';
+import { bounds, footprint, type LayoutItem, layout, type Path, pack } from '../src';
 
 /** An L shape, so that a wrong turn shows. */
 const shape: Path = {
@@ -94,7 +94,7 @@ describe('packing', () => {
   });
 
   test('an arrangement that cannot be improved is left alone', () => {
-    const items = [item(50, 20), item(40, 20, { across: 60, rotate: 180 as Rotation })];
+    const items = [item(50, 20), item(40, 20, { across: 60, rotate: 180 })];
     expect(pack(items, { copies: 1, gap: 3, width: 200 })!.items).toBe(items);
   });
 

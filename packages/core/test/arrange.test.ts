@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { cornerScale, snap } from '../src';
 
-const box = { x: 20, y: 10, w: 40, h: 20 };
+const box = { x: 20, y: 10, w: 40, h: 20, tilt: 0 };
 
 describe('dragging a corner', () => {
   const far = { x: 1, y: 1 } as const;
@@ -24,7 +24,7 @@ describe('dragging a corner', () => {
     expect(cornerScale(box, far, [-500, -500])).toBeCloseTo(1 / 40);
   });
   test('a straight line can be resized too', () => {
-    expect(cornerScale({ x: 0, y: 0, w: 50, h: 0.1 }, far, [100, 7])).toBeCloseTo(2, 1);
+    expect(cornerScale({ x: 0, y: 0, w: 50, h: 0.1, tilt: 0 }, far, [100, 7])).toBeCloseTo(2, 1);
   });
 });
 
