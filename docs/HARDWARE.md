@@ -14,6 +14,10 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Kotak itu dipotong dengan setelan app: offset pisau 0,25 mm, overcut 1 mm, kecepatan 100 mm/s, tekanan 80 gram.
 - Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
 
+### Potong mengikuti tanda (25 Des 2026)
+- Lembar digambar mesin dengan pulpen ("Gambar dengan pulpen"), dilepas, dipasang lagi, ketiga tandanya dicatat, lalu dipotong dengan pisau. Menurut Noval, hasilnya sesuai dengan perhitungan (target di bawah 1 mm). Angka selisih dan kemiringan lembarnya tidak dicatat.
+- Pulpen bisa dipasang di tempat pisau dan menggambar dari app.
+
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
 - Penggaris depan 0 sampai 72 cm, angka 0 di kanan.
 - Pisau di titik nol (paling kanan) ada di angka 9,5 cm, dan mentok kiri di 69 cm. Jarak jangkau kepala: **59,5 cm**, bukan 63 cm seperti bawaan v1.
@@ -29,7 +33,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
-- Cetak lalu potong: ketelitian mencatat tanda dengan pisau, dan selisih akhir garis potong terhadap cetakan. Targetnya di bawah 1 mm.
+- Cetak lalu potong dengan printer asli: skala dan ketelitian printernya, dan selisih akhir garis potong terhadap cetakan. Targetnya di bawah 1 mm. Mencatat tanda dan memotongnya sudah terbukti dengan pulpen.
 - Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
 - Jarak pisau ke roller secara tepat (baru perkiraan 2 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
 - Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
