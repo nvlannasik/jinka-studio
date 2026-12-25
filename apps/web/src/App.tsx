@@ -61,6 +61,7 @@ import { type Project, readProject, writeProject } from './project';
 import { SvgPanel } from './SvgPanel';
 import {
   clampsFor,
+  hasPrintedMarks,
   heldLengthOf,
   isPrintCut,
   loadSettings,
@@ -256,7 +257,7 @@ export function App() {
   }, [isRestored, snapshot]);
 
   const isPrinted = isPrintCut(settings);
-  const marks = useMemo(() => (isPrintCut(settings) ? marksOn(settings) : []), [settings]);
+  const marks = useMemo(() => (hasPrintedMarks(settings) ? marksOn(settings) : []), [settings]);
   /** Where the blade was above the marks of the sheet that is in the machine now. */
   const [found, setFound] = useState<Point[]>([]);
   // Any of these means another sheet, or that the position of the head is counted anew.
@@ -907,8 +908,9 @@ export function App() {
                 penProblem={penProblem}
                 onDraw={drawSheet}
                 onPrint={() => {
+                  // With marks it can be cut later.
+                  if (marks.length) setPrintedFrom({ sheet, objects: active });
                   if (isPrinted) {
-                    setPrintedFrom({ sheet, objects: active });
                     // It is in the printer now, not in the machine.
                     setFound([]);
                   }
@@ -1106,7 +1108,7 @@ export function App() {
           margin={margin}
           width={materialWidth}
           length={materialLength}
-          marks={hasMarks ? [] : marks}
+          marks={isPrinted && hasMarks ? [] : marks}
           onDone={() => setIsPrinting(false)}
         />
       )}

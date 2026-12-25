@@ -63,6 +63,8 @@ export const DEFAULT_SETTINGS = {
   hasMarks: false,
   /** How far color goes on past a cut line, so a small error shows no white edge. */
   bleed: 1,
+  /** Also prints the marks on a sheet that is not going to be cut now. */
+  printMarks: false,
   gap: 3,
   margin: 5,
   offset: 0.25,
@@ -158,6 +160,7 @@ export const roomToPack = (s: Settings, origin: Point) => ({
 
 /** Only on sheets. With the other feed axis the encoder turns the design around, away from its print. */
 export const canPrintCut = (s: Settings) => s.isSheet && s.feedAxis === 'x';
+export const hasPrintedMarks = (s: Settings) => isPrintCut(s) || (s.isSheet && s.printMarks);
 export const isPrintCut = (s: Settings) => s.printCut && canPrintCut(s);
 
 /** The machine origin on the ruler of the machine. */

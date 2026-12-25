@@ -76,6 +76,16 @@ export function PrintCut({
           {s.isSheet ? 'Butuh arah gulungan sumbu X.' : 'Pilih ukuran lembaran dulu, misalnya A4 tegak.'}
         </p>
       )}
+      {s.isSheet && !isPrintCut(s) && (
+        <CheckField
+          checked={s.printMarks}
+          onChange={(printMarks) =>
+            onSettings({ printMarks, ...(printMarks && { margin: Math.max(s.margin, MARK_MARGIN_MM) }) })
+          }
+        >
+          Cetak tanda + di pinggir bahan
+        </CheckField>
+      )}
       {isPrintCut(s) && (
         <CheckField checked={s.hasMarks} onChange={(hasMarks) => onSettings({ hasMarks })}>
           Lembar ini sudah punya tanda
@@ -105,7 +115,9 @@ export function PrintCut({
                 ? s.hasMarks
                   ? 'Dicetak tanpa tanda, karena tanda lama yang dipakai. Ketepatannya bergantung pada cara printer menarik kertas.'
                   : 'Cetak dengan skala 100%, di kertas stiker yang akan dipotong.'
-                : 'Tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan. Pilih skala 100%.')}
+                : s.printMarks
+                  ? 'Tanda + ikut dicetak, jadi lembar ini bisa dipotong nanti. Pilih skala 100%.'
+                  : 'Tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan. Pilih skala 100%.')}
           </p>
         </>
       )}

@@ -1967,6 +1967,52 @@ test('a colored label is printed, and only its edge is cut', async ({ page }) =>
   await expect(button(page, 'Hapus warna')).toHaveCount(0);
 });
 
+test('a sheet that is only printed can have the marks at its edges too', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  await page.getByLabel('Warna', { exact: true }).fill('#ffdd00');
+  await tab(page, 'Bahan');
+  const marks = page.locator('.print-sheet .mark');
+  const print = async (name: string) => {
+    await button(page, name).click();
+    await expect(page.locator('body[data-printed]')).toBeAttached();
+    const lines = await marks.evaluateAll((all) => all.map((e) => e.getAttribute('d')));
+    await page.evaluate(() => {
+      document.body.removeAttribute('data-printed');
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    await expect(page.locator('.print-sheet')).toHaveCount(0);
+    return lines;
+  };
+  expect(await print('Cetak saja')).toEqual([]);
+
+  await page.getByLabel('Cetak tanda +').check();
+  // Room for the marks, like when the sheet is going to be cut.
+  await expect(page.getByLabel('Jarak dari tepi bahan')).toHaveValue('1.2');
+  const lines = await print('Cetak saja');
+  // 8 mm from the edges: front right, front left and back right, as seen from the front.
+  expect(lines).toEqual(['M199 289h6M202 286v6', 'M5 289h6M8 286v6', 'M199 28h6M202 25v6']);
+
+  // The same marks, so this sheet can still be cut around its print later.
+  await page.getByLabel('Cetak dulu').check();
+  await expect(page.getByLabel('Cetak tanda +')).toHaveCount(0);
+  await expect(page.getByText('berubah sejak terakhir dicetak')).toBeHidden();
+  await expect(page.getByText('belum ada di lembar ini')).toBeHidden();
+  expect(await print('Cetak lembar')).toEqual(lines);
+
+  // Never printed over an object.
+  await page.getByLabel('Cetak dulu').uncheck();
+  await page.getByLabel('Jarak dari tepi bahan').fill('0.5');
+  await expect(button(page, 'Cetak saja')).toBeDisabled();
+  await expect(page.getByText('menutupi tanda cetak')).toBeVisible();
+  await page.getByLabel('Cetak tanda +').uncheck();
+  await expect(button(page, 'Cetak saja')).toBeEnabled();
+});
+
 test('what is only printed stays in view, and is asked for a color', async ({ page }) => {
   await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');

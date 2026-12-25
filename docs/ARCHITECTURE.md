@@ -96,7 +96,7 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - "Tepi luar saja" memakai `silhouette` di `core`. Jaraknya dihitung dari garis SVG, tanpa tebal stroke.
 - Lebihan warna SVG dibuat dari 12 salinan yang digeser ke sekeliling. Kalau hanya tepi luar yang dipotong, bagian dalamnya diputihkan lagi supaya lubang tetap warna kertas.
 - Tampilan 3D tidak menggambar gambar dan SVG berwarna, hanya garis potongnya.
-- Cetak saja memakai lembar yang sama tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan.
+- Cetak saja memakai lembar yang sama tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan. Dengan `printMarks`, tanda yang sama ikut dicetak, jadi lembarnya masih bisa dipotong nanti.
 - `PrintSheet` mencetak objek gambar dan 3 tanda silang lewat dialog cetak browser, dengan ukuran halaman dari ukuran bahan. Gambarnya memakai piksel yang sama dengan yang di-trace, jadi cetakan dan garis potong berasal dari sumber yang sama.
 - `marksFor` menaruh tanda 8 mm dari tepi, di bagian lembar yang masih terjepit. Mode ini menaikkan margin menjadi minimal 12 mm supaya desain tidak menutupi tanda.
 - Pemakai menggeser pisau ke tiap tanda dan mencatatnya. `register` menghitung matriks affine dari lembar ke mesin, dan menolak urutan terbalik, skala meleset lebih dari 10%, miring lebih dari 10 derajat, atau sudut antar-tanda yang meleset lebih dari 1 derajat.
