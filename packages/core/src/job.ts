@@ -1,4 +1,4 @@
-import { applyMatrix, bounds, dist, type Matrix, type Path, type Point } from './geometry';
+import { applyMatrix, type Box, bounds, dist, type Matrix, type Path, type Point } from './geometry';
 import { type Command, EncodeError, type EncodeOptions, encode } from './hpgl';
 import { copyPlaces, type LayoutItem, type LayoutOptions, layout } from './layout';
 import { toolpath } from './toolpath';
@@ -32,17 +32,27 @@ export interface Job {
   places: Point[];
 }
 
+/** From a place on the sheet to the machine, counted from the start of the cut. */
+export function inMachine(paths: Path[], { sheet, origin }: JobOptions): Path[] {
+  if (!sheet?.matrix) return paths;
+  const [a, b, c, d, e, f] = sheet.matrix;
+  return applyMatrix(paths, [a, b, c, d, e - origin[0], f - origin[1]]);
+}
+
+/** The encoder only knows how far the machine goes. A printed sheet can lie anywhere in it. */
+export function checkOnSheet({ x, y, w, h }: Box, { sheet }: JobOptions) {
+  if (!sheet) return;
+  if (Math.min(x, y) < 0) throw new EncodeError('before-origin', Math.min(x, y));
+  if (x + w > sheet.width) throw new EncodeError('beyond-width', x + w);
+  if (y + h > sheet.length) throw new EncodeError('beyond-length', y + h);
+}
+
 export function buildJob(design: LayoutItem[], o: JobOptions): Job {
   const width = o.sheet?.width ?? o.machine.areaWidth - o.origin[0];
   const length = o.sheet?.length ?? (o.machine.areaLength ?? Number.POSITIVE_INFINITY) - o.origin[1];
   const paths = layout(design, o, width);
   if (o.weedBox) paths.push(weedBox(paths, o, width, length));
-  const inMachine = (all: Path[]) => {
-    if (!o.sheet?.matrix) return all;
-    const [a, b, c, d, e, f] = o.sheet.matrix;
-    return applyMatrix(all, [a, b, c, d, e - o.origin[0], f - o.origin[1]]);
-  };
-  const toolpaths = inMachine(paths)
+  const toolpaths = inMachine(paths, o)
     .map((p) => toolpath(p, o.offset, o.overcut))
     .filter((t) => t.length > 1);
 
@@ -66,15 +76,10 @@ export function buildJob(design: LayoutItem[], o: JobOptions): Job {
     feedLength: o.sheet ? box.y + box.h : feedLength,
     shapeCount: toolpaths.length,
     places: copyPlaces(design, o, width),
-    frame: inMachine([{ closed: true, pts: frameToolpath(paths) }])[0]!.pts,
+    frame: inMachine([{ closed: true, pts: frameToolpath(paths) }], o)[0]!.pts,
   };
   try {
-    if (o.sheet) {
-      const { x, y, w, h } = box;
-      if (Math.min(x, y) < 0) throw new EncodeError('before-origin', Math.min(x, y));
-      if (x + w > width) throw new EncodeError('beyond-width', x + w);
-      if (y + h > length) throw new EncodeError('beyond-length', y + h);
-    }
+    checkOnSheet(box, o);
     job.commands = encode(toolpaths, o);
   } catch (e) {
     if (!(e instanceof EncodeError)) throw e;

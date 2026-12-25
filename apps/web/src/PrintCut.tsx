@@ -53,6 +53,11 @@ export function PrintCut({
             garis putus-putus di tempat yang akan dipotong. Setelah itu lepas lembarnya, ganti pulpen dengan
             pisau, pasang lagi, lalu catat ketiga tanda.
           </p>
+          <p>
+            Lembar yang sudah pernah dipotong bisa dipakai lagi: sembunyikan objek lama dengan ikon mata,
+            nyalakan “Lembar ini sudah punya tanda”, lalu tambahkan objek baru di tempat kosong. Hati-hati
+            dengan printer: stiker yang sudah terpotong bisa lepas dan tersangkut di dalamnya.
+          </p>
           <p>Beri garis tepi 2 mm pada gambar, supaya selisih kecil tidak terlihat.</p>
         </Info>
       </div>
@@ -70,6 +75,11 @@ export function PrintCut({
         <p className="hint">
           {s.isSheet ? 'Butuh arah gulungan sumbu X.' : 'Pilih ukuran lembaran dulu, misalnya A4 tegak.'}
         </p>
+      )}
+      {isPrintCut(s) && (
+        <CheckField checked={s.hasMarks} onChange={(hasMarks) => onSettings({ hasMarks })}>
+          Lembar ini sudah punya tanda
+        </CheckField>
       )}
       {hasColor && (
         <div className="grid">
@@ -92,7 +102,9 @@ export function PrintCut({
           <p className="hint">
             {problem ??
               (isPrintCut(s)
-                ? 'Cetak dengan skala 100%, di kertas stiker yang akan dipotong.'
+                ? s.hasMarks
+                  ? 'Dicetak tanpa tanda, karena tanda lama yang dipakai. Ketepatannya bergantung pada cara printer menarik kertas.'
+                  : 'Cetak dengan skala 100%, di kertas stiker yang akan dipotong.'
                 : 'Tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan. Pilih skala 100%.')}
           </p>
         </>
@@ -107,7 +119,9 @@ export function PrintCut({
           {(!penProblem || penProblem !== problem) && (
             <p className="hint">
               {penProblem ??
-                'Ganti pisau dengan pulpen dulu. Pojok kanan depan lembar harus tepat di awal potong.'}
+                (s.hasMarks
+                  ? 'Digambar tanpa tanda baru, mengikuti tanda yang baru saja dicatat.'
+                  : 'Ganti pisau dengan pulpen dulu. Pojok kanan depan lembar harus tepat di awal potong.')}
             </p>
           )}
         </>

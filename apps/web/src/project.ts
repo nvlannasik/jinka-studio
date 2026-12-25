@@ -6,7 +6,7 @@ import type { Content, DesignObject, ImageSpec, Shape, SvgSpec, TextSpec } from 
 /** What a project remembers of the settings. The rest belongs to the machine, not to the design. */
 export type Material = Pick<
   Settings,
-  'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap' | 'weedBox' | 'printCut'
+  'materialWidth' | 'isSheet' | 'materialLength' | 'margin' | 'gap' | 'weedBox' | 'printCut' | 'hasMarks'
 >;
 export interface Project extends Content {
   material: Material;
@@ -61,6 +61,7 @@ export function parseProject(raw: unknown): Project {
       // Not in projects from before this existed.
       weedBox: boolean(m.weedBox ?? false),
       printCut: boolean(m.printCut ?? false),
+      hasMarks: boolean(m.hasMarks ?? false),
     },
     fonts,
   };
@@ -80,6 +81,7 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     along: number(o.along, 0),
     ...(o.group !== undefined && { group: number(o.group) }),
     ...(o.printOnly !== undefined && { printOnly: boolean(o.printOnly) }),
+    ...(o.hidden !== undefined && { hidden: boolean(o.hidden) }),
     ...(o.fill !== undefined && { fill: color(o.fill) }),
     ...(o.backing !== undefined && { backing: color(o.backing) }),
     ...(o.letters !== undefined && { letters: list(o.letters).map(parsePath) }),

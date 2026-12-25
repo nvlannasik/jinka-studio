@@ -14,6 +14,7 @@ import {
   outlineAround,
   type PackOptions,
   type Path,
+  type Point,
   pack,
   rotateItems,
   type ShapeSpec,
@@ -273,10 +274,13 @@ export function useDesign(onError: (e: unknown) => void) {
   }
 
   const newId = () => ++lastId.current;
-  const chosen = objects.filter((o) => selection.ids.includes(o.id));
-  const last = objects.at(-1);
+  const shown = objects.filter((o) => !o.hidden);
+  const chosenIn = (all: DesignObject[]) => all.filter((o) => selection.ids.includes(o.id));
+  // What is hidden is only chosen by itself, because it must not move along with others.
+  const chosen = chosenIn(shown).length ? chosenIn(shown) : chosenIn(objects);
+  const last = shown.at(-1);
   // Never nothing, so the settings of an object are always at hand.
-  if (!chosen.length && last) chosen.push(...objects.filter((o) => unitOf(objects, last).includes(o.id)));
+  if (!chosen.length && last) chosen.push(...shown.filter((o) => unitOf(shown, last).includes(o.id)));
   const chosenIds = chosen.map((o) => o.id);
   /** Changes the chosen objects together, in one step. */
   const changeChosen = (update: (chosen: DesignObject[]) => DesignObject[]) =>
@@ -292,6 +296,8 @@ export function useDesign(onError: (e: unknown) => void) {
     });
   return {
     objects,
+    /** All that is not hidden. */
+    shown,
     /** Everything that is chosen, in the order of the list. */
     chosen,
     /** Only when a single object is chosen. */
@@ -342,7 +348,7 @@ export function useDesign(onError: (e: unknown) => void) {
       step((c) => {
         const size = { width: all.w, height: all.h, rotate: 0 as const };
         const spot = findSpot(c.objects, size, gap, availableWidth);
-        const placed = copies.map((o) => ({
+        const placed = copies.map(({ hidden: _, ...o }) => ({
           ...o,
           across: tidy(o.across + spot.across - all.x),
           along: tidy(o.along + spot.along - all.y),
@@ -352,6 +358,27 @@ export function useDesign(onError: (e: unknown) => void) {
       setSelection({ ids: copies.map((o) => o.id), isNew: false });
     },
     remove: (ids: number[]) => step((c) => ({ ...c, objects: c.objects.filter((o) => !ids.includes(o.id)) })),
+    show: (id: number) =>
+      step((c) => ({
+        ...c,
+        objects: c.objects.map(({ hidden, ...o }) => (o.id === id || !hidden ? o : { ...o, hidden })),
+      })),
+    /**
+     * Copies of the design follow from its size, so they would move with every change. Therefore the copies of what is
+     * in `repeated` become objects of their own first. `places` tells where they are.
+     */
+    hide(ids: number[], places: Point[], repeated: number[]) {
+      const next = objects.map((o) => (ids.includes(o.id) ? { ...o, hidden: true } : o));
+      const again = next.filter((o) => repeated.includes(o.id));
+      const copied = places.slice(1).flatMap(([dx, dy]) =>
+        regroup(again, newId).map((o) => ({
+          ...o,
+          across: tidy(o.across + dx),
+          along: tidy(o.along + dy),
+        })),
+      );
+      step((c) => ({ ...c, objects: [...next, ...copied], copies: 1 }));
+    },
     select: useCallback((ids: number[]) => setSelection({ ids, isNew: false }), []),
     /** The members are listed together from now on, at the place of the first. */
     group() {

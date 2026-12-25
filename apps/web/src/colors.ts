@@ -30,6 +30,8 @@ export function layersOf(object: DesignObject, mirror: boolean): Layer[] {
 /** Whether there is a line around it, with room for another color. */
 export const hasBacking = ({ text, svg }: DesignObject) =>
   text ? text.spec.cut !== 'text' : svg?.isColored === true && svg.cut === 'outline';
+/** What is hidden was cut before, so further copies are none of its business. */
+export const placesOf = (o: DesignObject, places: Point[]): Point[] => (o.hidden ? [[0, 0]] : places);
 export const isPrintable = (o: DesignObject) => isPicture(o) || layersOf(o, false).length > 0;
 
 /** What the object may cover in print, in mm from the start of the cut. The colors of an SVG can go past its lines. */
@@ -65,7 +67,8 @@ function trace(g: CanvasRenderingContext2D, paths: Path[], at: (q: Point) => Poi
   }
 }
 
-/** Something that is neither cut nor printed gets a dashed line in `none`, so it can still be found. */
+/** Something that is neither cut nor printed gets a dashed line in `none`, so it can still be found. What is hidden is
+ * a shadow, to show which part of the material is used. */
 export function paint(
   g: CanvasRenderingContext2D,
   object: DesignObject,
@@ -73,14 +76,21 @@ export function paint(
   none: string,
   at: (q: Point) => Point,
 ) {
-  const layers = layersOf(object, mirror);
+  const layers = object.hidden ? [] : layersOf(object, mirror);
   for (const { paths, color, rule } of layers) {
     trace(g, paths, at);
     g.fillStyle = color;
     g.fill(rule);
   }
-  if (!object.printOnly || isPicture(object) || layers.length) return;
+  if (!object.hidden && (!object.printOnly || isPicture(object) || layers.length)) return;
   trace(g, placePaths(object, object.paths, mirror), at);
+  if (object.hidden) {
+    g.save();
+    g.globalAlpha *= 0.15;
+    g.fillStyle = none;
+    g.fill();
+    g.restore();
+  }
   g.strokeStyle = none;
   g.lineWidth = 1;
   g.setLineDash([3, 3]);

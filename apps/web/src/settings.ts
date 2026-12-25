@@ -59,6 +59,8 @@ export const DEFAULT_SETTINGS = {
   weedBox: false,
   /** Print first, then cut around the print. */
   printCut: false,
+  /** The marks are on the sheet already, because part of it was cut before. */
+  hasMarks: false,
   /** How far color goes on past a cut line, so a small error shows no white edge. */
   bleed: 1,
   gap: 3,

@@ -1,5 +1,5 @@
 import type { Box } from './geometry';
-import { columnsIn, extent, footprint, type Placed, tidy, turnItems } from './layout';
+import { columnsIn, extent, footprint, overlaps, type Placed, tidy, turnItems } from './layout';
 
 export interface PackOptions {
   copies: number;
@@ -86,17 +86,12 @@ const ORDERS: ((box: Box) => number)[] = [
 /** Indexes of items that overlap or are grouped, directly or through others. */
 function inseparable(items: Placed[]): number[][] {
   const boxes = items.map(footprint);
-  const isOver = (a: Box, b: Box) =>
-    a.x < b.x + b.w - EPSILON &&
-    b.x < a.x + a.w - EPSILON &&
-    a.y < b.y + b.h - EPSILON &&
-    b.y < a.y + a.h - EPSILON;
   let groups: number[][] = [];
   boxes.forEach((box, i) => {
     const touches = (group: number[]) =>
       group.some(
         (j) =>
-          isOver(box, boxes[j]!) || (items[i]!.group !== undefined && items[i]!.group === items[j]!.group),
+          overlaps(box, boxes[j]!) || (items[i]!.group !== undefined && items[i]!.group === items[j]!.group),
       );
     groups = [...groups.filter((g) => !touches(g)), [...groups.filter(touches).flat(), i]];
   });

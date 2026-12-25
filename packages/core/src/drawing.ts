@@ -1,4 +1,6 @@
-import { dist, type Path, type Point } from './geometry';
+import { bounds, dist, type Path, type Point } from './geometry';
+import { type Command, encode } from './hpgl';
+import { checkOnSheet, inMachine, type JobOptions } from './job';
 import { MARK_ARM_MM } from './register';
 import { toolpath } from './toolpath';
 
@@ -49,4 +51,14 @@ export function penDrawing(marks: Point[], art: Path[], cut: Path[]): Point[][] 
     ],
   ]);
   return [...crosses, ...lines(art), ...lines(cut).flatMap(dash)];
+}
+
+/** The commands for `penDrawing`, wherever the sheet lies. Throws an EncodeError for anything beside it. */
+export function encodeDrawing(marks: Point[], art: Path[], cut: Path[], o: JobOptions): Command[] {
+  const lines = penDrawing(marks, art, cut).map((pts): Path => ({ closed: false, pts }));
+  checkOnSheet(bounds(lines), o);
+  return encode(
+    inMachine(lines, o).map(({ pts }) => pts),
+    o,
+  );
 }

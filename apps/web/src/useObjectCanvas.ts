@@ -137,6 +137,8 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   const angle = useRef<Pen['angle']>(null);
   const turnFrom = useRef<Point | null>(null);
 
+  /** What is hidden cannot be picked or moved. Its place still counts for the view and for snapping. */
+  const shown = p.objects.filter((o) => !o.hidden);
   const pointOf = (e: MouseEvent<HTMLCanvasElement>) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
     const seen = drag.current?.view ?? marquee.current?.view ?? view.fit(width, height);
@@ -150,7 +152,7 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
   };
   /** The smallest one, so an object inside another can be picked. */
   const objectAt = ([x, y]: Point) =>
-    p.objects
+    shown
       .filter((o) => isInside(frameAround([o]), [x - p.margin, y - p.margin]))
       .sort((a, b) => a.width * a.height - b.width * b.height)[0];
 
@@ -161,16 +163,16 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     const isAdding = e.shiftKey || e.metaKey || e.ctrlKey;
     const object = objectAt(at);
     if (object && isAdding && !over) {
-      const unit = unitOf(p.objects, object);
+      const unit = unitOf(shown, object);
       const rest = chosenIds.filter((id) => !unit.includes(id));
       // The last one cannot be taken away, because something is always chosen.
       p.onSelect(rest.length === chosenIds.length ? [...chosenIds, ...unit] : rest.length ? rest : unit);
       return;
     }
     if (over || object) {
-      const clicked = object ? unitOf(p.objects, object) : chosenIds;
+      const clicked = object ? unitOf(shown, object) : chosenIds;
       const isChosen = over || chosenIds.includes(object!.id);
-      const objects = isChosen ? p.chosen : p.objects.filter((o) => clicked.includes(o.id));
+      const objects = isChosen ? p.chosen : shown.filter((o) => clicked.includes(o.id));
       drag.current = {
         objects,
         clicked,
@@ -243,13 +245,13 @@ export function useObjectCanvas<V>(p: ObjectViewProps, view: CanvasView<V>) {
     const { current: area } = marquee;
     if (area) {
       const box = boxBetween(area.from, area.to);
-      const touched = p.objects.filter((o) => {
+      const touched = shown.filter((o) => {
         const b = boxOf(o, p.margin);
         return (
           box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h && box.w > 0
         );
       });
-      const ids = new Set(touched.flatMap((o) => unitOf(p.objects, o)));
+      const ids = new Set(touched.flatMap((o) => unitOf(shown, o)));
       if (ids.size)
         p.onSelect(area.isAdding ? [...new Set([...p.chosen.map((o) => o.id), ...ids])] : [...ids]);
     }

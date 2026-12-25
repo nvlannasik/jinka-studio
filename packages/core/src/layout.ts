@@ -15,6 +15,8 @@ export interface LayoutItem {
   group?: number;
   /** Has its place in the design, but is never cut. */
   printOnly?: boolean | undefined;
+  /** Left out of everything, also of the room between copies. For what was cut from this sheet before. */
+  hidden?: boolean | undefined;
 }
 export type Placed = Omit<LayoutItem, 'paths'>;
 /** For the whole design. */
@@ -53,6 +55,10 @@ export function footprint(o: Placed): Box {
   return { x: o.across, y: o.along, w: o.width * cos + o.height * sin, h: o.width * sin + o.height * cos };
 }
 
+/** Whether two boxes have some of the material in common, more than only an edge. */
+export const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
+
 export function extent(items: Placed[]): Box {
   const boxes = items.map(footprint);
   const x = Math.min(...boxes.map((b) => b.x));
@@ -73,7 +79,7 @@ export function extent(items: Placed[]): Box {
  */
 export function layout(items: LayoutItem[], o: LayoutOptions, availableWidth: number): Path[] {
   const placed = items
-    .filter((item) => !item.printOnly)
+    .filter((item) => !item.printOnly && !item.hidden)
     .flatMap((item) => placePaths(item, item.paths, o.mirror))
     // Small shapes (holes) are cut before what surrounds them, while the material is still held.
     .map((path) => ({ path, area: areaOf(path) }))
@@ -92,7 +98,8 @@ export function copyPlaces(
   o: Omit<LayoutOptions, 'mirror'>,
   availableWidth: number,
 ): Point[] {
-  const { x: start, w, h } = extent(items);
+  const shown = items.filter((item) => !item.hidden);
+  const { x: start, w, h } = shown.length ? extent(shown) : { x: 0, w: 0, h: 0 };
   const columns = columnsIn(availableWidth - 2 * o.margin - start, w, o.gap);
   return Array.from({ length: o.copies }, (_, i) => [
     (i % columns) * (w + o.gap),

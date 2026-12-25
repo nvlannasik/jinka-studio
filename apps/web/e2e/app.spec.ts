@@ -1716,6 +1716,133 @@ test('a pen never draws beside the sheet', async ({ page }) => {
   await expect(page.getByText('Desain belum muat di lembar ini').first()).toBeVisible();
 });
 
+/** The sheet lies 12 mm to the left and 2 mm further than the machine origin. */
+async function recordMarks(page: Page) {
+  await button(page, 'Ke nol').click();
+  await page.getByLabel('Langkah geser').selectOption('1 cm');
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Geser ke atas').click();
+  await button(page, 'Catat tanda 1').click();
+  for (const n of [2, 3]) {
+    await button(page, `Geser ke tanda ${n}`).click();
+    await button(page, `Catat tanda ${n}`).click();
+  }
+  await expect(page.getByRole('status')).toContainText('ukuran 100%, miring 0°');
+}
+
+test('the rest of a sheet is used again: only what is new is drawn and cut', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await openPrintable(page);
+  await disablePacing(page);
+  await connect(page);
+  await tab(page, 'Bahan');
+  await button(page, 'Gambar dengan pulpen').click();
+  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  await recordMarks(page);
+  await button(page, 'Potong sekarang').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+
+  // Something new on the sheet, before saying what happened to the old.
+  await addShape(page, 'Kotak');
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('15');
+  const outdated = page.getByText('berubah sejak terakhir dicetak');
+  await expect(outdated).toContainText('ikon mata');
+  await button(page, 'Pakai sisa lembar ini').click();
+  await expect(button(page, 'Tampilkan L.png')).toBeVisible();
+  await expect(button(page, 'Sembunyikan Kotak')).toBeVisible();
+  await expect(outdated).toBeHidden();
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+
+  await tab(page, 'Bahan');
+  await expect(page.getByLabel('Lembar ini sudah punya tanda')).toBeChecked();
+  const draw = button(page, 'Gambar dengan pulpen');
+  await expect(draw).toBeDisabled();
+  await expect(page.getByText('Catat ketiga tanda dengan pulpen dulu')).toBeVisible();
+  await recordMarks(page);
+  /** The place of the box that is new, 80 x 50 mm, on a sheet that lies at 12 and 2 mm. */
+  const isOnlyNew = (plt: string) => {
+    const down = [...plt.matchAll(/PD(\d+),(\d+)/g)].map((m) => [+m[2]! / 40, +m[1]! / 40] as const);
+    const [across, along] = [down.map(([x]) => x), down.map(([, y]) => y)];
+    expect(Math.min(...across)).toBeCloseTo(62, 0);
+    expect(Math.max(...across)).toBeCloseTo(142, 0);
+    expect(Math.min(...along)).toBeCloseTo(152, 0);
+    expect(Math.max(...along)).toBeCloseTo(202, 0);
+  };
+  let before = (await received(page)).length;
+  await draw.click();
+  await expect(page.getByRole('status')).toContainText('ganti pulpen dengan pisau');
+  isOnlyNew((await received(page)).slice(before));
+
+  await expect(outdated).toBeHidden();
+  await expect(button(page, 'Potong sekarang')).toBeDisabled();
+  await recordMarks(page);
+  before = (await received(page)).length;
+  await button(page, 'Potong sekarang').click();
+  await expect(page.getByRole('status')).toContainText('Semua data terkirim');
+  isOnlyNew((await received(page)).slice(before));
+
+  // A printer leaves out the marks and the old picture too.
+  await button(page, 'Kotak').click();
+  await page.getByLabel('Warna', { exact: true }).fill('#ff0000');
+  await tab(page, 'Bahan');
+  await button(page, 'Cetak lembar').click();
+  await expect(page.locator('body[data-printed]')).toBeAttached();
+  await expect(page.locator('.print-sheet .mark')).toHaveCount(0);
+  await expect(page.locator('.print-sheet image')).toHaveCount(0);
+  await expect(page.locator('.print-sheet path[fill="#ff0000"]')).not.toHaveCount(0);
+});
+
+test('a hidden object stays in sight, but cannot be moved, cut or arranged', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  const [x, y] = (await sheetPoint(page))(45, 30);
+  const cursor = async () => {
+    await page.mouse.move(x + 3, y);
+    await page.mouse.move(x, y);
+    return page.locator('canvas').evaluate((c) => c.style.cursor);
+  };
+  expect(await cursor()).toBe('grab');
+  const one = await cutLengthOf(page);
+  await button(page, 'Sembunyikan Kotak').click();
+  expect(await cursor()).toBe('');
+  await expect(button(page, 'Unduh .plt')).toBeDisabled();
+  await expect(page.getByText('Objek ini disembunyikan')).toBeVisible();
+
+  // A new one lies beside it, and gets a note when it is moved over it.
+  await addShape(page, 'Lingkaran');
+  await expect(page.getByLabel('Dari tepi kanan')).not.toHaveValue('0.5');
+  const note = page.getByText('menimpa objek yang disembunyikan');
+  await expect(note).toBeHidden();
+  await page.getByLabel('Dari tepi kanan').fill('0.5');
+  await page.getByLabel('Dari tepi depan').fill('0.5');
+  await expect(note).toBeVisible();
+  await tab(page, 'Bahan');
+  await button(page, 'Susun hemat').click();
+  await expect(page.getByRole('status')).toContainText('disembunyikan');
+
+  await button(page, 'Hapus Lingkaran').click();
+  await button(page, 'Tampilkan Kotak').click();
+  expect(await cutLengthOf(page)).toBe(one);
+});
+
+test('copies that were cut each keep their place when the design changes', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Lingkaran');
+  await tab(page, 'Bahan');
+  await page.getByLabel('Jumlah').fill('3');
+  await button(page, 'Sembunyikan Lingkaran').click();
+  await expect(objects(page)).toHaveCount(3);
+  await expect(button(page, 'Tampilkan Lingkaran')).toHaveCount(3);
+  await tab(page, 'Bahan');
+  await expect(page.getByLabel('Jumlah')).toHaveValue('1');
+});
+
 test('marks that cannot be right are refused', async ({ page }) => {
   await openPrintable(page);
   await connect(page);

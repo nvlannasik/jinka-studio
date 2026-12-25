@@ -1,7 +1,7 @@
 import { bounds, type Point } from '@jinka/core';
 import { memo, useEffect, useRef, useState } from 'react';
 import { type Camera, type Point3, project, unproject, type View } from './camera';
-import { paint } from './colors';
+import { paint, placesOf } from './colors';
 import { BODY, createMachineScene, type MachineLayout, type MachineScene, PIVOT } from './machineScene';
 import { ROLLER_BEHIND_MM, ROLLER_GAP } from './settings';
 import { format } from './text';
@@ -217,7 +217,7 @@ function draw(
 
   const onMaterial = ([across, along]: Point) => at([start + across, y0 + along, 0]);
   for (const object of p.objects)
-    for (const [dx, dy] of p.places)
+    for (const [dx, dy] of placesOf(object, p.places))
       paint(g, object, p.mirror, color('--mute'), ([across, along]) =>
         onMaterial([p.margin + dx + across, p.margin + dy + along]),
       );

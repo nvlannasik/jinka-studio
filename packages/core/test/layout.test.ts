@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path, placePaths } from '../src';
+import {
+  bounds,
+  copyPlaces,
+  findSpot,
+  type LayoutItem,
+  layout,
+  mirrorItems,
+  type Path,
+  placePaths,
+} from '../src';
 
 /** An L shape, so that a wrong turn or a missing mirror shows. */
 const shape: Path = {
@@ -107,4 +116,14 @@ describe('a new object', () => {
   test('goes behind the others when it is not', () => {
     expect(findSpot([item({ along: 2 })], size, 3, 42)).toEqual({ across: 0, along: 25 });
   });
+});
+
+test('what is hidden is not cut, and does not push the copies apart', () => {
+  const shown = item();
+  const options = { mirror: false, gap: 3, margin: 5, copies: 2 };
+  expect(layout([shown, item({ across: 100, hidden: true })], options, 500)).toEqual(
+    layout([shown], options, 500),
+  );
+  expect(copyPlaces([item({ hidden: true })], options, 500)).toHaveLength(2);
+  expect(copyPlaces([item({ hidden: true })], options, 500)[0]).toEqual([0, 0]);
 });

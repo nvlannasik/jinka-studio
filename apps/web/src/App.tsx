@@ -7,11 +7,13 @@ import {
   EncodeError,
   type EncodeOptions,
   encode,
+  encodeDrawing,
   extent,
+  footprint,
   MAX_FEED_MM,
+  overlaps,
   type Path,
   type Point,
-  penDrawing,
   placePaths,
   RegisterError,
   register,
@@ -89,6 +91,12 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Whether a print of one is also right for the other. */
+const looksSame = (a: DesignObject, b: DesignObject) =>
+  (Object.keys({ ...a, ...b }) as (keyof DesignObject)[]).every(
+    (key) => key === 'hidden' || key === 'group' || a[key] === b[key],
+  );
+
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
   const [status, setStatus] = useState({
@@ -98,8 +106,8 @@ export function App() {
   const [view, setView] = useState<View>('material');
   const [tab, setTab] = useState<Tab>('object');
   const [progress, setProgress] = useState(0);
-  /** Length of the design that was just cut, until the next one starts behind it. */
-  const [cutLength, setCutLength] = useState(0);
+  /** The design that was just cut, until the rest of the material is used. */
+  const [cut, setCut] = useState<{ length: number; ids: number[]; places: Point[] } | null>(null);
   const [details, setDetails] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -139,7 +147,13 @@ export function App() {
     return () => removeEventListener('beforeunload', ask);
   }, [machine.busy]);
 
-  const changeSettings = (change: Partial<Settings>) => setSettings((s) => ({ ...s, ...change }));
+  const changeSettings = (change: Partial<Settings>) =>
+    setSettings((s) => ({
+      ...s,
+      // Another size is another sheet.
+      ...(('materialWidth' in change || 'materialLength' in change) && { hasMarks: false }),
+      ...change,
+    }));
   useEffect(() => saveSettings(settings), [settings]);
 
   const { theme } = settings;
@@ -171,11 +185,11 @@ export function App() {
 
   const fail = (e: unknown) => say(messageOf(e), true);
   const design = useDesign(fail);
-  const { objects, chosen, selected, mirror, copies, fonts } = design;
+  const { objects, shown: active, chosen, selected, mirror, copies, fonts } = design;
 
   const { undo, redo } = design;
 
-  const { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut } = settings;
+  const { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut, hasMarks } = settings;
   const snapshot = useMemo(
     () => async (): Promise<Project> => {
       const used = new Set(objects.map((o) => o.text?.spec.fontId));
@@ -184,11 +198,24 @@ export function App() {
         objects,
         mirror,
         copies,
-        material: { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut },
+        material: { materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut, hasMarks },
         fonts: await Promise.all(own.map(async ({ id, name, load }) => ({ id, name, data: await load() }))),
       };
     },
-    [objects, mirror, copies, fonts, materialWidth, isSheet, materialLength, margin, gap, weedBox, printCut],
+    [
+      objects,
+      mirror,
+      copies,
+      fonts,
+      materialWidth,
+      isSheet,
+      materialLength,
+      margin,
+      gap,
+      weedBox,
+      printCut,
+      hasMarks,
+    ],
   );
   function openProject(project: Project, isRestore = false) {
     design.addFonts(project.fonts.map((f) => ({ ...f, group: 'Unggahan', load: async () => f.data })));
@@ -242,22 +269,27 @@ export function App() {
   const matrix = placed?.matrix;
   const job = useMemo(() => {
     const cut = objects.filter((o) => o.paths.length);
-    return cut.some((o) => !o.printOnly)
+    return cut.some((o) => !o.printOnly && !o.hidden)
       ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin, matrix))
       : null;
   }, [objects, mirror, copies, settings, machine.origin, matrix]);
-  /** What the last print was made of. Any difference means the print no longer matches the cut. */
-  const printable = [objects, mirror, copies, materialWidth, materialLength, margin, gap];
-  const [printedFrom, setPrintedFrom] = useState<unknown[] | null>(null);
-  const isOutdated = isPrinted && printedFrom?.some((value, i) => value !== printable[i]);
   const [isPrinting, setIsPrinting] = useState(false);
   /** Also known when nothing is cut. */
   const places = useMemo<Point[]>(() => {
-    const visible = objects.filter((o) => o.paths.length);
+    const visible = active.filter((o) => o.paths.length);
     if (job || !visible.length) return job?.places ?? [[0, 0]];
     return copyPlaces(visible, { copies, gap, margin }, materialWidth);
-  }, [job, objects, copies, gap, margin, materialWidth]);
-  const printed = objects.filter(isPrintable);
+  }, [job, active, copies, gap, margin, materialWidth]);
+  /** What the last print was made of. Anything that is cut but not in there has no print below it. */
+  const [printedFrom, setPrintedFrom] = useState<{ sheet: string; objects: DesignObject[] } | null>(null);
+  const sheet = String([mirror, materialWidth, materialLength, margin, places]);
+  const isOutdated =
+    isPrinted &&
+    printedFrom &&
+    active.length > 0 &&
+    (printedFrom.sheet !== sheet ||
+      active.some((o) => !printedFrom.objects.some((before) => looksSame(before, o))));
+  const printed = active.filter(isPrintable);
   const isOnSheet = printed.every((o) => {
     const { x, y, w, h } = printBoxOf(o, mirror, margin);
     return places.every(
@@ -278,13 +310,15 @@ export function App() {
     ? 'Belum ada garis yang akan dipotong.'
     : job.problem
       ? 'Desain belum muat di lembar ini.'
-      : coversMark(objects, places, mirror, margin, 0, marks)
+      : coversMark(active, places, mirror, margin, 0, marks)
         ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
         : !machine.connected
           ? 'Hubungkan mesin dulu.'
           : machine.busy || machine.moving
             ? 'Tunggu mesin selesai.'
-            : undefined;
+            : hasMarks && !placed
+              ? 'Catat ketiga tanda dengan pulpen dulu.'
+              : undefined;
 
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
   /** The middle of the material, and its other edge with the same margin. */
@@ -297,12 +331,14 @@ export function App() {
         : null,
     };
   }, [settings, machine.origin, materialWidth, isSheet, materialLength, margin]);
+  /** What is hidden lies where it was cut, so it can only be shown again or removed. */
+  const isLocked = chosen.some((o) => o.hidden);
   const shown = {
     job,
     places,
     mirror,
     objects,
-    chosen,
+    chosen: isLocked ? [] : chosen,
     onSelect: design.select,
     onMove: design.move,
     onTurn: design.turn,
@@ -355,7 +391,7 @@ export function App() {
         if (e.shiftKey) design.ungroup();
         else if (unitsOf(chosen).length > 1) design.group();
       } else if (key === 'a' && !isTyping) {
-        design.select(objects.map((o) => o.id));
+        design.select(active.map((o) => o.id));
       } else return;
       e.preventDefault();
       return;
@@ -369,6 +405,7 @@ export function App() {
     if (key === 'delete' || key === 'backspace') {
       if (!e.repeat) design.remove(chosen.map((o) => o.id));
     } else {
+      if (isLocked) return;
       const way = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[key];
       if (!way) return;
       // As seen on the screen. From the front, left and up are away from the start of the cut.
@@ -419,6 +456,12 @@ export function App() {
 
   /** `isFull` fills the sheet with copies. */
   function arrange(isFull: boolean) {
+    // ponytail: packing starts from an empty sheet. Give `pack` the used places if this is asked for.
+    if (active.length < objects.length)
+      return say(
+        'Susun otomatis belum bisa menghindari objek yang disembunyikan. Geser objek baru ke tempat kosong.',
+        true,
+      );
     const { length, ...room } = roomToPack(settings, machine.origin);
     if (design.pack({ ...room, ...(isFull && { fillLength: length }) }))
       say(
@@ -504,31 +547,44 @@ export function App() {
     say('Koneksi diputus.');
   }
 
-  async function send(commands: Command[], done: string, length = 0) {
+  async function send(commands: Command[], done: string, design: typeof cut = null) {
     setProgress(0);
-    setCutLength(0);
+    setCut(null);
     say('Mengirim ke mesin.');
     const result = await session.send(commands, pacing);
     if (result === 'sent') {
       say(done);
-      setCutLength(length);
+      setCut(design);
     }
     if (result === 'stopped' && device.current !== null)
       say('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.');
     if (result === 'stopped' && settings.link === 'simulator')
       say('Simulasi dihentikan. Di mesin asli, Reset mesin sebelum menghubungkan lagi.');
   }
+  /** The sheet stays as it is, with its marks. Another tool may come next, so the marks are recorded again. */
+  function reuseSheet() {
+    if (!cut) return;
+    design.hide(cut.ids, cut.places, cut.ids);
+    design.select([]);
+    changeSettings({ hasMarks: true });
+    setCut(null);
+    setFound([]);
+    setPrintedFrom(null);
+    say('Yang sudah dipotong disembunyikan. Tambahkan objek baru di tempat yang kosong.');
+  }
   function continueAfterCut() {
+    if (!cut) return;
+    const { length: cutLength } = cut;
     session.advanceOrigin(cutLength);
-    setCutLength(0);
+    setCut(null);
     if (!isSheet) return say('Awal potong dipindah ke belakang potongan tadi.');
     const left = Math.max(10, materialLength - cutLength);
     changeSettings({ materialLength: left });
     say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
-  function sendShapes(shapes: Point[][], done: string, penUp = false, s = settings) {
-    const options: EncodeOptions = { ...toJobOptions(s, design, machine.origin), penUp };
+  function sendShapes(shapes: Point[][], done: string, penUp = false) {
+    const options: EncodeOptions = { ...toJobOptions(settings, design, machine.origin), penUp };
     try {
       send(encode(shapes, options), done);
     } catch (e) {
@@ -548,23 +604,23 @@ export function App() {
     if (!job || penProblem) return;
     try {
       const art = await Promise.all(
-        objects.map(async (o) => placePaths(o, o.paths.length ? await artOf(o) : [], mirror)),
+        active.map(async (o) => placePaths(o, o.paths.length ? await artOf(o) : [], mirror)),
       );
       const onSheet = places.flatMap(([dx, dy]) =>
         applyMatrix(art.flat(), [1, 0, 0, 1, margin + dx, margin + dy]),
       );
-      // The sheet is about to be taken out, so it will lie in another place.
+      const options = toJobOptions(settings, { mirror, copies }, machine.origin, matrix);
+      const commands = encodeDrawing(hasMarks ? [] : marks, onSheet, job.paths, options);
+      // The sheet may be taken out, and the blade never sits exactly where the pen was.
       setFound([]);
-      setPrintedFrom(printable);
-      sendShapes(
-        penDrawing(marks, onSheet, job.paths),
-        'Semua data terkirim. Tunggu pulpen selesai, lepas lembarnya, ganti pulpen dengan pisau, pasang lagi, lalu catat ketiga tanda.',
-        false,
-        // Without the marks the sheet itself is the limit, so the encoder refuses anything beside it.
-        { ...settings, printCut: false },
+      setPrintedFrom({ sheet, objects: active });
+      send(
+        commands,
+        'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu catat ketiga tanda.',
       );
     } catch (e) {
-      fail(e);
+      if (e instanceof EncodeError) say(explainProblem(e, unit, limits), true);
+      else fail(e);
     }
   }
 
@@ -588,13 +644,21 @@ export function App() {
     }
   }
 
-  const notes = objects.flatMap((o) =>
+  const used = objects.filter((o) => o.hidden && o.paths.length).map(footprint);
+  const covering = active.filter((o) => {
+    const box = footprint(o);
+    return (
+      o.paths.length > 0 &&
+      places.some(([dx, dy]) => used.some((u) => overlaps({ ...box, x: box.x + dx, y: box.y + dy }, u)))
+    );
+  });
+  const notes = active.flatMap((o) =>
     o.notes.map((note) => ({
       key: `${o.id} ${note}`,
       text: objects.length > 1 ? `${nameOf(o)}: ${note}` : note,
     })),
   );
-  const printOnly = objects.filter((o) => o.printOnly);
+  const printOnly = active.filter((o) => o.printOnly);
   const seconds = job ? ((job.cutLength + job.travelLength) / pacing.speed) * SLOWDOWN : 0;
 
   return (
@@ -614,6 +678,7 @@ export function App() {
         isDark={isDark}
         onNew={() => {
           design.clear();
+          changeSettings({ hasMarks: false });
           say('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.');
         }}
         onOpen={() => projectInput.current?.click()}
@@ -658,6 +723,13 @@ export function App() {
           design.addShape(kind, radius, settings.gap, room);
         }}
         onDuplicate={duplicate}
+        onHide={(id) =>
+          design.hide(
+            [id],
+            places,
+            active.map((o) => o.id),
+          )
+        }
         onSelect={(ids) => {
           design.select(ids);
           setTab('object');
@@ -734,12 +806,12 @@ export function App() {
             onJog={(to) => session.jog(to, toMachine(settings))}
             onSetOrigin={() => {
               session.setOrigin();
-              setCutLength(0);
+              setCut(null);
               say('Awal potong diset ke posisi pisau sekarang.');
             }}
             onResync={() => {
               session.resync();
-              setCutLength(0);
+              setCut(null);
               setFound([]);
               say('Posisi di app disamakan dengan Origin mesin.');
             }}
@@ -760,7 +832,15 @@ export function App() {
             ))}
           </Tabs.List>
           <Tabs.Content key={tab} className="settings" value={tab} tabIndex={-1}>
-            {tab === 'object' && selected?.image && (
+            {tab === 'object' && isLocked && (
+              <section>
+                <p className="hint">
+                  Objek ini disembunyikan, jadi tidak dicetak, tidak dipotong, dan tidak bisa diubah. Klik
+                  ikon mata di daftar objek untuk menampilkannya lagi.
+                </p>
+              </section>
+            )}
+            {tab === 'object' && !isLocked && selected?.image && (
               <ImagePanel
                 key={selected.id}
                 id={selected.id}
@@ -779,7 +859,7 @@ export function App() {
                 unit={unit}
               />
             )}
-            {tab === 'object' && selected?.svg && (
+            {tab === 'object' && !isLocked && selected?.svg && (
               <SvgPanel
                 key={selected.id}
                 id={selected.id}
@@ -789,7 +869,7 @@ export function App() {
                 design={design}
               />
             )}
-            {tab === 'object' && selected?.text && (
+            {tab === 'object' && !isLocked && selected?.text && (
               <TextPanel
                 key={selected.id}
                 id={selected.id}
@@ -800,17 +880,19 @@ export function App() {
                 onError={fail}
               />
             )}
-            <Inspector
-              tab={tab}
-              isFromFront={isFromFront}
-              within={{ x: 0, y: 0, w: snapLines.x.end, h: snapLines.y?.end ?? null }}
-              settings={settings}
-              onSettings={changeSettings}
-              design={design}
-              connected={machine.connected}
-              clamps={clamps}
-              onArrange={arrange}
-            />
+            {!(tab === 'object' && isLocked) && (
+              <Inspector
+                tab={tab}
+                isFromFront={isFromFront}
+                within={{ x: 0, y: 0, w: snapLines.x.end, h: snapLines.y?.end ?? null }}
+                settings={settings}
+                onSettings={changeSettings}
+                design={design}
+                connected={machine.connected}
+                clamps={clamps}
+                onArrange={arrange}
+              />
+            )}
             {tab === 'material' && (
               <PrintCut
                 settings={settings}
@@ -820,7 +902,11 @@ export function App() {
                 penProblem={penProblem}
                 onDraw={drawSheet}
                 onPrint={() => {
-                  if (isPrinted) setPrintedFrom(printable);
+                  if (isPrinted) {
+                    setPrintedFrom({ sheet, objects: active });
+                    // It is in the printer now, not in the machine.
+                    setFound([]);
+                  }
                   setIsPrinting(true);
                 }}
               />
@@ -894,9 +980,16 @@ export function App() {
                 </p>
               ),
           )}
+          {covering.length > 0 && (
+            <p className="note">
+              {covering.length > 1 ? `${covering.length} objek` : nameOf(covering[0]!)} menimpa objek yang
+              disembunyikan. Geser kalau tempat itu sudah dipotong.
+            </p>
+          )}
           {isOutdated && (
             <p className="problem">
-              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.
+              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya. Kalau lembarnya
+              dipakai lagi, sembunyikan dulu objek yang sudah dipotong dengan ikon mata.
             </p>
           )}
           {isPrinted && machine.connected && !machine.busy && (
@@ -946,14 +1039,21 @@ export function App() {
                 type="button"
                 className="cut"
                 disabled={!canCut}
-                onClick={() => canCut && send(job.commands, sent, isPrinted ? 0 : job.feedLength)}
+                onClick={() =>
+                  canCut &&
+                  send(job.commands, sent, { length: job.feedLength, ids: active.map((o) => o.id), places })
+                }
               >
                 <Scissors size={19} aria-hidden="true" />
                 Potong sekarang
               </button>
-              {machine.connected && cutLength > 0 && (
-                <button type="button" disabled={machine.moving} onClick={continueAfterCut}>
-                  Lanjut di sisa bahan
+              {machine.connected && cut && (
+                <button
+                  type="button"
+                  disabled={machine.moving}
+                  onClick={isPrinted ? reuseSheet : continueAfterCut}
+                >
+                  {isPrinted ? 'Pakai sisa lembar ini' : 'Lanjut di sisa bahan'}
                 </button>
               )}
               <div className="pair">
@@ -985,14 +1085,14 @@ export function App() {
       </aside>
       {isPrinting && (
         <PrintSheet
-          objects={objects}
+          objects={active}
           places={places}
           bleed={settings.bleed}
           mirror={mirror}
           margin={margin}
           width={materialWidth}
           length={materialLength}
-          marks={marks}
+          marks={hasMarks ? [] : marks}
           onDone={() => setIsPrinting(false)}
         />
       )}

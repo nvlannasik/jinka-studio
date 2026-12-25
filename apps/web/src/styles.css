@@ -62,7 +62,7 @@ ul {
 
 .app {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / 232px minmax(0, 1fr) 340px;
+  grid-template: auto minmax(0, 1fr) / 264px minmax(0, 1fr) 340px;
   height: 100dvh;
 }
 
@@ -619,8 +619,12 @@ h1 {
   font-weight: 500;
   color: var(--mute);
 }
+.objects li[data-hidden="true"] .thumbnail,
+.objects li[data-hidden="true"] .name {
+  opacity: 0.45;
+}
 .objects .icon {
-  width: 28px;
+  width: 26px;
   color: var(--mute);
 }
 .objects .icon:hover {
@@ -1010,7 +1014,7 @@ progress {
 
 @media (max-width: 1180px) {
   .app {
-    grid-template-columns: 200px minmax(0, 1fr) 312px;
+    grid-template-columns: 228px minmax(0, 1fr) 312px;
   }
   .connection {
     display: none;

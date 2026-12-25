@@ -2,6 +2,8 @@ import { bounds, simplify, unitsOf } from '@jinka/core';
 import {
   Circle,
   Copy,
+  Eye,
+  EyeOff,
   Group,
   ImagePlus,
   RectangleHorizontal,
@@ -28,6 +30,7 @@ interface ObjectListProps {
   onAddShape: (kind: Shape['kind'], radius: number) => void;
   onSelect: (ids: number[]) => void;
   onDuplicate: (from: DesignObject[]) => void;
+  onHide: (id: number) => void;
 }
 
 /** The cut lines, small. Detail that cannot be seen is left out. */
@@ -65,8 +68,9 @@ export function ObjectList({
   onAddShape,
   onSelect,
   onDuplicate,
+  onHide,
 }: ObjectListProps) {
-  const { objects, chosen, remove } = design;
+  const { objects, chosen, remove, show } = design;
   const chosenIds = chosen.map((o) => o.id);
   /** With Shift or Cmd it is added, or taken away again. */
   function pick(e: MouseEvent, ids: number[]) {
@@ -77,7 +81,7 @@ export function ObjectList({
   const row = (o: DesignObject) => {
     const isChosen = chosenIds.includes(o.id);
     return (
-      <li key={o.id} data-selected={isChosen}>
+      <li key={o.id} data-selected={isChosen} data-hidden={o.hidden === true}>
         <button
           type="button"
           aria-pressed={isChosen}
@@ -89,6 +93,11 @@ export function ObjectList({
             {typeOf(o)}
           </span>
         </button>
+        <IconButton
+          icon={o.hidden ? EyeOff : Eye}
+          label={`${o.hidden ? 'Tampilkan' : 'Sembunyikan'} ${nameOf(o)}`}
+          onClick={() => (o.hidden ? show(o.id) : onHide(o.id))}
+        />
         <IconButton
           icon={Copy}
           label={`Duplikat ${nameOf(o)}`}
@@ -147,6 +156,10 @@ export function ObjectList({
           <p>
             Shift + klik memilih beberapa objek. {shortcut('A')} memilih semuanya, {shortcut('G')}{' '}
             menjadikannya grup.
+          </p>
+          <p>
+            Ikon mata menyembunyikan objek, misalnya yang sudah dipotong dari lembar ini. Objek itu tidak
+            dicetak dan tidak dipotong. Bayangannya tetap terlihat, supaya tempatnya tidak terpakai lagi.
           </p>
           <p>
             Tombol panah menggeser objek terpilih 1 mm, dengan Shift 10 mm. {shortcut('D')} menduplikat,

@@ -98,6 +98,7 @@ const project: Project = {
       box: { x: 0, y: 0, w: 2, h: 5 },
       rotate: 12.5,
       printOnly: true,
+      hidden: true,
       shape: { kind: 'box', radius: 0.5, isLocked: false },
     },
   ],
@@ -111,6 +112,7 @@ const project: Project = {
     gap: 3,
     weedBox: true,
     printCut: true,
+    hasMarks: true,
   },
   fonts: [{ id: 'Punyaku', name: 'Punyaku', data: Uint8Array.from({ length: 70_000 }, (_, i) => i % 256) }],
 };
@@ -122,7 +124,12 @@ test('a project from before the weeding box and printing still opens', () => {
   const old = JSON.parse(writeProject(project));
   delete old.material.weedBox;
   delete old.material.printCut;
-  expect(readProject(JSON.stringify(old)).material).toMatchObject({ weedBox: false, printCut: false });
+  delete old.material.hasMarks;
+  expect(readProject(JSON.stringify(old)).material).toMatchObject({
+    weedBox: false,
+    printCut: false,
+    hasMarks: false,
+  });
 });
 test('a text from before the outline is cut as it was', () => {
   const old = JSON.parse(writeProject(project));

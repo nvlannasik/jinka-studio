@@ -1,7 +1,7 @@
 import { type Box, dist, frameAround, MARK_ARM_MM, type Point, rotatePoint } from '@jinka/core';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
-import { paint } from './colors';
+import { paint, placesOf } from './colors';
 import { IconButton } from './IconButton';
 import { pictureIn } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
@@ -306,12 +306,12 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
   // Once it is about printing, images look as they will come out.
   const isPrint = p.marks.length > 0 || p.objects.some((o) => o.fill || o.backing || o.printOnly);
   for (const object of p.objects)
-    for (const place of p.places) {
+    for (const place of placesOf(object, p.places)) {
       paint(g, object, p.mirror, color('--mute'), ([across, along]) => [
         toX(p.origin[0] + p.margin + place[0] + across),
         toY(p.origin[1] + p.margin + place[1] + along),
       ]);
-      drawPicture(object, place);
+      if (!object.hidden) drawPicture(object, place);
     }
   g.restore();
 
