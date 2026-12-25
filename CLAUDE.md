@@ -6,6 +6,7 @@ Web app modern untuk mesin cutting sticker Jinka Pro 721: desain, trace gambar, 
 - @docs/HARDWARE.md: fakta mesin, mana yang sudah terbukti dan mana yang belum
 - docs/ARCHITECTURE.md: usulan stack dan batas modul
 - docs/ROADMAP.md: urutan fase dan kriteria selesai
+- README.md dan docs/USER_GUIDE.md: dokumentasi untuk umum, dalam bahasa Inggris. Perbarui kalau label atau alur di app berubah
 - `reference/potong-jinka-v1.html`: versi yang SUDAH JALAN di mesin asli. Ini acuan perilaku. Jangan diubah.
 
 ## Aturan
