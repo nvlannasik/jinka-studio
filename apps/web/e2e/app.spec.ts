@@ -1499,7 +1499,7 @@ async function openPrintable(page: Page) {
   await page.getByLabel('Garis tepi').fill('0');
   await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
-  await page.getByLabel('Cetak gambar dulu').check();
+  await page.getByLabel('Cetak dulu').check();
 }
 
 test('a sheet is printed at real size, exactly where it will be cut', async ({ page }) => {
@@ -1633,6 +1633,155 @@ test('marks that cannot be right are refused', async ({ page }) => {
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
 });
 
+/** Colors on the sheet that is being printed, at places in mm from its front right corner. */
+async function printedColors(page: Page, places: (readonly [number, number])[]) {
+  await expect(page.locator('body[data-printed]')).toBeAttached();
+  await page.emulateMedia({ media: 'print' });
+  const sheet = page.locator('.print-sheet svg');
+  await sheet.evaluate((svg) => {
+    svg.setAttribute('width', '840');
+    svg.setAttribute('height', '1188');
+  });
+  await page.setViewportSize({ width: 840, height: 1188 });
+  const shot = (await page.screenshot()).toString('base64');
+  const colors = await page.evaluate(
+    async ([base64, points]) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const g = canvas.getContext('2d')!;
+      g.drawImage(image, 0, 0);
+      return points.map(([across, along]) => {
+        const at = [Math.round((210 - across) * 4), Math.round((297 - along) * 4)] as const;
+        const [r, green, b] = g.getImageData(...at, 1, 1).data;
+        return `${r},${green},${b}`;
+      });
+    },
+    [shot, places] as const,
+  );
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    document.body.removeAttribute('data-printed');
+    window.dispatchEvent(new Event('afterprint'));
+  });
+  await expect(sheet).toHaveCount(0);
+  return colors;
+}
+const [YELLOW, RED, WHITE] = ['255,221,0', '255,0,0', '255,255,255'];
+
+test('a colored label is printed, and only its edge is cut', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await expect(button(page, 'Cetak saja')).toBeDisabled();
+  // The small one first, so it starts behind the label.
+  await addShape(page, 'Lingkaran');
+  await page.getByLabel('Lebar', { exact: true }).fill('2');
+  await page.getByLabel('Dari tepi kanan').fill('6');
+  await page.getByLabel('Dari tepi depan').fill('5');
+  await page.getByLabel('Warna', { exact: true }).fill('#ff0000');
+  await addShape(page, 'Kotak');
+  await page.getByLabel('Dari tepi kanan').fill('3');
+  await page.getByLabel('Dari tepi depan').fill('3');
+  await page.getByLabel('Warna', { exact: true }).fill('#ffdd00');
+  const both = await cutLengthOf(page);
+  await button(page, 'Lingkaran').click();
+  await page.getByLabel('Hanya dicetak').check();
+  // 2 cm across: 63 mm less to cut, and the overcut.
+  await expect.poll(async () => both - (await cutLengthOf(page))).toBeGreaterThan(60);
+  await expect(page.getByText('Lingkaran hanya dicetak')).toBeVisible();
+
+  await tab(page, 'Bahan');
+  await page.getByLabel('Lebihan warna').fill('0.1');
+  // The label from 30 to 110 across and 30 to 80 along. The color goes on for 1 mm.
+  const places = [
+    [70, 60],
+    [40, 40],
+    [29.5, 50],
+    [28.5, 50],
+    [110.5, 50],
+  ] as const;
+  await button(page, 'Cetak saja').click();
+  await expect(page.locator('.print-sheet .mark')).toHaveCount(0);
+  expect(await printedColors(page, [...places])).toEqual([YELLOW, YELLOW, YELLOW, WHITE, YELLOW]);
+  await tab(page, 'Objek');
+  await button(page, 'Ke depan').click();
+  await tab(page, 'Bahan');
+  await page.getByLabel('Cetak dulu').check();
+  await button(page, 'Cetak lembar').click();
+  await expect(page.locator('.print-sheet .mark')).toHaveCount(3);
+  // The marks need a margin of 12 instead of 5 mm, and the design moves along.
+  const moved = places.map(([across, along]) => [across + 7, along + 7] as const);
+  expect(await printedColors(page, moved)).toEqual([RED, YELLOW, YELLOW, WHITE, YELLOW]);
+
+  // Colors and what is only printed are part of the design.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await button(page, 'Lingkaran').click();
+  await expect(page.getByLabel('Warna', { exact: true })).toHaveValue('#ff0000');
+  await expect(page.getByLabel('Hanya dicetak')).toBeChecked();
+  await button(page, 'Hapus warna').click();
+  await expect(button(page, 'Hapus warna')).toHaveCount(0);
+});
+
+test('what is only printed stays in view, and is asked for a color', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  // The far corner of 80 x 50 mm, 5 mm from the edges of the sheet. Its handle is 5 pixels further.
+  const [x, y] = (await sheetPoint(page))(85, 55);
+  const cursor = async () => {
+    await page.mouse.move(x - 40, y + 40);
+    await page.mouse.move(x - 5, y - 5);
+    return page.locator('canvas').evaluate((c) => c.style.cursor);
+  };
+  expect(await cursor()).toBe('nwse-resize');
+  await page.getByLabel('Hanya dicetak').check();
+  await expect(
+    page.getByText('Kotak belum diberi warna, jadi tidak dicetak dan tidak dipotong'),
+  ).toBeVisible();
+  expect(await cursor()).toBe('nwse-resize');
+  await page.getByLabel('Warna', { exact: true }).fill('#ffdd00');
+  await expect(page.getByText('Kotak hanya dicetak, jadi tidak ikut dipotong')).toBeVisible();
+});
+
+test('a name sticker has colored letters on a backing of another color', async ({ page }) => {
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', '');
+  });
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await button(page, 'Tambah teks').click();
+  await page.getByLabel('Teks', { exact: true }).fill('I');
+  await page.getByLabel('Font', { exact: true }).selectOption('Poppins Bold');
+  await page.getByLabel('Garis yang dipotong').selectOption('Garis tepi saja');
+  await page.getByLabel('Jarak garis tepi').fill('0.5');
+  await page.getByLabel('Warna huruf').fill('#ff0000');
+  await page.getByLabel('Warna alas').fill('#ffdd00');
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('5');
+  const [w, h] = [
+    10 * Number(await page.getByLabel('Lebar', { exact: true }).inputValue()),
+    10 * Number(await page.getByLabel('Tinggi', { exact: true }).inputValue()),
+  ];
+  await tab(page, 'Bahan');
+  await button(page, 'Cetak saja').click();
+  const middle = 50 + h / 2;
+  expect(
+    await printedColors(page, [
+      [50 + w / 2, middle],
+      [50 + 2.5, middle],
+      [50 + 4, middle],
+      [50 - 3, middle],
+    ]),
+  ).toEqual([RED, YELLOW, YELLOW, WHITE]);
+});
+
 test('nothing is printed over the marks, and rolls cannot be printed', async ({ page }) => {
   await openPrintable(page);
   await tab(page, 'Bahan');
@@ -1641,7 +1790,7 @@ test('nothing is printed over the marks, and rolls cannot be printed', async ({ 
   await expect(page.getByText('menutupi tanda cetak')).toBeVisible();
   await expect(button(page, 'Cetak lembar')).toBeDisabled();
   await page.getByLabel('Ukuran bahan').selectOption('Gulungan selebar mesin');
-  await expect(page.getByLabel('Cetak gambar dulu')).toBeDisabled();
+  await expect(page.getByLabel('Cetak dulu')).toBeDisabled();
   await expect(button(page, 'Cetak lembar')).toHaveCount(0);
 });
 

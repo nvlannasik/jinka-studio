@@ -1,4 +1,4 @@
-import { type Job, MARK_ARM_MM, marksFor, type Point, type RegisterProblem } from '@jinka/core';
+import { MARK_ARM_MM, marksFor, type Point, type RegisterProblem } from '@jinka/core';
 import { heldLengthOf, type Settings } from './settings';
 import type { DesignObject } from './useDesign';
 import { boxOf } from './useObjectCanvas';
@@ -15,12 +15,18 @@ export const REGISTER_PROBLEMS: Record<RegisterProblem, string> = {
   skewed: 'Letak ketiga tanda tidak saling cocok, jadi ada yang salah catat.',
 };
 
-/** Whether something would be printed over a mark. */
-export function coversMark(objects: DesignObject[], job: Job, margin: number, marks: Point[]) {
-  const reach = MARK_ARM_MM + 1;
+/** Whether something would be printed over a mark. `places` tells how far each copy lies from the first. */
+export function coversMark(
+  objects: DesignObject[],
+  places: Point[],
+  margin: number,
+  bleed: number,
+  marks: Point[],
+) {
+  const reach = MARK_ARM_MM + Math.max(1, bleed);
   return objects.some((object) => {
     const { x, y, w, h } = boxOf(object, margin);
-    return job.places.some(([dx, dy]) =>
+    return places.some(([dx, dy]) =>
       marks.some(
         ([mx, my]) =>
           mx > x + dx - reach && mx < x + dx + w + reach && my > y + dy - reach && my < y + dy + h + reach,

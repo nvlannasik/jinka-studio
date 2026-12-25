@@ -13,6 +13,8 @@ export interface LayoutItem {
   along: number;
   /** Objects with the same number stay together. */
   group?: number;
+  /** Has its place in the design, but is never cut. */
+  printOnly?: boolean | undefined;
 }
 export type Placed = Omit<LayoutItem, 'paths'>;
 /** For the whole design. */
@@ -71,7 +73,8 @@ export function extent(items: Placed[]): Box {
  */
 export function layout(items: LayoutItem[], o: LayoutOptions, availableWidth: number): Path[] {
   const placed = items
-    .flatMap((item) => place(item, o.mirror))
+    .filter((item) => !item.printOnly)
+    .flatMap((item) => placePaths(item, item.paths, o.mirror))
     // Small shapes (holes) are cut before what surrounds them, while the material is still held.
     .map((path) => ({ path, area: areaOf(path) }))
     .sort((a, b) => a.area - b.area)
@@ -101,7 +104,8 @@ export function copyPlaces(
 export const columnsIn = (room: number, width: number, gap: number) =>
   Math.max(1, Math.floor((room + gap + 1e-6) / (width + gap)));
 
-function place(item: LayoutItem, mirror: boolean): Path[] {
+/** Lines that belong to an object, drawn in the same units as its own, on the material but not counting the margin. */
+export function placePaths(item: LayoutItem, paths: Path[], mirror: boolean): Path[] {
   const { width, height, across, along } = item;
   const box = bounds(item.paths);
   const sx = width / (box.w || 1);
@@ -109,7 +113,7 @@ function place(item: LayoutItem, mirror: boolean): Path[] {
   const turn = (item.rotate + 180) % 360;
   const covered = footprint(item);
   const middle: Point = [across + covered.w / 2, along + covered.h / 2];
-  return item.paths.map((p) => ({
+  return paths.map((p) => ({
     closed: p.closed,
     pts: p.pts.map(([px, py]): Point => {
       const x = mirror ? width - (px - box.x) * sx : (px - box.x) * sx;

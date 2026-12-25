@@ -1,5 +1,6 @@
 import {
   type Box,
+  bounds,
   type Corner,
   cornerOf,
   cornerScale,
@@ -8,6 +9,7 @@ import {
   footprint,
   frameAround,
   isInside,
+  type Job,
   type Path,
   type Point,
   type SnapLines,
@@ -19,8 +21,13 @@ import { type Design, type DesignObject, unitOf } from './useDesign';
 
 /** What both views show and change. */
 export interface ObjectViewProps {
+  /** null when nothing is cut. */
+  job: Job | null;
   objects: DesignObject[];
   chosen: DesignObject[];
+  /** How far each copy lies from the first. */
+  places: Point[];
+  mirror: boolean;
   onSelect: Design['select'];
   onMove: Design['move'];
   /** Turns what is chosen by 90 degrees. */
@@ -83,6 +90,18 @@ const boxBetween = (a: Point, b: Point): Box => ({
   w: Math.abs(a[0] - b[0]),
   h: Math.abs(a[1] - b[1]),
 });
+/** Everything on the material with all copies, in mm from the start of the cut. null when there is nothing. */
+export function usedArea({ objects, places, margin, job }: ObjectViewProps): Box | null {
+  const { x, y, w, h } = extent(objects.filter((o) => o.paths.length));
+  if (!Number.isFinite(w)) return null;
+  const corners = places.flatMap(([dx, dy]): Point[] => [
+    [x + margin + dx, y + margin + dy],
+    [x + w + margin + dx, y + h + margin + dy],
+  ]);
+  // The weeding box lies further out.
+  return bounds([{ closed: false, pts: corners }, ...(job?.paths ?? [])]);
+}
+
 /** The corners of the frame around objects, one after the other, in mm from the start of the cut. */
 export const cornersAround = (objects: DesignObject[], margin: number) =>
   (

@@ -80,6 +80,10 @@ function parseObject(o: Raw, fontIds: Set<string>): DesignObject {
     across: number(o.across, 0),
     along: number(o.along, 0),
     ...(o.group !== undefined && { group: number(o.group) }),
+    ...(o.printOnly !== undefined && { printOnly: boolean(o.printOnly) }),
+    ...(o.fill !== undefined && { fill: color(o.fill) }),
+    ...(o.backing !== undefined && { backing: color(o.backing) }),
+    ...(o.letters !== undefined && { letters: list(o.letters).map(parsePath) }),
     ...(o.text !== undefined && { text: parseText(object(o.text), fontIds) }),
     ...(o.shape !== undefined && { shape: parseShape(object(o.shape)) }),
     ...(o.image !== undefined && { image: parseImage(object(o.image)) }),
@@ -136,6 +140,7 @@ function check<T>(value: T, isValid: (value: T) => boolean): T {
 const number = (value: unknown, min = -1e6, max = 1e6) =>
   check(value as number, (n) => typeof n === 'number' && n >= min && n <= max);
 const string = (value: unknown) => check(value as string, (s) => typeof s === 'string');
+const color = (value: unknown) => check(string(value), (s) => /^#[0-9a-f]{6}$/.test(s));
 const boolean = (value: unknown) => check(value as boolean, (b) => typeof b === 'boolean');
 const list = (value: unknown) => check(value as unknown[], Array.isArray);
 const object = (value: unknown) =>

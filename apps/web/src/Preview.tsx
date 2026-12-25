@@ -1,15 +1,7 @@
-import {
-  type Box,
-  bounds,
-  dist,
-  frameAround,
-  type Job,
-  MARK_ARM_MM,
-  type Point,
-  rotatePoint,
-} from '@jinka/core';
+import { type Box, dist, frameAround, MARK_ARM_MM, type Point, rotatePoint } from '@jinka/core';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
+import { paint } from './colors';
 import { IconButton } from './IconButton';
 import { pictureOf } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
@@ -21,12 +13,12 @@ import {
   type ObjectViewProps,
   type Pen,
   stroke,
+  usedArea,
   useObjectCanvas,
 } from './useObjectCanvas';
 import { keepInside, type Viewport, zoomAt } from './viewport';
 
 interface PreviewProps extends ObjectViewProps {
-  job: Job | null;
   unit: LengthUnit;
   /** How far the head can go from the machine origin. */
   reach: number;
@@ -37,7 +29,6 @@ interface PreviewProps extends ObjectViewProps {
   /** null while no machine is connected. */
   head: Point | null;
   frontView: boolean;
-  mirror: boolean;
   /** To be printed on the sheet, in mm from its right front corner. */
   marks: Point[];
 }
@@ -191,8 +182,8 @@ function fit(p: PreviewProps, w: number, h: number): View {
   const materialEnd = Math.min(p.reach, p.origin[0] + p.materialWidth);
   let [viewW, viewH] = [p.reach, 0];
   const from = Math.max(0, Math.min(p.origin[1], p.head?.[1] ?? 0) - 20);
-  if (p.job) {
-    const b = bounds(p.job.paths);
+  const b = usedArea(p);
+  if (b) {
     // Material narrower than the machine is shown whole; a full roll would make the design tiny.
     const material = materialEnd < p.reach ? materialEnd + 5 : 0;
     viewW = Math.max(40, material, p.origin[0] + b.x + b.w + p.margin + 5, (p.head?.[0] ?? 0) + 10);
@@ -271,15 +262,13 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
     );
   }
 
-  for (const object of p.objects)
-    for (const place of p.job?.places ?? [[0, 0]]) drawPicture(object, place as Point);
   function drawPicture({ image, box, width, height, rotate, ...object }: DesignObject, [dx, dy]: Point) {
     const picture = image && pictureOf(image.data);
     if (!picture) return;
     const scale = image.scale / picture.density;
     const b = boxOf({ box, width, height, rotate, ...object }, p.margin);
     g.save();
-    g.globalAlpha = 0.45;
+    g.globalAlpha = isPrint ? 1 : 0.45;
     // Turned around the middle of the object, in the same order as the cut lines: mirrored first.
     g.translate(toX(p.origin[0] + b.x + dx + b.w / 2), toY(p.origin[1] + b.y + dy + b.h / 2));
     g.rotate(((rotate + (p.frontView ? 0 : 180)) * Math.PI) / 180);
@@ -319,6 +308,16 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
     Math.abs(matTop - matBottom),
   );
 
+  // Once it is about printing, images look as they will come out.
+  const isPrint = p.marks.length > 0 || p.objects.some((o) => o.fill || o.backing || o.printOnly);
+  for (const object of p.objects)
+    for (const place of p.places) {
+      paint(g, object, p.mirror, color('--mute'), ([across, along]) => [
+        toX(p.origin[0] + p.margin + place[0] + across),
+        toY(p.origin[1] + p.margin + place[1] + along),
+      ]);
+      drawPicture(object, place);
+    }
   g.restore();
 
   g.font = `500 11px ${font}`;

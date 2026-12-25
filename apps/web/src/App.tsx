@@ -2,11 +2,11 @@ import {
   bounds,
   buildJob,
   type Command,
+  copyPlaces,
   EncodeError,
   type EncodeOptions,
   encode,
   extent,
-  type Job,
   MAX_FEED_MM,
   type Path,
   type Point,
@@ -41,6 +41,7 @@ import {
 import { Tabs } from 'radix-ui';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadCurrent, saveCurrent } from './autosave';
+import { isPrintable } from './colors';
 import { ImagePanel } from './ImagePanel';
 import { Inspector } from './Inspector';
 import { importSvg } from './importSvg';
@@ -70,6 +71,7 @@ import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
 import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
 import { type DesignObject, nameOf, useDesign } from './useDesign';
+import { boxOf } from './useObjectCanvas';
 import { useUpdate } from './useUpdate';
 
 /** Loaded when it is first opened: three.js is as large as the rest of the app. */
@@ -235,7 +237,7 @@ export function App() {
   const matrix = placed?.matrix;
   const job = useMemo(() => {
     const cut = objects.filter((o) => o.paths.length);
-    return cut.length
+    return cut.some((o) => !o.printOnly)
       ? buildJob(cut, toJobOptions(settings, { mirror, copies }, machine.origin, matrix))
       : null;
   }, [objects, mirror, copies, settings, machine.origin, matrix]);
@@ -243,14 +245,27 @@ export function App() {
   const printable = [objects, mirror, copies, materialWidth, materialLength, margin, gap];
   const [printedFrom, setPrintedFrom] = useState<unknown[] | null>(null);
   const isOutdated = isPrinted && printedFrom?.some((value, i) => value !== printable[i]);
-  const [printing, setPrinting] = useState<Job | null>(null);
-  const printProblem = !objects.some((o) => o.image)
-    ? 'Tambahkan gambar dulu. Teks dan SVG tidak ikut dicetak.'
-    : !job || job.problem
-      ? 'Desain belum muat di lembar ini.'
-      : coversMark(objects, job, margin, marks)
-        ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
-        : undefined;
+  const [isPrinting, setIsPrinting] = useState(false);
+  /** Also known when nothing is cut. */
+  const places = useMemo<Point[]>(() => {
+    const visible = objects.filter((o) => o.paths.length);
+    if (job || !visible.length) return job?.places ?? [[0, 0]];
+    return copyPlaces(visible, { copies, gap, margin }, materialWidth);
+  }, [job, objects, copies, gap, margin, materialWidth]);
+  const printed = objects.filter(isPrintable);
+  const isOnSheet = printed.every((o) => {
+    const { x, y, w, h } = boxOf(o, margin);
+    return places.every(([dx, dy]) => x + dx + w <= materialWidth && y + dy + h <= materialLength);
+  });
+  const printProblem = !printed.length
+    ? 'Beri warna pada objek di tab Objek, atau tambahkan gambar.'
+    : isPrinted && !job
+      ? 'Semua objek hanya dicetak. Matikan pilihan di atas untuk mencetak tanpa tanda.'
+      : !isOnSheet || (isPrinted && job?.problem)
+        ? 'Desain belum muat di lembar ini.'
+        : coversMark(objects, places, margin, settings.bleed, marks)
+          ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
+          : undefined;
 
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
   /** The middle of the material, and its other edge with the same margin. */
@@ -265,6 +280,8 @@ export function App() {
   }, [settings, machine.origin, materialWidth, isSheet, materialLength, margin]);
   const shown = {
     job,
+    places,
+    mirror,
     objects,
     chosen,
     onSelect: design.select,
@@ -529,6 +546,7 @@ export function App() {
       text: objects.length > 1 ? `${nameOf(o)}: ${note}` : note,
     })),
   );
+  const printOnly = objects.filter((o) => o.printOnly);
   const seconds = job ? ((job.cutLength + job.travelLength) / pacing.speed) * SLOWDOWN : 0;
 
   return (
@@ -740,9 +758,10 @@ export function App() {
                 settings={settings}
                 onSettings={changeSettings}
                 problem={printProblem}
+                hasColor={printed.some((o) => !o.image)}
                 onPrint={() => {
-                  setPrintedFrom(printable);
-                  setPrinting(job);
+                  if (isPrinted) setPrintedFrom(printable);
+                  setIsPrinting(true);
                 }}
               />
             )}
@@ -799,6 +818,22 @@ export function App() {
               {text}
             </p>
           ))}
+          {(
+            [
+              [printOnly.filter(isPrintable), 'hanya dicetak, jadi tidak ikut dipotong.'],
+              [
+                printOnly.filter((o) => o.paths.length && !isPrintable(o)),
+                'belum diberi warna, jadi tidak dicetak dan tidak dipotong.',
+              ],
+            ] as const
+          ).map(
+            ([which, what]) =>
+              which.length > 0 && (
+                <p key={what} className="note">
+                  {which.length > 1 ? `${which.length} objek` : nameOf(which[0]!)} {what}
+                </p>
+              ),
+          )}
           {isOutdated && (
             <p className="problem">
               Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.
@@ -888,16 +923,17 @@ export function App() {
           )}
         </footer>
       </aside>
-      {printing && (
+      {isPrinting && (
         <PrintSheet
           objects={objects}
-          job={printing}
+          places={places}
+          bleed={settings.bleed}
           mirror={mirror}
           margin={margin}
           width={materialWidth}
           length={materialLength}
           marks={marks}
-          onDone={() => setPrinting(null)}
+          onDone={() => setIsPrinting(false)}
         />
       )}
     </div>

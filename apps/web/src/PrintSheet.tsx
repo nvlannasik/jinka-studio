@@ -1,18 +1,22 @@
-import { type Job, MARK_ARM_MM, type Point } from '@jinka/core';
+import { MARK_ARM_MM, type Path, type Point } from '@jinka/core';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { layersOf } from './colors';
 import { pictureOf } from './pictures';
 import type { DesignObject, ImageSpec } from './useDesign';
 import { boxOf } from './useObjectCanvas';
 
 interface PrintSheetProps {
   objects: DesignObject[];
-  job: Job;
+  /** How far each copy lies from the first. */
+  places: Point[];
   mirror: boolean;
   margin: number;
   width: number;
   length: number;
+  /** None when the print is not going to be cut. */
   marks: Point[];
+  bleed: number;
   onDone: () => void;
 }
 
@@ -28,8 +32,12 @@ function urlOf(image: ImageSpec): string | undefined {
   return canvas.toDataURL();
 }
 
-/** The images and the marks on a page of real size. Opens the print dialog as soon as the images are loaded. */
-export function PrintSheet({ objects, job, mirror, margin, width, length, marks, onDone }: PrintSheetProps) {
+const toData = (paths: Path[]) =>
+  paths.map(({ pts }) => `M${pts.map((q) => q.join(' ')).join('L')}Z`).join('');
+
+/** The colors, the images and the marks on a page of real size. Opens the print dialog as soon as the images are loaded. */
+export function PrintSheet(p: PrintSheetProps) {
+  const { objects, places, mirror, margin, width, length, marks, bleed, onDone } = p;
   // The same pixels that were traced, so the print cannot differ from the cut line.
   const [urls] = useState(() => new Map(objects.map(({ id, image }) => [id, image && urlOf(image)])));
   const page = useRef<SVGSVGElement>(null);
@@ -49,6 +57,23 @@ export function PrintSheet({ objects, job, mirror, margin, width, length, marks,
 
   // Seen from the front, the machine counts from the right front corner, and paper from the left back one.
   const at = ([across, along]: Point): Point => [width - across, length - along];
+  /** `isBleed` draws only what goes past the cut lines, below everything, so it never covers another object. */
+  const colorsOf = (object: DesignObject, isBleed: boolean) =>
+    layersOf(object, mirror)
+      .filter(({ isCut }) => isCut || !isBleed)
+      .map(({ paths, color, rule }) => {
+        const d = toData(paths);
+        return places.map(([dx, dy]) => (
+          <path
+            key={`${object.id} ${color} ${dx} ${dy}`}
+            transform={`translate(${width - margin - dx} ${length - margin - dy}) scale(-1)`}
+            d={d}
+            fill={color}
+            fillRule={rule}
+            {...(isBleed && { stroke: color, strokeWidth: 2 * bleed, strokeLinejoin: 'round' as const })}
+          />
+        ));
+      });
   return createPortal(
     <div className="print-sheet">
       <style>{`@page { size: ${width}mm ${length}mm; margin: 0; }`}</style>
@@ -60,14 +85,15 @@ export function PrintSheet({ objects, job, mirror, margin, width, length, marks,
         height={`${length}mm`}
         viewBox={`0 0 ${width} ${length}`}
       >
+        {bleed > 0 && objects.map((object) => colorsOf(object, true))}
         {objects.map((object) => {
           const { id, image, box } = object;
           const picture = image && pictureOf(image.data);
           const url = urls.get(id);
-          if (!picture || !url) return null;
+          if (!picture || !url) return colorsOf(object, false);
           const scale = image.scale / picture.density;
           const b = boxOf(object, margin);
-          return job.places.map(([dx, dy]) => {
+          return places.map(([dx, dy]) => {
             const [x, y] = at([b.x + b.w / 2 + dx, b.y + b.h / 2 + dy]);
             const flip = mirror ? -1 : 1;
             return (

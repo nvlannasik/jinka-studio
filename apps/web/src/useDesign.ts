@@ -50,6 +50,8 @@ export interface ImageSpec extends TraceOptions {
 }
 interface Outlines {
   paths: Path[];
+  /** Of a text with a line around it, because `paths` may then be only that line. */
+  letters?: Path[];
   notes: string[];
 }
 /** An SVG file, an image, a text or a shape. Without paths (an empty text) it is not cut. */
@@ -62,6 +64,10 @@ export interface DesignObject extends LayoutItem, Outlines {
   text?: { spec: TextSpec; scale: number };
   image?: ImageSpec;
   shape?: Shape;
+  /** Printed inside the cut lines, as #rrggbb. Not for images, which have their own colors. */
+  fill?: string | undefined;
+  /** Printed between the letters and the line around them. */
+  backing?: string | undefined;
 }
 
 /** What undo and redo go back and forth through. */
@@ -166,7 +172,11 @@ async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
   const { paths: letters, missing } = textToPaths(font, spec);
   const around = spec.cut === 'text' || !letters.length ? [] : outlineAround(letters, spec.outline);
   const paths = spec.cut === 'outline' ? around : [...letters, ...around];
-  return { paths, notes: missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [] };
+  return {
+    paths,
+    letters: around.length ? letters : [],
+    notes: missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [],
+  };
 }
 
 /** Everything that is cut together. */
@@ -342,6 +352,18 @@ export function useDesign(onError: (e: unknown) => void) {
       [replace],
     ),
     turn: () => changeChosen(turnItems),
+    paint: (to: Pick<DesignObject, 'fill' | 'backing' | 'printOnly'>) =>
+      step(
+        (c) => ({ ...c, objects: c.objects.map((o) => (chosenIds.includes(o.id) ? { ...o, ...to } : o)) }),
+        `paint ${Object.keys(to)} ${chosenIds}`,
+      ),
+    /** What is later in the list is printed over what is earlier. */
+    stack: (to: 'front' | 'back') =>
+      step((c) => {
+        const moved = c.objects.filter((o) => chosenIds.includes(o.id));
+        const others = c.objects.filter((o) => !chosenIds.includes(o.id));
+        return { ...c, objects: to === 'front' ? [...others, ...moved] : [...moved, ...others] };
+      }),
     align: (axis: 'x' | 'y', edge: 'min' | 'center' | 'max', within: Box) =>
       changeChosen((all) => alignItems(all, axis, edge, within)),
     /**

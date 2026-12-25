@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path } from '../src';
+import { bounds, findSpot, type LayoutItem, layout, mirrorItems, type Path, placePaths } from '../src';
 
 /** An L shape, so that a wrong turn or a missing mirror shows. */
 const shape: Path = {
@@ -47,6 +47,21 @@ test('copies repeat all objects together', () => {
     [5, 28],
     [20, 28],
   ]);
+});
+
+test('what is only printed is not cut, but keeps its room between the copies', () => {
+  const items = [item(), item({ across: 15, printOnly: true })];
+  const paths = layout(items, { ...plain, copies: 2 }, 65);
+  expect(paths.map((p) => bounds([p]).x)).toEqual([5, 33]);
+});
+
+test('lines that belong to an object are placed like the object itself', () => {
+  const turned = item({ rotate: 30, across: 12, along: 7, width: 25, height: 50 });
+  const [cut] = layout([turned], { ...plain, mirror: true, margin: 0 }, 500);
+  expect(placePaths(turned, turned.paths, true)).toEqual([cut]);
+  // A part of the object, placed by the box of the whole.
+  const part: Path = { closed: true, pts: shape.pts.slice(1, 4) };
+  expect(placePaths(turned, [part], true)[0]!.pts).toEqual(cut!.pts.slice(1, 4));
 });
 
 test('copies count columns from where the objects are, not from the margin', () => {

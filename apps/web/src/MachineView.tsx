@@ -1,13 +1,20 @@
-import { bounds, type Job, type Point } from '@jinka/core';
+import { bounds, type Point } from '@jinka/core';
 import { memo, useEffect, useRef, useState } from 'react';
 import { type Camera, type Point3, project, unproject, type View } from './camera';
+import { paint } from './colors';
 import { BODY, createMachineScene, type MachineLayout, type MachineScene, PIVOT } from './machineScene';
 import { ROLLER_BEHIND_MM, ROLLER_GAP } from './settings';
 import { format } from './text';
-import { cornersAround, type ObjectViewProps, type Pen, stroke, useObjectCanvas } from './useObjectCanvas';
+import {
+  cornersAround,
+  type ObjectViewProps,
+  type Pen,
+  stroke,
+  usedArea,
+  useObjectCanvas,
+} from './useObjectCanvas';
 
 interface MachineViewProps extends ObjectViewProps {
-  job: Job | null;
   /** Where the machine origin is on the ruler of the machine. */
   originRuler: number;
   /** Where cutting starts, from the machine origin. */
@@ -38,7 +45,7 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
   const { originRuler, materialWidth, materialLength } = props;
   const start = originRuler + props.origin[0];
   // A roll goes on behind the design; a sheet has its own end.
-  const used = props.job ? bounds(props.job.paths) : null;
+  const used = usedArea(props);
   // The blade only goes left and right. Along the feed it is the material that moves.
   const front = props.head ? props.origin[1] - props.head[1] : 0;
   const end = front + (materialLength ?? Math.max(320, (used ? used.y + used.h : 0) + 80));
@@ -208,8 +215,14 @@ function draw(
   g.stroke();
   g.setLineDash([]);
 
-  // Cut lines, on top of everything they would be hidden by.
   const onMaterial = ([across, along]: Point) => at([start + across, y0 + along, 0]);
+  for (const object of p.objects)
+    for (const [dx, dy] of p.places)
+      paint(g, object, p.mirror, color('--mute'), ([across, along]) =>
+        onMaterial([p.margin + dx + across, p.margin + dy + along]),
+      );
+
+  // Cut lines, on top of everything they would be hidden by.
   g.strokeStyle = color('--blade');
   g.lineWidth = 1.5;
   g.lineJoin = 'round';

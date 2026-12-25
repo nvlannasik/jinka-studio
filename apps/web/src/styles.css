@@ -228,6 +228,40 @@ legend {
   color: var(--mute);
   pointer-events: none;
 }
+.color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-left: 5px;
+  border-radius: 9px;
+  background: var(--field);
+  font-size: 13px;
+}
+.color input {
+  flex: none;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.color input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color input::-webkit-color-swatch {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* A red slash through white, as in other drawing apps. */
+.color[data-empty="true"] input::-webkit-color-swatch {
+  background-image: linear-gradient(to top right, #fff 46%, #e5484d 46% 54%, #fff 54%);
+}
+.color span {
+  flex: 1;
+  white-space: nowrap;
+}
 .check {
   display: flex;
   gap: 10px;
@@ -1013,6 +1047,7 @@ progress {
 
 .print-sheet {
   display: none;
+  print-color-adjust: exact;
 }
 @media print {
   #root {

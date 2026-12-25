@@ -13,6 +13,7 @@ import {
   Ungroup,
 } from 'lucide-react';
 import { Calibration } from './Calibration';
+import { ColorPanel } from './ColorPanel';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
@@ -263,6 +264,8 @@ export function Inspector({
           </div>
         </section>
       )}
+
+      {tab === 'object' && chosen.length > 0 && <ColorPanel design={design} />}
 
       {tab === 'material' && (
         <>

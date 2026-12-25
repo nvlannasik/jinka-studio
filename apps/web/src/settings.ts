@@ -59,6 +59,8 @@ export const DEFAULT_SETTINGS = {
   weedBox: false,
   /** Print first, then cut around the print. */
   printCut: false,
+  /** How far color goes on past a cut line, so a small error shows no white edge. */
+  bleed: 1,
   gap: 3,
   margin: 5,
   offset: 0.25,

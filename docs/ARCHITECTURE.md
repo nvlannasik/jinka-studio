@@ -88,6 +88,10 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - Setelan pisau dan catatan angka panel diingat per jenis bahan (`changeKind`). App tidak menyarankan angka, karena harus berasal dari tes potong.
 
 ## Cetak lalu potong (Fase 4)
+- Objek selain gambar dicetak kalau punya warna (`fill`, dan `backing` untuk alas teks). `colors.ts` menempatkan warnanya dengan `placePaths`, fungsi yang juga menempatkan garis potong, jadi keduanya tidak bisa berbeda.
+- `printOnly`: objek dicetak tetapi tidak pernah masuk ke data potong. Penyaringannya di `layout()` di `core`. Tempatnya tetap dihitung untuk jarak antarsalinan.
+- Lebihan warna (bleed) digambar lebih dulu, di bawah semua warna, jadi tidak pernah menutupi objek lain. Urutan daftar objek adalah urutan cetak: yang terakhir paling depan.
+- Cetak saja memakai lembar yang sama tanpa tanda, jadi tidak bisa dipotong mengikuti cetakan.
 - `PrintSheet` mencetak objek gambar dan 3 tanda silang lewat dialog cetak browser, dengan ukuran halaman dari ukuran bahan. Gambarnya memakai piksel yang sama dengan yang di-trace, jadi cetakan dan garis potong berasal dari sumber yang sama.
 - `marksFor` menaruh tanda 8 mm dari tepi, di bagian lembar yang masih terjepit. Mode ini menaikkan margin menjadi minimal 12 mm supaya desain tidak menutupi tanda.
 - Pemakai menggeser pisau ke tiap tanda dan mencatatnya. `register` menghitung matriks affine dari lembar ke mesin, dan menolak urutan terbalik, skala meleset lebih dari 10%, miring lebih dari 10 derajat, atau sudut antar-tanda yang meleset lebih dari 1 derajat.

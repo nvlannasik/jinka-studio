@@ -43,6 +43,18 @@ const project: Project = {
       paths: [],
       box: { x: 0, y: 0, w: 2, h: 5 },
       text: { spec, scale: 2 },
+      letters: [
+        {
+          closed: true,
+          pts: [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+        },
+      ],
+      fill: '#ff0000',
+      backing: '#ffee00',
     },
     {
       ...placed,
@@ -70,6 +82,7 @@ const project: Project = {
       paths: [],
       box: { x: 0, y: 0, w: 2, h: 5 },
       rotate: 12.5,
+      printOnly: true,
       shape: { kind: 'box', radius: 0.5, isLocked: false },
     },
   ],
@@ -145,6 +158,12 @@ describe('files that cannot be used', () => {
       'negative place',
       (p) => {
         p.objects[0].across = -1;
+      },
+    ],
+    [
+      'color with something else in it',
+      (p) => {
+        p.objects[1].fill = 'url(https://a.b)';
       },
     ],
     [
