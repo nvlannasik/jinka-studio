@@ -56,10 +56,8 @@ describe('sending a job', () => {
         ] as [number, number][],
       },
     ];
-    const job = buildJob(design, {
-      width: 50,
-      height: 50,
-      rotate: 0,
+    const item = { paths: design, width: 50, height: 50, rotate: 0 as const, across: 0, along: 0 };
+    const job = buildJob([item], {
       mirror: false,
       copies: 3,
       gap: 3,
@@ -88,6 +86,18 @@ describe('sending a job', () => {
     session.setOrigin();
     await session.send(commands('PU1,1;'), pacing);
     expect(session.state).toMatchObject({ origin: [30, 40], head: [30, 40], busy: false });
+  });
+
+  test('moves the start of the cut past what was cut', async () => {
+    const { link, session } = setup();
+    await session.jog([30, 40], machine);
+    session.setOrigin();
+    const before = link.received;
+    session.advanceOrigin(62.5);
+    expect(session.state).toMatchObject({ origin: [30, 102.5], head: [30, 40] });
+    expect(link.received).toBe(before);
+    session.setOrigin([5, 6]);
+    expect(session.state).toMatchObject({ origin: [5, 6], head: [30, 40] });
   });
 
   test('refuses a second job while one is running', async () => {

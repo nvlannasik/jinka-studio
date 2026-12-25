@@ -24,6 +24,11 @@ Tolak jika transform tidak wajar (terbalik, skala meleset lebih dari 10%, putara
 Selesai jika: selisih garis potong terhadap cetakan di bawah 1 mm.
 
 ## Fase 5: Raspberry Pi
+Ditahan sejak 25 Des 2026: Noval mau fokus ke app dulu. Jangan mulai sebelum diminta.
 Agent di Pi yang tercolok ke mesin, antrean, riwayat, status, kirim dari HP. Akses hanya di jaringan rumah dan wajib login.
 Mulai dengan systemd atau Docker di satu Pi. Di k3s, pod harus dikunci ke node yang tercolok USB.
 Mulai potong tetap butuh konfirmasi bahwa bahan sudah terpasang.
+
+## Utang (ditunda, bukan dibatalkan)
+- **Tes dengan printer asli (Fase 4).** Mencatat tanda dan memotong mengikutinya sudah terbukti di mesin pada 25 Des 2026, dengan lembar yang digambar pulpen (lihat HARDWARE.md). Yang belum: lembar dari printer, karena printer Noval bermasalah. Sampai dites, jangan sebut Fase 4 selesai. Yang dibutuhkan: selisih garis potong terhadap cetakan di sisi kiri, kanan, atas, dan bawah dalam mm.
+- **Fakta mesin yang belum dicatat.** Lihat "Belum terbukti" di HARDWARE.md, terutama apakah mesin memakai kecepatan dan tekanan dari app.

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @jinka/web dev",
+    "app": "pnpm build && pnpm --filter @jinka/web preview --port 4721 --strictPort --open",
     "build": "pnpm --filter @jinka/web build",
     "test": "vitest run",
     "e2e": "pnpm --filter @jinka/web e2e",

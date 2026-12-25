@@ -75,8 +75,14 @@ export class MachineSession {
     this.halt();
   }
 
-  setOrigin() {
-    this.set({ origin: this.state.head });
+  setOrigin(to: Point = this.state.head) {
+    this.set({ origin: to });
+  }
+
+  /** Starts the next cut further along the material. Nothing moves until then. */
+  advanceOrigin(mm: number) {
+    const [across, along] = this.state.origin;
+    this.set({ origin: [across, along + mm] });
   }
 
   /** Call after the Origin button on the machine was pressed. */

@@ -6,6 +6,7 @@ Web app modern untuk mesin cutting sticker Jinka Pro 721: desain, trace gambar, 
 - @docs/HARDWARE.md: fakta mesin, mana yang sudah terbukti dan mana yang belum
 - docs/ARCHITECTURE.md: usulan stack dan batas modul
 - docs/ROADMAP.md: urutan fase dan kriteria selesai
+- README.md dan docs/USER_GUIDE.md: dokumentasi untuk umum, dalam bahasa Inggris. Perbarui kalau label atau alur di app berubah
 - `reference/potong-jinka-v1.html`: versi yang SUDAH JALAN di mesin asli. Ini acuan perilaku. Jangan diubah.
 
 ## Aturan
@@ -21,6 +22,7 @@ Web app modern untuk mesin cutting sticker Jinka Pro 721: desain, trace gambar, 
 ## Perintah
 Butuh Node 22+ dan pnpm. Jalankan dari akar repo.
 - `pnpm dev`: buka app di http://localhost:5173 (WebUSB butuh Chrome/Edge)
+- `pnpm app`: build, lalu buka di http://localhost:4721 untuk dipasang sebagai aplikasi. Setelah terpasang, tidak butuh server
 - `pnpm test`: unit test `core` dan `transport`, termasuk golden file dan perbandingan langsung dengan fungsi v1
 - `pnpm e2e`: build, lalu tes browser dengan `reference/webusb-mock.js`. Tidak pernah menyentuh mesin asli
 - `pnpm lint`, `pnpm format`: Biome

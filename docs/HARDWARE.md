@@ -10,7 +10,14 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Geser pisau dari web berhasil dan arahnya sesuai tampak depan mesin:
   - Panah kiri menambah HPGL **Y** (kepala bergerak melintang, nol di kanan).
   - Panah atas menambah HPGL **X** (arah gulungan bahan).
+- **39,474 unit/mm.** Tes kotak 15 cm dengan 40 unit/mm (bawaan v1) terukur 15,2 cm, jadi 1,3% terlalu besar. Setelah kalibrasi, kotak kedua terukur pas 15 cm menurut Noval. Mesin 721 lain dilaporkan 39,45 (1002 dpi). Bawaan app sekarang 39,474; golden file tetap memakai 40.
+- Kotak itu dipotong dengan setelan app: offset pisau 0,25 mm, overcut 1 mm, kecepatan 100 mm/s, tekanan 80 gram.
 - Kertas A4 polos tanpa alas nyangkut saat dipotong dengan pisau. Itu wajar: pakai stiker beralas, cutting mat, atau pulpen untuk tes.
+
+### Potong mengikuti tanda (25 Des 2026)
+- Lembar digambar mesin dengan pulpen ("Gambar dengan pulpen"), dilepas, dipasang lagi, ketiga tandanya dicatat, lalu dipotong dengan pisau. Menurut Noval, hasilnya sesuai dengan perhitungan (target di bawah 1 mm). Angka selisih dan kemiringan lembarnya tidak dicatat.
+- Pulpen bisa dipasang di tempat pisau dan menggambar dari app.
+- Lembar yang tidak dipindah: digambar pulpen, pulpen diganti pisau, lalu dipotong setelah letaknya dicatat ulang ("Lembar tidak dipindah"). Menurut Noval hasilnya presisi (dicatat 26 Des 2026). Angka selisihnya tidak dicatat.
 
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
 - Penggaris depan 0 sampai 72 cm, angka 0 di kanan.
@@ -18,16 +25,20 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Angka penggaris = 9,5 cm + posisi melintang dari titik nol paling kanan. Kalau Origin digeser ke kiri, lebar yang tersisa = 69 cm - angka penggaris di posisi Origin.
 - Ada roller penarik bahan dan 3 roda penjepit.
 - Roller penarik terbagi dua dengan pemisah di sekitar angka 37 cm (sekitar 27,5 cm dari titik nol). Roda penjepit di atas celah itu tidak menekan bahan ke roller, jadi letakkan di luar celah.
+- Celah roller lebarnya 1 cm, dan satu klip (roda penjepit) lebarnya 3 cm. Jadi tengah klip harus minimal 2 cm dari tengah celah.
+- Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
-- Ukuran F tepat 20 x 30 mm? Belum ada angka pengukuran. v1 memakai 40 unit/mm. Mesin 721 lain dilaporkan memakai 1002 dpi (sekitar 39,45 unit/mm).
+- Apakah angka kecepatan 100 mm/s dan tekanan 80 gram dari app benar dipakai mesin, atau mesin tetap mengikuti panelnya. Hasil potong yang baik saja tidak membuktikannya. Angka di panel fisik belum dicatat.
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
 - Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
+- Cetak lalu potong dengan printer asli: skala dan ketelitian printernya, dan selisih akhir garis potong terhadap cetakan. Targetnya di bawah 1 mm. Mencatat tanda dan memotongnya sudah terbukti dengan pulpen.
 - Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
-- Sisa di ujung lembaran yang tidak bisa dipotong karena bahan lepas dari penjepit. Perlu jarak dari pisau ke roller.
-- Posisi dan lebar pasti celah roller di sekitar 37 cm.
+- Jarak pisau ke roller secara tepat (baru perkiraan 2 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
+- Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
+- Ujung kiri dan kanan roller. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.
