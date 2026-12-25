@@ -4,6 +4,7 @@ import {
   buildJob,
   type Command,
   copyPlaces,
+  dist,
   EncodeError,
   type EncodeOptions,
   encode,
@@ -11,12 +12,16 @@ import {
   extent,
   footprint,
   MAX_FEED_MM,
+  MAX_TOOL_MM,
+  type Matrix,
   overlaps,
   type Path,
   type Point,
+  placeOn,
   placePaths,
   RegisterError,
   register,
+  sameSheet,
   testBox,
   testShape,
   toolpath,
@@ -260,14 +265,21 @@ export function App() {
   const marks = useMemo(() => (hasPrintedMarks(settings) ? marksOn(settings) : []), [settings]);
   /** Where the blade was above the marks of the sheet that is in the machine now. */
   const [found, setFound] = useState<Point[]>([]);
+  /** How that sheet lies, once it is known. */
+  const [matrix, setMatrix] = useState<Matrix>();
+  /** How it lay before another tool was put in. Still true if nobody moved it. */
+  const [lastMatrix, setLastMatrix] = useState<Matrix>();
+  const forgetMarks = () => {
+    setFound([]);
+    setMatrix(undefined);
+  };
+  const forgetSheet = () => {
+    forgetMarks();
+    setLastMatrix(undefined);
+  };
   // Any of these means another sheet, or that the position of the head is counted anew.
   // biome-ignore lint/correctness/useExhaustiveDependencies: they are the reason to start again.
-  useEffect(() => setFound([]), [machine.connected, isPrinted, materialWidth, materialLength]);
-  const placed = useMemo(
-    () => (found.length === 3 && marks.length === 3 ? register(marks, found) : null),
-    [found, marks],
-  );
-  const matrix = placed?.matrix;
+  useEffect(forgetSheet, [machine.connected, isPrinted, materialWidth, materialLength]);
   const job = useMemo(() => {
     const cut = objects.filter((o) => o.paths.length);
     return cut.some((o) => !o.printOnly && !o.hidden)
@@ -319,8 +331,10 @@ export function App() {
           ? 'Hubungkan mesin dulu.'
           : machine.busy || machine.moving
             ? 'Tunggu mesin selesai.'
-            : hasMarks && !placed
-              ? 'Catat ketiga tanda dengan pulpen dulu.'
+            : hasMarks && !matrix
+              ? lastMatrix
+                ? 'Catat tanda 1 dengan pulpen dulu.'
+                : 'Catat ketiga tanda dengan pulpen dulu.'
               : undefined;
 
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
@@ -356,7 +370,7 @@ export function App() {
   };
   const heldLength = heldLengthOf(settings);
   const ready = job && !job.problem;
-  const canCut = ready && machine.connected && !machine.moving && (!isPrinted || placed);
+  const canCut = ready && machine.connected && !machine.moving && (!isPrinted || matrix);
   const pacing = toPacing(settings);
   const unit = settings.displayUnit;
   const reach = reachOf(settings);
@@ -475,6 +489,11 @@ export function App() {
     else say('Tidak muat di bahan ini. Kecilkan objek atau jarak dari tepi bahan.', true);
   }
 
+  function placeSheet(found: Matrix) {
+    setMatrix(found);
+    // Only where the head waits, and where the sheet is drawn. The cut follows the marks.
+    session.setOrigin([Math.max(0, found[4]), Math.max(0, found[5])]);
+  }
   function recordMark() {
     const next = [...found, machine.head];
     if (next.length < 3) {
@@ -484,22 +503,50 @@ export function App() {
     try {
       const { matrix, scale, degrees } = register(marks, next);
       setFound(next);
-      // Only where the head waits, and where the sheet is drawn. The cut follows the marks.
-      session.setOrigin([Math.max(0, matrix[4]), Math.max(0, matrix[5])]);
+      placeSheet(matrix);
+      // Three marks that are all off by as much fit together perfectly, so this is the only sign of it.
+      const moved = lastMatrix ? dist(placeOn(lastMatrix, marks[0]!), next[0]!) : 0;
       say(
-        `Letak cetakan ditemukan: ukuran ${format(scale * 100)}%, miring ${format(Math.abs(degrees))}°. Cek dulu dengan Keliling desain.`,
+        `Letak cetakan ditemukan: ukuran ${format(scale * 100)}%, miring ${format(Math.abs(degrees))}°. ${
+          moved > MAX_TOOL_MM
+            ? `Lembarnya bergeser ${formatLength(moved, unit)} ${unit} dari tempatnya tadi. Kalau lembar itu tidak dipindah, tandanya salah catat: klik Catat ulang.`
+            : 'Cek dulu dengan Keliling desain.'
+        }`,
       );
     } catch (e) {
       if (!(e instanceof RegisterError)) throw e;
-      setFound([]);
+      forgetMarks();
       say(`${REGISTER_PROBLEMS[e.code]} Catat lagi dari tanda pertama.`, true);
     }
   }
-  /** Close to the next mark, as if the sheet lies straight. The rest is up to the user. */
+  /** The one mark that was recorded is enough, because the sheet is still where it was. */
+  function keepSheet() {
+    if (!lastMatrix || !found[0]) return;
+    try {
+      const { matrix, moved } = sameSheet(lastMatrix, marks[0]!, found[0]);
+      placeSheet(matrix);
+      say(
+        `Letak lembar diketahui. Ujung alat ini berbeda ${formatLength(moved, unit)} ${unit} dari yang tadi, dan itu sudah diperhitungkan. Cek dulu dengan Keliling desain.`,
+      );
+    } catch (e) {
+      if (!(e instanceof RegisterError)) throw e;
+      forgetMarks();
+      say(
+        `Tanda 1 tercatat ${formatLength(e.mm ?? 0, unit)} ${unit} dari tempatnya. Klik Geser ke tanda 1, tepatkan ujungnya di tanda +, lalu catat lagi.`,
+        true,
+      );
+    }
+  }
+  /** Close to the next mark, as if the sheet lies as straight or tilted as before. The rest is up to the user. */
   function goToMark() {
-    const [from, first, to] = [found[0], marks[0], marks[found.length]];
-    if (from && first && to)
-      session.jog([from[0] + to[0] - first[0], from[1] + to[1] - first[1]], toMachine(settings));
+    const [first, next] = [marks[0], marks[found.length]];
+    if (!first || !next) return;
+    const before: Matrix = lastMatrix ?? [1, 0, 0, 1, 0, 0];
+    const [x, y] = placeOn(before, next);
+    // From the first mark on, that one tells where the sheet is.
+    const from = placeOn(before, first);
+    const [atX, atY] = found[0] ?? from;
+    session.jog([x + atX - from[0], y + atY - from[1]], toMachine(settings));
   }
 
   async function connect() {
@@ -571,7 +618,8 @@ export function App() {
     design.select([]);
     changeSettings({ hasMarks: true });
     setCut(null);
-    setFound([]);
+    forgetMarks();
+    setLastMatrix(matrix);
     // Nothing that is still to come is on it. The copies are objects of their own now.
     setPrintedFrom({ sheet: String([mirror, materialWidth, materialLength, margin, [[0, 0]]]), objects: [] });
     say('Yang sudah dipotong disembunyikan. Tambahkan objek baru di tempat yang kosong.');
@@ -616,11 +664,12 @@ export function App() {
       const options = toJobOptions(settings, { mirror, copies }, machine.origin, matrix);
       const commands = encodeDrawing(hasMarks ? [] : marks, onSheet, job.paths, options);
       // The sheet may be taken out, and the blade never sits exactly where the pen was.
-      setFound([]);
+      forgetMarks();
+      setLastMatrix(matrix ?? [1, 0, 0, 1, ...machine.origin]);
       setPrintedFrom({ sheet, objects: active });
       send(
         commands,
-        'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu catat ketiga tanda.',
+        'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu klik Geser ke tanda 1.',
       );
     } catch (e) {
       if (e instanceof EncodeError) say(explainProblem(e, unit, limits), true);
@@ -818,7 +867,7 @@ export function App() {
             onResync={() => {
               session.resync();
               setCut(null);
-              setFound([]);
+              forgetSheet();
               say('Posisi di app disamakan dengan Origin mesin.');
             }}
             onTest={() => sendTest([testShape()])}
@@ -912,7 +961,7 @@ export function App() {
                   if (marks.length) setPrintedFrom({ sheet, objects: active });
                   if (isPrinted) {
                     // It is in the printer now, not in the machine.
-                    setFound([]);
+                    forgetSheet();
                   }
                   setIsPrinting(true);
                 }}
@@ -1010,8 +1059,13 @@ export function App() {
           )}
           {isPrinted && machine.connected && !machine.busy && (
             <div className="note marks">
-              {placed ? (
+              {matrix ? (
                 <p>Letak cetakan sudah diketahui.</p>
+              ) : lastMatrix && found.length === 1 ? (
+                <p>
+                  Tanda 1 dicatat. Kalau lembarnya tidak dipindah, itu sudah cukup. Kalau sempat dilepas,
+                  lanjut ke tanda silang <strong>{MARK_PLACES[1]}</strong>.
+                </p>
               ) : (
                 <p>
                   Tanda {found.length + 1} dari 3: geser pisau tepat di atas tanda silang{' '}
@@ -1019,19 +1073,29 @@ export function App() {
                 </p>
               )}
               <div className="pair">
-                {!placed && (
-                  <button type="button" disabled={machine.moving} onClick={recordMark}>
-                    Catat tanda {found.length + 1}
+                {!matrix && lastMatrix && found.length === 1 && (
+                  <button type="button" className="strong" disabled={machine.moving} onClick={keepSheet}>
+                    Lembar tidak dipindah
                   </button>
                 )}
-                {!placed && found.length > 0 && (
+                {!matrix && (found.length > 0 || lastMatrix) && (
                   <button type="button" disabled={machine.moving} onClick={goToMark}>
                     Geser ke tanda {found.length + 1}
                   </button>
                 )}
-                {found.length > 0 && (
-                  <button type="button" onClick={() => setFound([])}>
-                    {placed ? 'Lembar baru' : 'Ulangi'}
+                {!matrix && (
+                  <button type="button" disabled={machine.moving} onClick={recordMark}>
+                    Catat tanda {found.length + 1}
+                  </button>
+                )}
+                {found.length > 0 && (!matrix || lastMatrix) && (
+                  <button type="button" onClick={forgetMarks}>
+                    Catat ulang
+                  </button>
+                )}
+                {(matrix || (lastMatrix && !found.length)) && (
+                  <button type="button" onClick={forgetSheet}>
+                    {matrix ? 'Lembar baru' : 'Lembar dilepas'}
                   </button>
                 )}
               </div>

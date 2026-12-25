@@ -13,6 +13,7 @@ import {
   type Point,
   RegisterError,
   register,
+  sameSheet,
   toPlt,
 } from '../src';
 
@@ -176,5 +177,27 @@ test('places of the copies, for printing the images as often as they are cut', (
   rest.forEach((box, i) => {
     expect(box.x - first!.x).toBeCloseTo(places[i + 1]![0], 9);
     expect(box.y - first!.y).toBeCloseTo(places[i + 1]![1], 9);
+  });
+});
+
+describe('a sheet that was not moved since its place was known', () => {
+  const before = lying(3);
+  test('needs one mark, which tells how far another tool is off', () => {
+    const [x, y] = through(before, marks[0]!);
+    const found = sameSheet(before, marks[0]!, [x + 0.6, y - 0.8]);
+    expect(found.moved).toBeCloseTo(1);
+    for (const p of [
+      [0, 0],
+      [200, 270],
+    ] as Point[]) {
+      const [ax, ay] = through(before, p);
+      const [bx, by] = through(found.matrix, p);
+      expect([bx - ax, by - ay].map((n) => n.toFixed(6))).toEqual(['0.600000', '-0.800000']);
+    }
+  });
+  test('is refused when the mark lies further away than two tools can differ', () => {
+    const [x, y] = through(before, marks[0]!);
+    expect(() => sameSheet(before, marks[0]!, [x - 8, y - 8])).toThrow(RegisterError);
+    expect(() => sameSheet(before, marks[0]!, [Number.NaN, y])).toThrow(RegisterError);
   });
 });

@@ -1,4 +1,4 @@
-import { dist, type Matrix, type Point } from './geometry';
+import { applyMatrix, dist, type Matrix, type Point } from './geometry';
 
 /** From the edge of a sheet to the middle of a printed mark. Printers leave about 5 mm blank. */
 const MARK_MM = 8;
@@ -16,10 +16,17 @@ export const marksFor = (width: number, length: number): Point[] => [
   [MARK_MM, length - MARK_MM],
 ];
 
-/** `order`: marks were swapped. `skewed`: the corner between the marks is not square, so one was read wrong. */
-export type RegisterProblem = 'order' | 'scale' | 'turned' | 'skewed';
+/**
+ * `order`: marks were swapped. `skewed`: the corner between the marks is not square, so one was read wrong. `moved`: a
+ * sheet that should lie where it was does not.
+ */
+export type RegisterProblem = 'order' | 'scale' | 'turned' | 'skewed' | 'moved';
 export class RegisterError extends Error {
-  constructor(readonly code: RegisterProblem) {
+  constructor(
+    readonly code: RegisterProblem,
+    /** How far it lies from where it should. */
+    readonly mm?: number,
+  ) {
     super(code);
   }
 }
@@ -64,4 +71,23 @@ export function register(printed: Point[], measured: Point[]): Registration {
     scale: Math.sqrt(a * d - b * c),
     degrees: (turns[0] + turns[1]) / 2,
   };
+}
+
+/** A pen and a blade in the same holder are not further apart than this. */
+export const MAX_TOOL_MM = 5;
+
+/** Where a point of the sheet is in the machine. */
+export const placeOn = (sheet: Matrix, point: Point): Point =>
+  applyMatrix([{ closed: false, pts: [point] }], sheet)[0]!.pts[0]!;
+
+/**
+ * For a sheet that was not moved since its place was known, but now has another tool above it. One mark is enough: it
+ * tells how far the tools are apart, and the sheet has not turned.
+ */
+export function sameSheet(before: Matrix, mark: Point, measured: Point): { matrix: Matrix; moved: number } {
+  const [x, y] = placeOn(before, mark);
+  const moved = dist([x, y], measured);
+  if (!(moved <= MAX_TOOL_MM)) throw new RegisterError('moved', moved);
+  const [a, b, c, d, e, f] = before;
+  return { matrix: [a, b, c, d, e + measured[0] - x, f + measured[1] - y], moved };
 }

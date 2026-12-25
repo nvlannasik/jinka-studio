@@ -12,6 +12,7 @@ export const REGISTER_PROBLEMS: Record<RegisterProblem, string> = {
   scale:
     'Jarak antar-tanda berbeda lebih dari 10% dari desain. Pastikan ukuran bahan benar dan lembar dicetak dengan skala 100%.',
   turned: 'Lembar miring lebih dari 10°. Pasang lebih lurus.',
+  moved: 'Tandanya tercatat terlalu jauh dari tempatnya.',
   skewed: 'Letak ketiga tanda tidak saling cocok, jadi ada yang salah catat.',
 };
 

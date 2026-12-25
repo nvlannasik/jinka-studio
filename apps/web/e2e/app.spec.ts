@@ -1651,7 +1651,7 @@ test('a pen draws the sheet in place of a printer, with dashes where it will be 
   await connect(page);
   await tab(page, 'Bahan');
   await draw.click();
-  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  await expect(page.getByRole('status')).toContainText('Tunggu pulpen selesai');
   const lines = linesIn(await received(page));
   expect(lines.slice(0, 6)).toEqual([
     [
@@ -1731,6 +1731,68 @@ async function recordMarks(page: Page) {
   await expect(page.getByRole('status')).toContainText('ukuran 100%, miring 0°');
 }
 
+test('a sheet that stayed in the machine needs only one mark', async ({ page }) => {
+  await openPrintable(page);
+  await tab(page, 'Objek');
+  await page.getByLabel('Dari tepi kanan').fill('5');
+  await page.getByLabel('Dari tepi depan').fill('10');
+  await tab(page, 'Mesin');
+  await page.getByLabel('Overcut').fill('0');
+  await page.getByLabel('Offset pisau').fill('0');
+  await disablePacing(page);
+  await connect(page);
+  /** The corner of the L nearest to the machine origin. */
+  const corner = (plt: string) => {
+    const all = [...plt.matchAll(/PD(\d+),(\d+)/g)].map((m) => [+m[2]! / 40, +m[1]! / 40] as const);
+    const inside = all.filter(([, y]) => y > 80 && y < 200);
+    return [Math.min(...inside.map(([x]) => x)), Math.min(...inside.map(([, y]) => y))] as const;
+  };
+  await tab(page, 'Bahan');
+  await button(page, 'Gambar dengan pulpen').click();
+  await expect(page.getByRole('status')).toContainText('Tunggu pulpen selesai');
+  const drawn = corner(await received(page));
+  const cut = button(page, 'Potong sekarang');
+  const same = button(page, 'Lembar tidak dipindah');
+  const status = page.getByRole('status');
+
+  // The blade still waits at the corner of the sheet, not above the mark.
+  await expect(same).toHaveCount(0);
+  await button(page, 'Catat tanda 1').click();
+  await same.click();
+  await expect(status).toContainText('1,13 cm dari tempatnya');
+  await expect(cut).toBeDisabled();
+
+  // All three marks shifted alike look perfect, so that is said too.
+  await button(page, 'Catat tanda 1').click();
+  for (const n of [2, 3]) {
+    await button(page, `Geser ke tanda ${n}`).click();
+    await button(page, `Catat tanda ${n}`).click();
+  }
+  await expect(status).toContainText('bergeser 1,13 cm');
+  await button(page, 'Catat ulang').click();
+
+  await button(page, 'Geser ke tanda 1').click();
+  await expect(page.getByText('0,8 × 0,8 cm')).toBeVisible();
+  // The blade is 1 mm off from where the pen was.
+  await page.getByLabel('Langkah geser').selectOption('0,1 cm');
+  await button(page, 'Geser ke kiri').click();
+  await button(page, 'Catat tanda 1').click();
+  await same.click();
+  await expect(status).toContainText('Letak lembar diketahui');
+  const before = (await received(page)).length;
+  await cut.click();
+  await expect(status).toContainText('Semua data terkirim');
+  const [x, y] = corner((await received(page)).slice(before));
+  expect(x - drawn[0]).toBeCloseTo(1, 1);
+  expect(y - drawn[1]).toBeCloseTo(0, 1);
+
+  // Still there for the next object, but not once the sheet is taken out.
+  await button(page, 'Pakai sisa lembar ini').click();
+  await expect(button(page, 'Geser ke tanda 1')).toBeVisible();
+  await button(page, 'Lembar dilepas').click();
+  await expect(button(page, 'Geser ke tanda 1')).toHaveCount(0);
+});
+
 test('the rest of a sheet is used again: only what is new is drawn and cut', async ({ page }) => {
   await page.evaluate(() => {
     window.print = () => document.body.setAttribute('data-printed', '');
@@ -1740,7 +1802,7 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await connect(page);
   await tab(page, 'Bahan');
   await button(page, 'Gambar dengan pulpen').click();
-  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  await expect(page.getByRole('status')).toContainText('Tunggu pulpen selesai');
   await recordMarks(page);
   await button(page, 'Potong sekarang').click();
   await expect(page.getByRole('status')).toContainText('Semua data terkirim');
@@ -1755,7 +1817,7 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await expect(outdated).toBeHidden();
   await button(page, 'Pakai sisa lembar ini').click();
   // Says what to do next, and no longer what was done already.
-  await expect(missing).toContainText('Catat ketiga tanda dengan pulpen dulu');
+  await expect(missing).toContainText('Catat tanda 1 dengan pulpen dulu');
   await expect(missing).not.toContainText('ikon mata');
   await expect(button(page, 'Tampilkan L.png')).toBeVisible();
   await expect(button(page, 'Sembunyikan Kotak')).toBeVisible();
@@ -1766,7 +1828,7 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await expect(page.getByLabel('Lembar ini sudah punya tanda')).toBeChecked();
   const draw = button(page, 'Gambar dengan pulpen');
   await expect(draw).toBeDisabled();
-  await expect(page.getByText('Catat ketiga tanda dengan pulpen dulu').first()).toBeVisible();
+  await expect(page.getByText('Catat tanda 1 dengan pulpen dulu').first()).toBeVisible();
   await recordMarks(page);
   /** The place of the box that is new, 80 x 50 mm, on a sheet that lies at 12 and 2 mm. */
   const isOnlyNew = (plt: string) => {
@@ -1808,7 +1870,7 @@ test('hiding what was drawn before also remembers that its sheet has marks', asy
   await connect(page);
   await tab(page, 'Bahan');
   await button(page, 'Gambar dengan pulpen').click();
-  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  await expect(page.getByRole('status')).toContainText('Tunggu pulpen selesai');
   await expect(page.getByLabel('Lembar ini sudah punya tanda')).not.toBeChecked();
   await button(page, 'Sembunyikan L.png').click();
   await tab(page, 'Bahan');

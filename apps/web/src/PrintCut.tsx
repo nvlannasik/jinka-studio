@@ -51,7 +51,7 @@ export function PrintCut({
           <p>
             Tanpa printer, pulpen di tempat pisau bisa menggambar lembarnya: tanda silang, garis desain, dan
             garis putus-putus di tempat yang akan dipotong. Setelah itu lepas lembarnya, ganti pulpen dengan
-            pisau, pasang lagi, lalu catat ketiga tanda.
+            pisau, pasang lagi, lalu catat ketiga tanda. Kalau lembarnya tidak dilepas, satu tanda cukup.
           </p>
           <p>
             Lembar yang sudah pernah dipotong bisa dipakai lagi: sembunyikan objek lama dengan ikon mata,
