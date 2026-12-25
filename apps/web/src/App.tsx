@@ -283,12 +283,14 @@ export function App() {
   /** What the last print was made of. Anything that is cut but not in there has no print below it. */
   const [printedFrom, setPrintedFrom] = useState<{ sheet: string; objects: DesignObject[] } | null>(null);
   const sheet = String([mirror, materialWidth, materialLength, margin, places]);
+  const lacking =
+    isPrinted && printedFrom
+      ? active.filter((o) => !printedFrom.objects.some((before) => looksSame(before, o)))
+      : [];
   const isOutdated =
-    isPrinted &&
-    printedFrom &&
     active.length > 0 &&
-    (printedFrom.sheet !== sheet ||
-      active.some((o) => !printedFrom.objects.some((before) => looksSame(before, o))));
+    ((isPrinted && printedFrom && printedFrom.sheet !== sheet) ||
+      lacking.some((o) => printedFrom?.objects.some(({ id }) => id === o.id)));
   const printed = active.filter(isPrintable);
   const isOnSheet = printed.every((o) => {
     const { x, y, w, h } = printBoxOf(o, mirror, margin);
@@ -569,7 +571,8 @@ export function App() {
     changeSettings({ hasMarks: true });
     setCut(null);
     setFound([]);
-    setPrintedFrom(null);
+    // Nothing that is still to come is on it. The copies are objects of their own now.
+    setPrintedFrom({ sheet: String([mirror, materialWidth, materialLength, margin, [[0, 0]]]), objects: [] });
     say('Yang sudah dipotong disembunyikan. Tambahkan objek baru di tempat yang kosong.');
   }
   function continueAfterCut() {
@@ -723,13 +726,15 @@ export function App() {
           design.addShape(kind, radius, settings.gap, room);
         }}
         onDuplicate={duplicate}
-        onHide={(id) =>
+        onHide={(id) => {
           design.hide(
             [id],
             places,
             active.map((o) => o.id),
-          )
-        }
+          );
+          // It leaves room on a sheet that was printed or drawn already.
+          if (isPrinted && printedFrom) changeSettings({ hasMarks: true });
+        }}
         onSelect={(ids) => {
           design.select(ids);
           setTab('object');
@@ -986,11 +991,20 @@ export function App() {
               disembunyikan. Geser kalau tempat itu sudah dipotong.
             </p>
           )}
-          {isOutdated && (
+          {isOutdated ? (
             <p className="problem">
-              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya. Kalau lembarnya
-              dipakai lagi, sembunyikan dulu objek yang sudah dipotong dengan ikon mata.
+              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.
             </p>
+          ) : (
+            lacking.length > 0 && (
+              <p className="note">
+                {lacking.length > 1 ? `${lacking.length} objek` : nameOf(lacking[0]!)} belum ada di lembar
+                ini. Cetak atau gambar dulu di tab Bahan, baru dipotong.
+                {active.length > lacking.length &&
+                  ' Kalau yang lama sudah dipotong, sembunyikan dengan ikon mata.'}
+                {penProblem && ` Sebelum bisa digambar dengan pulpen: ${penProblem}`}
+              </p>
+            )
           )}
           {isPrinted && machine.connected && !machine.busy && (
             <div className="note marks">

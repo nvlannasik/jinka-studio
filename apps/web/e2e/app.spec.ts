@@ -1750,8 +1750,13 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await page.getByLabel('Dari tepi kanan').fill('5');
   await page.getByLabel('Dari tepi depan').fill('15');
   const outdated = page.getByText('berubah sejak terakhir dicetak');
-  await expect(outdated).toContainText('ikon mata');
+  const missing = page.getByText('Kotak belum ada di lembar ini');
+  await expect(missing).toContainText('ikon mata');
+  await expect(outdated).toBeHidden();
   await button(page, 'Pakai sisa lembar ini').click();
+  // Says what to do next, and no longer what was done already.
+  await expect(missing).toContainText('Catat ketiga tanda dengan pulpen dulu');
+  await expect(missing).not.toContainText('ikon mata');
   await expect(button(page, 'Tampilkan L.png')).toBeVisible();
   await expect(button(page, 'Sembunyikan Kotak')).toBeVisible();
   await expect(outdated).toBeHidden();
@@ -1761,7 +1766,7 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await expect(page.getByLabel('Lembar ini sudah punya tanda')).toBeChecked();
   const draw = button(page, 'Gambar dengan pulpen');
   await expect(draw).toBeDisabled();
-  await expect(page.getByText('Catat ketiga tanda dengan pulpen dulu')).toBeVisible();
+  await expect(page.getByText('Catat ketiga tanda dengan pulpen dulu').first()).toBeVisible();
   await recordMarks(page);
   /** The place of the box that is new, 80 x 50 mm, on a sheet that lies at 12 and 2 mm. */
   const isOnlyNew = (plt: string) => {
@@ -1778,6 +1783,7 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   isOnlyNew((await received(page)).slice(before));
 
   await expect(outdated).toBeHidden();
+  await expect(missing).toBeHidden();
   await expect(button(page, 'Potong sekarang')).toBeDisabled();
   await recordMarks(page);
   before = (await received(page)).length;
@@ -1794,6 +1800,19 @@ test('the rest of a sheet is used again: only what is new is drawn and cut', asy
   await expect(page.locator('.print-sheet .mark')).toHaveCount(0);
   await expect(page.locator('.print-sheet image')).toHaveCount(0);
   await expect(page.locator('.print-sheet path[fill="#ff0000"]')).not.toHaveCount(0);
+});
+
+test('hiding what was drawn before also remembers that its sheet has marks', async ({ page }) => {
+  await openPrintable(page);
+  await disablePacing(page);
+  await connect(page);
+  await tab(page, 'Bahan');
+  await button(page, 'Gambar dengan pulpen').click();
+  await expect(page.getByRole('status')).toContainText('catat ketiga tanda');
+  await expect(page.getByLabel('Lembar ini sudah punya tanda')).not.toBeChecked();
+  await button(page, 'Sembunyikan L.png').click();
+  await tab(page, 'Bahan');
+  await expect(page.getByLabel('Lembar ini sudah punya tanda')).toBeChecked();
 });
 
 test('a hidden object stays in sight, but cannot be moved, cut or arranged', async ({ page }) => {
