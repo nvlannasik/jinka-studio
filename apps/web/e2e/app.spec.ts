@@ -964,7 +964,7 @@ test('a sheet size is chosen by name, with advice for the clamps', async ({ page
   await tab(page, 'Bahan');
   const size = page.getByLabel('Ukuran bahan');
   await expect(size).toHaveValue('Gulungan selebar mesin');
-  await expect(page.getByText('Taruh klip di angka 11,5 cm, 39,5 cm, dan 67 cm')).toBeVisible();
+  await expect(page.getByText('Taruh klip di angka 11,5 cm, 40 cm, dan 67 cm')).toBeVisible();
   await size.selectOption('A4 tegak');
   await expect(page.getByLabel('Lebar bahan')).toHaveValue('21');
   await expect(page.getByLabel('Panjang bahan')).toHaveValue('29.7');
@@ -982,10 +982,10 @@ test('a sheet size is chosen by name, with advice for the clamps', async ({ page
   await tab(page, 'Bahan');
   await page.getByLabel('Lebar bahan').fill('20');
   await expect(size).toHaveValue('Ukuran sendiri');
-  // Around the gap between the rollers the clamps move aside.
+  // Around the gap between the rollers, and their smooth ends, the clamps move aside.
   await size.selectOption('A4 tegak');
   await page.getByLabel('Origin di penggaris mesin').fill('26.5');
-  await expect(page.getByText('Taruh klip di angka 28,5 cm, 35 cm, dan 45,5 cm')).toBeVisible();
+  await expect(page.getByText('Taruh klip di angka 28,5 cm, 34 cm, dan 45,5 cm')).toBeVisible();
   await size.selectOption('Gulungan selebar mesin');
   await expect(page.getByLabel('Panjang bahan')).toHaveCount(0);
 });

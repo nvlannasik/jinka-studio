@@ -34,7 +34,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Angka penggaris = 9,5 cm + posisi melintang dari titik nol paling kanan. Kalau Origin digeser ke kiri, lebar yang tersisa = 69 cm - angka penggaris di posisi Origin.
 - Ada roller penarik bahan dan 3 roda penjepit.
 - Roller penarik terbagi dua dengan pemisah di sekitar angka 37 cm (sekitar 27,5 cm dari titik nol). Roda penjepit di atas celah itu tidak menekan bahan ke roller, jadi letakkan di luar celah.
-- Celah roller lebarnya 1 cm, dan satu klip (roda penjepit) lebarnya 3 cm. Jadi tengah klip harus minimal 2 cm dari tengah celah.
+- Celah roller lebarnya 1 cm, dan satu klip (roda penjepit) lebarnya 3 cm. Di kiri dan kanan celah, ujung roller masing-masing 1 cm halus tanpa tekstur (foto dan ukuran Noval, 27 Des 2026). Jadi 3 cm di sana dihindari, dan tengah klip minimal 3 cm dari tengah celah. Apakah bagian halus itu benar kurang mencengkeram belum dites; ini pilihan yang aman.
 - Roller ada di belakang pisau (sisi jauh dari pemakai), jaraknya sekitar 2 cm menurut Noval. Akibatnya, sekitar 2 cm terakhir lembaran sudah lepas dari roller saat dipotong. App menandai bagian itu dan memberi peringatan, tidak memblokir.
 
 ## Belum terbukti (tanyakan atau tes)
@@ -46,9 +46,9 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
 - Cetak lalu potong dengan printer asli: skala dan ketelitian printernya, dan selisih akhir garis potong terhadap cetakan. Targetnya di bawah 1 mm. Mencatat tanda dan memotongnya sudah terbukti dengan pulpen.
 - Apakah tombol Origin menggeser batas gerak mesin sendiri. Anggap tidak: batas ujung 69 cm harus dijaga app.
-- Jarak pisau ke roller secara tepat (baru perkiraan 2 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
+- Jarak pisau ke roller secara tepat (Noval memperkirakan 2 cm; dari foto tanggal 27 Des 2026 tampaknya sekitar 1,3 cm), dan apakah bahan benar bergeser di 2 cm terakhir lembaran.
 - Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
-- Ujung kiri dan kanan roller. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
+- Ujung kiri dan kanan roller. Dari foto, tekstur di kanan masih ada sampai sekitar 10,5 cm. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.

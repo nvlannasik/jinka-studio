@@ -29,7 +29,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aim, type Point3, place, type View } from './camera';
-import { CLAMP_WIDTH_MM, ROLLER_BEHIND_MM, ROLLER_GAP, RULER_END_MM } from './settings';
+import { CLAMP_WIDTH_MM, ROLLER_BEHIND_MM, ROLLER_GAP, ROLLER_SMOOTH_MM, RULER_END_MM } from './settings';
 
 /** Everything in mm: `u` on the ruler of the machine, `y` back from the blade, `z` up from the material. */
 export interface MachineLayout {
@@ -208,6 +208,12 @@ function build(p: MachineLayout, { color, font }: Look): Group {
     [rollerEnds[1], RULER_MAX - 8],
   ] as Point[])
     rod(span, ROLLER_BEHIND_MM, -10.4, 10, metal('#c3c8ce', 0.42));
+  // Their smooth ends beside the gap.
+  for (const span of [
+    [rollerEnds[0] - ROLLER_SMOOTH_MM, rollerEnds[0]],
+    [rollerEnds[1], rollerEnds[1] + ROLLER_SMOOTH_MM],
+  ] as Point[])
+    rod(span, ROLLER_BEHIND_MM, -10.4, 10.1, metal('#6d737b', 0.42));
 
   add(rulerGeometry(), rulerMaterial(p.originRuler, color, font), at(0, 0, 0), false);
 

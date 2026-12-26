@@ -4,7 +4,7 @@ import { type Camera, type Point3, project, unproject, type View } from './camer
 import { paint, placesOf } from './colors';
 import { t } from './i18n';
 import { BODY, createMachineScene, type MachineLayout, type MachineScene, PIVOT } from './machineScene';
-import { ROLLER_BEHIND_MM, ROLLER_GAP } from './settings';
+import { NO_GRIP, ROLLER_BEHIND_MM } from './settings';
 import { format } from './text';
 import {
   cornersAround,
@@ -212,12 +212,12 @@ function draw(
   flat(start, u1, y0, end);
   g.stroke();
 
-  // Between the rollers a clamp has nothing to press on.
+  // Between the rollers a clamp has nothing to press on, and their ends there are smooth.
   g.strokeStyle = color('--bad');
   g.setLineDash([4, 3]);
   g.lineWidth = 1.5;
-  const half = ROLLER_GAP.width / 2;
-  flat(ROLLER_GAP.at - half, ROLLER_GAP.at + half, ROLLER_BEHIND_MM - 14, ROLLER_BEHIND_MM + 14);
+  const half = NO_GRIP.width / 2;
+  flat(NO_GRIP.at - half, NO_GRIP.at + half, ROLLER_BEHIND_MM - 14, ROLLER_BEHIND_MM + 14);
   g.stroke();
   g.setLineDash([]);
 
@@ -263,5 +263,5 @@ function draw(
   }
 
   for (const u of p.clamps) label(`${format(u / 10)} cm`, [u, ROLLER_BEHIND_MM, 40], '--clamp', 14, -18);
-  label(t('Celah roller'), [ROLLER_GAP.at, ROLLER_BEHIND_MM, 0], '--bad', 12, 28);
+  label(t('Celah roller'), [NO_GRIP.at, ROLLER_BEHIND_MM, 0], '--bad', 12, 28);
 }

@@ -9,6 +9,10 @@ export const RULER_ZERO_MM = 95;
 export const RULER_END_MM = 690;
 /** Between the two rollers. The place was read on the ruler, about 37 cm. */
 export const ROLLER_GAP = { at: 370, width: 10 };
+/** On both sides of the gap the rollers have no texture for this long, so they may not grip there. */
+export const ROLLER_SMOOTH_MM = 10;
+/** Where no clamp should press. */
+export const NO_GRIP = { at: ROLLER_GAP.at, width: ROLLER_GAP.width + 2 * ROLLER_SMOOTH_MM };
 export const CLAMP_WIDTH_MM = 30;
 /** From the blade back to the rollers, about 2 cm. The end of a sheet is no longer held once it is past them. */
 export const ROLLER_BEHIND_MM = 20;
@@ -173,7 +177,7 @@ export const reachOf = (s: Settings) => RULER_END_MM - originOnRuler(s);
 /** Where the clamps should press the material, in mm on the ruler of the machine. */
 export function clampsFor(s: Settings, origin: Point) {
   const from = originOnRuler(s) + origin[0];
-  return suggestClamps(from, Math.min(from + s.materialWidth, RULER_END_MM), ROLLER_GAP, CLAMP_WIDTH_MM);
+  return suggestClamps(from, Math.min(from + s.materialWidth, RULER_END_MM), NO_GRIP, CLAMP_WIDTH_MM);
 }
 
 export const toMachine = (s: Settings): Machine => ({

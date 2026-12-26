@@ -204,8 +204,8 @@ export const en = {
     'The right edge of the material is where cutting starts. Move the blade to the right front corner of the material, then click “Start cutting from here”.',
   'Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung kanan. Isi angka penggaris di posisi pisau itu.':
     'Origin on the machine ruler stays 9.5 cm, unless Origin was pressed while the blade was not at the far right. Then fill in what the ruler says at that place.',
-  'Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di tampilan Mesin 3D.':
-    'The advice for the pinch rollers avoids 37 cm, because there is no feed roller there. The 3D machine view shows it.',
+  'Saran letak klip menghindari 3 cm di sekitar angka 37 cm. Di sana ada celah roller, dan ujung roller di kedua sisinya halus. Lihat gambarnya di tampilan Mesin 3D.':
+    'The advice for the pinch rollers keeps away from 3 cm around 37 cm. The drive roller has a gap there, and its ends on both sides of the gap are smooth. See the 3D machine view.',
   'Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu digelapkan di gambar, jadi biarkan kosong.':
     'The last 2 cm or so of a sheet have already left the rollers when they are cut. That part is shaded in the picture, so leave it empty.',
   'Jenis bahan': 'Kind of material',

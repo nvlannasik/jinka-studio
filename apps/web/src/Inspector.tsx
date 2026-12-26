@@ -299,7 +299,7 @@ export function Inspector({
                 </p>
                 <p>
                   {t(
-                    'Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di tampilan Mesin 3D.',
+                    'Saran letak klip menghindari 3 cm di sekitar angka 37 cm. Di sana ada celah roller, dan ujung roller di kedua sisinya halus. Lihat gambarnya di tampilan Mesin 3D.',
                   )}
                 </p>
                 <p>
