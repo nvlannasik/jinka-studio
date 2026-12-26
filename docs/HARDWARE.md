@@ -23,6 +23,11 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Pisau terangkat setelah batal dari app, menurut Noval.
 - Setelah Batalkan ditekan, mesin berhenti dalam sekitar 3 sampai 5 detik menurut Noval. App membatasi data yang dikirim lebih dulu ke sekitar 3 detik gerakan. Satu garis yang sangat panjang bisa membuatnya lebih lama; itu belum dites.
 
+### Di Raspberry Pi (26 Des 2026)
+- Raspberry Pi 4B dengan Ubuntu 24 mengenali mesin tanpa driver tambahan. Kernel memasang `usblp` sebagai `usblp0` (USB full speed, pembuat `XILI`).
+- Antarmuka USB-nya kelas printer (7), nomor 0, alternate 0, protokol 2 (dua arah).
+- Baru dikenali saja. Mengirim data dari Pi belum dites.
+
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
 - Penggaris depan 0 sampai 72 cm, angka 0 di kanan.
 - Pisau di titik nol (paling kanan) ada di angka 9,5 cm, dan mentok kiri di 69 cm. Jarak jangkau kepala: **59,5 cm**, bukan 63 cm seperti bawaan v1.
@@ -35,7 +40,8 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 ## Belum terbukti (tanyakan atau tes)
 - Apakah angka kecepatan 100 mm/s dan tekanan 80 gram dari app benar dipakai mesin, atau mesin tetap mengikuti panelnya. Hasil potong yang baik saja tidak membuktikannya. Angka di panel fisik belum dicatat.
 - Setelan v1 yang akhirnya dipakai saat berhasil (HPGL atau DMPL, sinyal aktivasi CDC menyala atau tidak). Diasumsikan bawaan.
-- Kelas antarmuka dan nomor endpoint USB. v1 menampilkannya di teks status saat terhubung. Minta Noval menyalinnya.
+- Nomor endpoint USB. App menampilkannya saat terhubung. Kelas antarmukanya sudah terbukti.
+- Mengirim ke mesin dari Raspberry Pi lewat `/dev/usb/lp0`, dan apakah sambungan USB-nya stabil selama satu potongan penuh.
 - `VS` (kecepatan) dan `FS` (tekanan). Pada VEVOR SK-720L, `VS` bekerja dan tekanan hanya dari panel. Satuan `VS` berbeda antarmesin.
 - Kecepatan dan tekanan di panel. Foto tanggal 24 Des 2026 menunjukkan kira-kira 57 atau 67 mm/s dan 85 g, tetapi digitnya kabur. Samakan "Kecepatan di panel" di app dengan angka aslinya.
 - Cetak lalu potong dengan printer asli: skala dan ketelitian printernya, dan selisih akhir garis potong terhadap cetakan. Targetnya di bawah 1 mm. Mencatat tanda dan memotongnya sudah terbukti dengan pulpen.
@@ -54,7 +60,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Mesin tidak melaporkan posisi atau progres. Posisi di app hanya hitungan.
 - Membatalkan pengiriman tidak menghentikan data yang sudah di buffer. App menambahkan `PU;` di belakangnya supaya pisau terangkat. Darurat: tombol Offline/Pause atau sakelar daya.
 - Setelah batal di tengah jalan: tutup koneksi, minta Reset mesin, anggap posisi tidak diketahui.
-- Di Linux, perangkat berkelas printer biasanya muncul sebagai `/dev/usb/lp*`. Belum dicoba dengan mesin ini.
+- Di Linux, driver `usblp` biasanya menyediakan mesin ini sebagai `/dev/usb/lp0`. Nomornya bisa berubah setelah kabel dicolok ulang.
 
 ## Kompensasi pisau (drag knife)
 - Offset bawaan 0,25 mm, overcut 1 mm. Untuk pulpen keduanya 0.
