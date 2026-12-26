@@ -59,6 +59,14 @@ export function footprint(o: Placed): Box {
 export const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
 
+/** Whether the edge of `box` runs over `other`, so not when that lies wholly inside or outside. */
+export const runsOver = (box: Box, other: Box) =>
+  overlaps(box, other) &&
+  (other.x < box.x - 1e-6 ||
+    other.y < box.y - 1e-6 ||
+    other.x + other.w > box.x + box.w + 1e-6 ||
+    other.y + other.h > box.y + box.h + 1e-6);
+
 export function extent(items: Placed[]): Box {
   const boxes = items.map(footprint);
   const x = Math.min(...boxes.map((b) => b.x));

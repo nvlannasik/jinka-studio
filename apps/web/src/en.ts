@@ -498,6 +498,8 @@ export const en = {
     'Without a color, so neither printed nor cut: {name}.',
   '{name} menimpa objek yang disembunyikan. Kalau tempat itu sudah dipotong, geser atau klik Susun hemat.':
     'On top of a hidden object: {name}. If that place was already cut, move it or click Pack tightly.',
+  'Kotak weeding melewati objek yang disembunyikan. Kalau tempat itu sudah dipotong, matikan Kotak weeding di tab Bahan.':
+    'The weeding box runs over a hidden object. If that place was already cut, turn off the weeding box in the Material tab.',
   'Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.':
     'The design has changed since the last print. Print it again, or undo the change.',
   '{name} belum ada di lembar ini. Cetak atau gambar dulu di tab Bahan, baru dipotong.':

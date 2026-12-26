@@ -98,7 +98,7 @@ Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm
 - `core/pack.ts` menyusun kotak objek (tempat kosong terdepan, beberapa urutan, boleh putar 90 derajat) supaya semua salinan memakai bahan sependek mungkin, atau supaya lembaran terisi penuh. Objek yang bertumpuk dianggap satu gambar. Hasilnya posisi objek biasa, jadi bisa diurungkan dan digeser lagi.
 - Salinan tetap berupa kisi dari seluruh desain. Menyelipkan bentuk ke lekukan bentuk lain belum didukung.
 - Kalau ada objek yang disembunyikan (sudah dipotong), kisi tidak bisa menghindarinya. Setiap salinan lalu menjadi objek sendiri dan diletakkan di celah yang kosong, dengan jarak antar-stiker (`used` di `PackOptions`). Yang dihindari adalah kotak objeknya, bukan bentuk persisnya.
-- Kotak weeding ditambahkan di `buildJob` dan dipotong terakhir. Jaraknya sama dengan jarak antar-stiker, tetapi mendekat kalau tidak ada ruang di bahan.
+- Kotak weeding ditambahkan di `buildJob` dan dipotong terakhir. Jaraknya sama dengan jarak antar-stiker, tetapi mendekat kalau tidak ada ruang di bahan. App memperingatkan, tidak memblokir, kalau garisnya melewati objek yang disembunyikan (`runsOver`).
 - "Lanjut di sisa bahan" hanya memindahkan awal potong di app (`advanceOrigin`) dan memendekkan panjang lembaran. Tidak ada yang dikirim ke mesin.
 - Setelan pisau dan catatan angka panel diingat per jenis bahan (`changeKind`). App tidak menyarankan angka, karena harus berasal dari tes potong.
 

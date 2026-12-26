@@ -139,7 +139,7 @@ If you took the sheet out, record all three marks as in the steps for a printer.
 ### Use the rest of a sheet
 
 1. After the cut, click **Use the rest of this sheet**. It hides what was cut and remembers that the marks are already there.
-2. Add new objects and click **Pack tightly** in the **Material** tab, or drag them to an empty place yourself. Packing keeps away from everything that is hidden. **Fill the sheet** does the same with as many copies as fit, and each copy becomes an object of its own.
+2. Add new objects and click **Pack tightly** in the **Material** tab, or drag them to an empty place yourself. Packing keeps away from everything that is hidden. **Fill the sheet** does the same with as many copies as fit, and each copy becomes an object of its own. The app warns when the weeding box would run over something hidden.
 3. Draw or print them, then cut. With the pen, record the marks before drawing, so the new drawing follows the old marks.
 
 Take care with a printer: stickers that are already cut can come off inside it.

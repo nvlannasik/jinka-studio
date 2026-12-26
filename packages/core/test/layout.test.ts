@@ -8,6 +8,7 @@ import {
   mirrorItems,
   type Path,
   placePaths,
+  runsOver,
 } from '../src';
 
 /** An L shape, so that a wrong turn or a missing mirror shows. */
@@ -126,4 +127,19 @@ test('what is hidden is not cut, and does not push the copies apart', () => {
   );
   expect(copyPlaces([item({ hidden: true })], options, 500)).toHaveLength(2);
   expect(copyPlaces([item({ hidden: true })], options, 500)[0]).toEqual([0, 0]);
+});
+
+test('the edge of a box runs over what it only partly surrounds', () => {
+  const box = { x: 10, y: 10, w: 100, h: 50 };
+  const at = (x: number, y: number, w = 20, h = 20) => runsOver(box, { x, y, w, h });
+  expect(at(0, 20)).toBe(true);
+  expect(at(50, 50)).toBe(true);
+  // Reaches over both sides, or over everything.
+  expect(at(0, 20, 200)).toBe(true);
+  expect(at(0, 0, 200, 200)).toBe(true);
+  // Inside, outside, and against it on either side.
+  expect(at(50, 25)).toBe(false);
+  expect(at(200, 20)).toBe(false);
+  expect(at(110, 20)).toBe(false);
+  expect(at(10, 10)).toBe(false);
 });

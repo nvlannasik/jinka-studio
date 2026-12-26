@@ -23,6 +23,7 @@ import {
   placePaths,
   RegisterError,
   register,
+  runsOver,
   sameSheet,
   testBox,
   testShape,
@@ -765,6 +766,10 @@ export function App() {
   }
 
   const used = objects.filter((o) => o.hidden && o.paths.length).map(footprint);
+  // It is cut last, so it is the last line of the job.
+  const weedLine = weedBox && job ? bounds(job.paths.slice(-1)) : null;
+  const isWeedBoxOverUsed =
+    weedLine !== null && used.some((u) => runsOver(weedLine, { ...u, x: u.x + margin, y: u.y + margin }));
   const covering = active.filter((o) => {
     const box = footprint(o);
     return (
@@ -1138,6 +1143,13 @@ export function App() {
                 {
                   name: named(covering),
                 },
+              )}
+            </p>
+          )}
+          {isWeedBoxOverUsed && (
+            <p className="note">
+              {t(
+                'Kotak weeding melewati objek yang disembunyikan. Kalau tempat itu sudah dipotong, matikan Kotak weeding di tab Bahan.',
               )}
             </p>
           )}

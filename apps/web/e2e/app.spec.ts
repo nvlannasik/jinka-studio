@@ -1942,6 +1942,27 @@ test('what is new is arranged around what was cut, and fills the rest of the she
   await expect(page.getByLabel('Jumlah')).toHaveValue('3');
 });
 
+test('a weeding box that runs over what was cut before gets a note', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  await button(page, 'Sembunyikan Kotak').click();
+  await addShape(page, 'Lingkaran');
+  await page.getByLabel('Dari tepi kanan').fill('0.5');
+  await page.getByLabel('Dari tepi depan').fill('5.7');
+  // The hidden box ends at 5.5 cm. The circle keeps clear of it, the line 3 mm around the circle does not.
+  const note = page.getByText('Kotak weeding melewati');
+  await expect(note).toBeHidden();
+  await tab(page, 'Bahan');
+  await page.getByLabel('Kotak weeding').check();
+  await expect(note).toBeVisible();
+  await expect(page.getByText('menimpa objek yang disembunyikan')).toBeHidden();
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+  await tab(page, 'Objek');
+  await page.getByLabel('Dari tepi depan').fill('10');
+  await expect(note).toBeHidden();
+});
+
 test('copies that were cut each keep their place when the design changes', async ({ page }) => {
   await tab(page, 'Bahan');
   await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
