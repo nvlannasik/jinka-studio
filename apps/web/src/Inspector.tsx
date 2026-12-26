@@ -299,12 +299,12 @@ export function Inspector({
                 </p>
                 <p>
                   {t(
-                    'Saran letak klip menghindari 3 cm di sekitar angka 37 cm. Di sana ada celah roller, dan ujung roller di kedua sisinya halus. Lihat gambarnya di tampilan Mesin 3D.',
+                    'Saran letak klip menghindari 3 cm di sekitar angka 36,5 cm. Di sana ada celah roller, dan ujung roller di kedua sisinya halus. Lihat gambarnya di tampilan Mesin 3D.',
                   )}
                 </p>
                 <p>
                   {t(
-                    'Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu digelapkan di gambar, jadi biarkan kosong.',
+                    'Untuk lembaran, sekitar 1,5 cm terakhir bisa sudah lepas dari roller saat dipotong. Bagian itu digelapkan di gambar, jadi biarkan kosong.',
                   )}
                 </p>
               </Info>
@@ -385,7 +385,7 @@ export function Inspector({
                         clamps.map((mm) => `${format(mm / 10)} cm`),
                       ),
                     })
-                  : t('Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.')}
+                  : t('Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 36,5 cm.')}
               </span>
             </p>
           </section>

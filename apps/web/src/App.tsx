@@ -74,9 +74,9 @@ import {
   hasPrintedMarks,
   heldLengthOf,
   isPrintCut,
+  LOOSE_MM,
   loadSettings,
   originOnRuler,
-  ROLLER_BEHIND_MM,
   reachOf,
   roomToPack,
   type Settings,
@@ -365,7 +365,7 @@ export function App() {
     return {
       x: { end: width - 2 * margin, center: width / 2 - margin },
       y: isSheet
-        ? { end: materialLength - ROLLER_BEHIND_MM - 2 * margin, center: materialLength / 2 - margin }
+        ? { end: materialLength - LOOSE_MM - 2 * margin, center: materialLength / 2 - margin }
         : null,
     };
   }, [settings, machine.origin, materialWidth, isSheet, materialLength, margin]);
@@ -1100,7 +1100,7 @@ export function App() {
             <p className="note">
               {t(
                 'Desain masuk ke {length} terakhir lembaran. Di sana bahan sudah lepas dari roller dan bisa bergeser. Geser desain ke depan, atau tempel bahan di alas yang lebih panjang.',
-                { length: withUnit(ROLLER_BEHIND_MM, unit) },
+                { length: withUnit(LOOSE_MM, unit) },
               )}
             </p>
           )}

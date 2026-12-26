@@ -101,7 +101,7 @@ All of this is in the **Material** tab.
 | **Mirror the whole design** | Needed for heat transfer vinyl, which is cut from the back |
 | **Weeding box around the design** | A box that makes the waste easier to peel off |
 
-On a sheet, the last 2 cm or so has already left the rollers when it is cut, and may shift. The app shades that part. Leave it empty if you can.
+On a sheet, the last 1.5 cm or so may have left the rollers when it is cut, and can shift. The app shades that part. Leave it empty if you can.
 
 After a cut on a roll, **Go on with the rest** moves the start past what was cut.
 
@@ -190,5 +190,5 @@ The last design is also saved in the browser by itself.
 | Sizes are off by the same percentage | Calibrate with **Test box 15 cm** |
 | Corners are round or have a tail | Adjust **Blade offset** |
 | Shapes do not close | Increase **Overcut** |
-| The material shifts near the end of a sheet | It has left the rollers. Keep the last 2 cm empty |
+| The material shifts near the end of a sheet | It has left the rollers. Keep the last 1.5 cm empty |
 | The position is wrong after stopping | Reset the machine, then connect again |

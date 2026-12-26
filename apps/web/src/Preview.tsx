@@ -5,7 +5,7 @@ import { paint, placesOf } from './colors';
 import { IconButton } from './IconButton';
 import { t } from './i18n';
 import { pictureIn } from './pictures';
-import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
+import { type LengthUnit, LOOSE_MM } from './settings';
 import { formatLength } from './text';
 import type { DesignObject } from './useDesign';
 import {
@@ -264,7 +264,7 @@ function draw({ g, w, h, font, color, guides, marquee, angle }: Pen, p: PreviewP
 
   if (p.materialLength !== null) {
     // The end of a sheet that the rollers no longer hold.
-    const held = toY(p.origin[1] + Math.max(0, p.materialLength - ROLLER_BEHIND_MM));
+    const held = toY(p.origin[1] + Math.max(0, p.materialLength - LOOSE_MM));
     g.fillStyle = color('--loose');
     g.fillRect(
       Math.min(matFrom, matTo),

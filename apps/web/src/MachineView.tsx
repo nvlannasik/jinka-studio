@@ -217,7 +217,7 @@ function draw(
   g.setLineDash([4, 3]);
   g.lineWidth = 1.5;
   const half = NO_GRIP.width / 2;
-  flat(NO_GRIP.at - half, NO_GRIP.at + half, ROLLER_BEHIND_MM - 14, ROLLER_BEHIND_MM + 14);
+  flat(NO_GRIP.at - half, NO_GRIP.at + half, ROLLER_BEHIND_MM - 9, ROLLER_BEHIND_MM + 9);
   g.stroke();
   g.setLineDash([]);
 

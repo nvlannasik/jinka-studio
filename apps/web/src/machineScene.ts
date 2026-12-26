@@ -29,7 +29,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aim, type Point3, place, type View } from './camera';
-import { CLAMP_WIDTH_MM, ROLLER_BEHIND_MM, ROLLER_GAP, ROLLER_SMOOTH_MM, RULER_END_MM } from './settings';
+import {
+  CLAMP_WIDTH_MM,
+  LOOSE_MM,
+  ROLLER_BEHIND_MM,
+  ROLLER_GAP,
+  ROLLER_SMOOTH_MM,
+  RULER_END_MM,
+} from './settings';
 
 /** Everything in mm: `u` on the ruler of the machine, `y` back from the blade, `z` up from the material. */
 export interface MachineLayout {
@@ -190,10 +197,10 @@ function build(p: MachineLayout, { color, font }: Look): Group {
   // Bed: the apron, a groove for the rollers, and the part behind them.
   const bed = new Shape();
   bed.moveTo(APRON.y, -1);
-  bed.lineTo(ROLLER_BEHIND_MM - 12, -1);
-  bed.lineTo(ROLLER_BEHIND_MM - 12, -24);
-  bed.lineTo(ROLLER_BEHIND_MM + 12, -24);
-  bed.lineTo(ROLLER_BEHIND_MM + 12, -1);
+  bed.lineTo(ROLLER_BEHIND_MM - 7, -1);
+  bed.lineTo(ROLLER_BEHIND_MM - 7, -24);
+  bed.lineTo(ROLLER_BEHIND_MM + 7, -24);
+  bed.lineTo(ROLLER_BEHIND_MM + 7, -1);
   bed.lineTo(120, -1);
   bed.lineTo(120, -76);
   bed.lineTo(APRON.y - APRON.depth, -76);
@@ -207,13 +214,13 @@ function build(p: MachineLayout, { color, font }: Look): Group {
     [8, rollerEnds[0]],
     [rollerEnds[1], RULER_MAX - 8],
   ] as Point[])
-    rod(span, ROLLER_BEHIND_MM, -10.4, 10, metal('#c3c8ce', 0.42));
+    rod(span, ROLLER_BEHIND_MM, -6.4, 6, metal('#c3c8ce', 0.42));
   // Their smooth ends beside the gap.
   for (const span of [
     [rollerEnds[0] - ROLLER_SMOOTH_MM, rollerEnds[0]],
     [rollerEnds[1], rollerEnds[1] + ROLLER_SMOOTH_MM],
   ] as Point[])
-    rod(span, ROLLER_BEHIND_MM, -10.4, 10.1, metal('#6d737b', 0.42));
+    rod(span, ROLLER_BEHIND_MM, -6.4, 6.1, metal('#6d737b', 0.42));
 
   add(rulerGeometry(), rulerMaterial(p.originRuler, color, font), at(0, 0, 0), false);
 
@@ -256,7 +263,7 @@ function build(p: MachineLayout, { color, font }: Look): Group {
     rod(span, p.end, 26, 26, paint('--mat', sheet));
     rod([span[0] - 6, span[1] + 6], p.end, 26, 13, paint('--clamp', { roughness: 0.9 }));
   } else {
-    const held = Math.max(p.front, p.end - ROLLER_BEHIND_MM);
+    const held = Math.max(p.front, p.end - LOOSE_MM);
     block(span, [held, p.end], [0, 0.3], paint('--loose', sheet), 0, false);
   }
   const lines: number[] = [];
@@ -272,8 +279,8 @@ function build(p: MachineLayout, { color, font }: Look): Group {
 
   for (const u of p.clamps) {
     const wheel: Point = [u - CLAMP_WIDTH_MM / 2, u + CLAMP_WIDTH_MM / 2];
-    rod(wheel, ROLLER_BEHIND_MM, 10.5, 10, paint('--clamp', { roughness: 0.7 }));
-    block([u - 9, u + 9], [ROLLER_BEHIND_MM - 5, ROLLER_BEHIND_MM + 24], [17, 40], paint('--clamp'), 4);
+    rod(wheel, ROLLER_BEHIND_MM, 8.5, 8, paint('--clamp', { roughness: 0.7 }));
+    block([u - 9, u + 9], [ROLLER_BEHIND_MM + 3, ROLLER_BEHIND_MM + 30], [13, 40], paint('--clamp'), 4);
   }
 
   // Carriage: the cover to the right of the blade holder, as on the machine.

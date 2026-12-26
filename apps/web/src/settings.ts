@@ -7,15 +7,17 @@ export type LengthUnit = 'mm' | 'cm';
 /** Read on the ruler of this machine (docs/HARDWARE.md): the blade goes from 9.5 cm to 69 cm. */
 export const RULER_ZERO_MM = 95;
 export const RULER_END_MM = 690;
-/** Between the two rollers. The place was read on the ruler, about 37 cm. */
-export const ROLLER_GAP = { at: 370, width: 10 };
+/** Between the two rollers. Read on the ruler: from 36 to 37 cm. */
+export const ROLLER_GAP = { at: 365, width: 10 };
 /** On both sides of the gap the rollers have no texture for this long, so they may not grip there. */
 export const ROLLER_SMOOTH_MM = 10;
 /** Where no clamp should press. */
 export const NO_GRIP = { at: ROLLER_GAP.at, width: ROLLER_GAP.width + 2 * ROLLER_SMOOTH_MM };
 export const CLAMP_WIDTH_MM = 30;
-/** From the blade back to the rollers, about 2 cm. The end of a sheet is no longer held once it is past them. */
-export const ROLLER_BEHIND_MM = 20;
+/** From the blade back to where the clamps press on the rollers. Measured as 1 to 1.1 cm. */
+export const ROLLER_BEHIND_MM = 11;
+/** The end of a sheet that may be past the rollers while it is cut. A little more, for a sheet that lies askew. */
+export const LOOSE_MM = 15;
 
 /** Name, width across the machine and length along the feed. Rolls have no length. */
 export const MATERIALS: readonly (readonly [name: Text, width: number, length?: number])[] = [
@@ -154,7 +156,7 @@ export function saveSettings(settings: Settings) {
 }
 
 /** The part of a sheet that the rollers hold while it is cut. */
-export const heldLengthOf = (s: Settings) => s.materialLength - ROLLER_BEHIND_MM;
+export const heldLengthOf = (s: Settings) => s.materialLength - LOOSE_MM;
 
 /** Room for objects between the margins, for `pack`. */
 export const roomToPack = (s: Settings, origin: Point) => ({

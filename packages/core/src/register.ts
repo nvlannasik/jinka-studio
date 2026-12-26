@@ -8,7 +8,7 @@ export const MARK_MARGIN_MM = 12;
 
 /**
  * Where the marks are printed, in [across, along] mm on the sheet: front right, front left, and back right.
- * `length` is the part of the sheet that the rollers still hold.
+ * `length` is the part of the sheet that has marks.
  */
 export const marksFor = (width: number, length: number): Point[] => [
   [MARK_MM, MARK_MM],
