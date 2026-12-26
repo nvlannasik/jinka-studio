@@ -51,7 +51,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Ujung kiri dan kanan roller. Dari foto, tekstur di kanan masih ada sampai sekitar 10,5 cm. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
-- Sensor contour. Tidak terlihat di foto; anggap tidak ada.
+- Sensor contour. Tidak ada titik laser atau lampu di dekat pisau saat mesin menyala (menurut Noval, 27 Des 2026), dan tidak terlihat di foto. Anggap tidak ada: tanda + dicatat dengan mata.
 
 ## Protokol
 - HPGL absolut: `IN;` `PUx,y;` `PDx,y;` `PU;`. Satu titik per perintah.
