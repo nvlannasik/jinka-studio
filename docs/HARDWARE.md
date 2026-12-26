@@ -20,6 +20,7 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Lembar yang tidak dipindah: digambar pulpen, pulpen diganti pisau, lalu dipotong setelah letaknya dicatat ulang ("Lembar tidak dipindah"). Menurut Noval hasilnya presisi (dicatat 26 Des 2026). Angka selisihnya tidak dicatat.
 
 ### Batal dari app (26 Des 2026)
+- Pisau terangkat setelah batal dari app, menurut Noval.
 - Setelah Batalkan ditekan, mesin berhenti dalam sekitar 3 sampai 5 detik menurut Noval. App membatasi data yang dikirim lebih dulu ke sekitar 3 detik gerakan. Satu garis yang sangat panjang bisa membuatnya lebih lama; itu belum dites.
 
 ### Bidang kerja (dibaca Noval di penggaris mesin, 24 Des 2026)
@@ -43,7 +44,6 @@ Pelat belakang: "Cutting Plotter", Type 721, 85-264 V, 1 A. Panel: Reset, Offlin
 - Posisi pasti celah roller (baru dibaca "sekitar 37 cm").
 - Ujung kiri dan kanan roller. Saran klip di app menganggap roller ada di seluruh jangkauan pisau.
 - Apakah `IN;` mengubah titik nol. v1 menghindarinya dengan mengirim `IN;` hanya sekali per koneksi.
-- Apakah pisau benar terangkat setelah batal dari app. Yang sudah dites baru lama berhentinya.
 - Kapasitas buffer. v1 menahan sekitar 1024 byte data yang belum dieksekusi.
 - Sensor contour. Tidak terlihat di foto; anggap tidak ada.
 
