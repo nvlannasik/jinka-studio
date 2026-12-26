@@ -1904,11 +1904,42 @@ test('a hidden object stays in sight, but cannot be moved, cut or arranged', asy
   await expect(note).toBeVisible();
   await tab(page, 'Bahan');
   await button(page, 'Susun hemat').click();
-  await expect(page.getByRole('status')).toContainText('disembunyikan');
+  await expect(note).toBeHidden();
+  await expect(page.getByText('Desain melewati')).toBeHidden();
 
   await button(page, 'Hapus Lingkaran').click();
   await button(page, 'Tampilkan Kotak').click();
   expect(await cutLengthOf(page)).toBe(one);
+});
+
+test('what is new is arranged around what was cut, and fills the rest of the sheet', async ({ page }) => {
+  await tab(page, 'Bahan');
+  await page.getByLabel('Ukuran bahan').selectOption('A4 tegak');
+  await addShape(page, 'Kotak');
+  await button(page, 'Sembunyikan Kotak').click();
+  await addShape(page, 'Lingkaran');
+  await page.getByLabel('Dari tepi kanan').fill('0.5');
+  const one = await cutLengthOf(page);
+  await tab(page, 'Bahan');
+  await page.getByLabel('Jumlah').fill('3');
+  await button(page, 'Susun hemat').click();
+  // The hidden box and three circles, that each have their own place.
+  await expect(objects(page)).toHaveCount(4);
+  await expect(page.getByLabel('Jumlah')).toHaveValue('1');
+  await expect(page.getByText('menimpa objek yang disembunyikan')).toBeHidden();
+  expect(await cutLengthOf(page)).toBeCloseTo(3 * one, 1);
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+
+  await button(page, 'Penuhi lembar').click();
+  await expect.poll(() => objects(page).count()).toBeGreaterThan(10);
+  await expect(page.getByText('menimpa objek yang disembunyikan')).toBeHidden();
+  await expect(button(page, 'Unduh .plt')).toBeEnabled();
+
+  await button(page, 'Urungkan').click();
+  await expect(objects(page)).toHaveCount(4);
+  await button(page, 'Urungkan').click();
+  await expect(objects(page)).toHaveCount(2);
+  await expect(page.getByLabel('Jumlah')).toHaveValue('3');
 });
 
 test('copies that were cut each keep their place when the design changes', async ({ page }) => {

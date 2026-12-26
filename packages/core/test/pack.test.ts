@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bounds, footprint, type LayoutItem, layout, type Path, pack } from '../src';
+import { type Box, bounds, footprint, type LayoutItem, layout, type Path, pack } from '../src';
 
 /** An L shape, so that a wrong turn shows. */
 const shape: Path = {
@@ -142,4 +142,91 @@ test('a group stays together, also when its members do not overlap', () => {
   const packed = pack(items, { copies: 1, gap: 2, width: 200 })!.items;
   const [a, b] = packed as [(typeof packed)[0], (typeof packed)[0]];
   expect(Math.hypot(a.across - b.across, a.along - b.along)).toBeCloseTo(100);
+});
+
+describe('on material that was used before', () => {
+  /** Each a box of its own, so nothing is left to the copies of the layout. */
+  const boxesOf = (packed: { items: LayoutItem[]; copies: number }, width: number, gap: number) => {
+    expect(packed.copies).toBe(1);
+    return cut(packed, width, gap);
+  };
+  /** As `cut` returns them. */
+  const onMaterial = (used: Box[]) => used.map((b) => ({ ...b, x: b.x + margin, y: b.y + margin }));
+
+  test('objects go beside and before what was cut, at least a gap away', () => {
+    const used = [
+      { x: 0, y: 0, w: 60, h: 60 },
+      { x: 120, y: 80, w: 80, h: 40 },
+    ];
+    const items = [item(50, 40), item(70, 30, { along: 50 }), item(20, 60, { along: 90 })];
+    const boxes = boxesOf(pack(items, { copies: 1, gap: 3, width: 200, used })!, 200, 3);
+    expect(boxes).toHaveLength(3);
+    expectApart([...boxes, ...onMaterial(used)], 200, 3);
+    // All of it fits beside the first one.
+    expect(lengthOf(boxes)).toBeLessThanOrEqual(77);
+  });
+
+  test('a hole that is closed on all sides is used too', () => {
+    const used = [
+      { x: 0, y: 0, w: 100, h: 20 },
+      { x: 0, y: 60, w: 100, h: 20 },
+    ];
+    const boxes = boxesOf(pack([item(80, 30)], { copies: 1, gap: 3, width: 100, used })!, 100, 3);
+    expectApart([...boxes, ...onMaterial(used)], 100, 3);
+    expect(lengthOf(boxes)).toBeLessThan(60);
+  });
+
+  test('copies become objects of their own, so each can go to another place', () => {
+    const used = [{ x: 40, y: 0, w: 20, h: 100 }];
+    const items = [item(30, 20), item(30, 20, { across: 0, along: 30 })];
+    const packed = pack(items, { copies: 3, gap: 2, width: 100, used })!;
+    expect(packed.items).toHaveLength(6);
+    const boxes = boxesOf(packed, 100, 2);
+    expectApart([...boxes, ...onMaterial(used)], 100, 2);
+    expect(boxes.some((b) => b.x < margin + 40) && boxes.some((b) => b.x > margin + 60)).toBe(true);
+  });
+
+  test('the rest of a sheet is filled with whole designs', () => {
+    const used = [{ x: 0, y: 0, w: 100, h: 50 }];
+    const options = { copies: 1, gap: 5, width: 200, fillLength: 105, used };
+    // Behind what was cut there are 4 places, beside it 2 more.
+    const packed = pack([item(45, 50)], options)!;
+    const boxes = boxesOf(packed, 200, 5);
+    expect(boxes).toHaveLength(6);
+    expectApart([...boxes, ...onMaterial(used)], 200, 5);
+    expect(lengthOf(boxes)).toBeLessThanOrEqual(105);
+    // Again changes nothing, and two that belong together are never split up.
+    expect(pack(packed.items, options)!.items).toBe(packed.items);
+    const pairs = pack([item(45, 50), item(45, 50, { across: 50 }), item(45, 50, { along: 55 })], options)!;
+    expect(pairs.items.length % 3).toBe(0);
+    expect(pairs.items).toHaveLength(6);
+  });
+
+  test('stays when it is in a good place, and moves when it lies on what was cut', () => {
+    const used = [{ x: 0, y: 0, w: 60, h: 60 }];
+    const beside = [item(50, 20, { across: 63 })];
+    expect(pack(beside, { copies: 1, gap: 3, width: 200, used })!.items).toBe(beside);
+    const onTop = pack([item(50, 20)], { copies: 1, gap: 3, width: 200, used })!;
+    expect(onTop.items[0]).toMatchObject({ across: 63, along: 0 });
+  });
+
+  test('gives nothing when there is no room left', () => {
+    const used = [{ x: 0, y: 0, w: 200, h: 90 }];
+    expect(pack([item(50, 20)], { copies: 1, gap: 3, width: 200, fillLength: 100, used })).toBeNull();
+    expect(pack([item(250, 210)], { copies: 1, gap: 3, width: 200, used })).toBeNull();
+  });
+
+  test('is quick with many small stickers', () => {
+    const used = Array.from({ length: 40 }, (_, i) => ({
+      x: (i * 37) % 180,
+      y: (i * 53) % 250,
+      w: 5 + (i % 9),
+      h: 6 + (i % 7),
+    }));
+    const started = performance.now();
+    const packed = pack([item(8, 6)], { copies: 1, gap: 1, width: 200, fillLength: 270, used })!;
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(packed.items.length).toBeGreaterThan(300);
+    expectApart([...boxesOf(packed, 200, 1), ...onMaterial(used)].slice(-150), 200, 1);
+  });
 });

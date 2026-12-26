@@ -15,7 +15,7 @@ Trace PNG/JPG berdasarkan transparansi, area gelap, atau selain warna latar. Gar
 Selesai jika: PNG transparan menjadi stiker dengan garis tepi 2 mm yang mulus.
 
 ## Fase 3: produksi
-Jumlah dan susun hemat bahan (boleh putar 90 derajat), kotak weeding, lanjut di sisa bahan, preset bahan, estimasi waktu dan panjang bahan.
+Jumlah dan susun hemat bahan (boleh putar 90 derajat), kotak weeding, lanjut di sisa bahan, menghindari bagian lembar yang sudah terpotong (26 Des 2026), preset bahan, estimasi waktu dan panjang bahan.
 Polyflex wajib mengingatkan mirror. Angka tekanan/kecepatan preset harus dari hasil tes Noval, jangan mengarang.
 
 ## Fase 4: print and cut tanpa sensor
@@ -37,4 +37,3 @@ Yang tidak ikut: tanda desimal di kolom isian, karena browser yang menentukannya
 - **Tes dengan printer asli (Fase 4).** Mencatat tanda dan memotong mengikutinya sudah terbukti di mesin pada 25 Des 2026, dengan lembar yang digambar pulpen (lihat HARDWARE.md). Yang belum: lembar dari printer, karena printer Noval bermasalah. Sampai dites, jangan sebut Fase 4 selesai. Yang dibutuhkan: selisih garis potong terhadap cetakan di sisi kiri, kanan, atas, dan bawah dalam mm.
 - **Fakta mesin yang belum dicatat.** Lihat "Belum terbukti" di HARDWARE.md, terutama apakah mesin memakai kecepatan dan tekanan dari app.
 - **Tes potong yang belum dicatat hasilnya.** Teks font script yang digabung (syarat selesai Fase 1), PNG dengan garis tepi 2 mm (Fase 2), dan polyflex dengan cermin (Fase 3). Semua sudah lolos tes otomatis; yang belum ada hanya catatan hasil di mesin.
-- **Susun hemat belum menghindari tempat yang sudah terpotong** di lembar yang dipakai lagi. Sekarang objek baru digeser sendiri ke tempat kosong.

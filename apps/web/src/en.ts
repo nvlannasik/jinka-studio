@@ -250,6 +250,8 @@ export const en = {
     'Copies repeats the whole design. The copies go from right to left, and on to the next row when the material is not wide enough.',
   'Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai paling pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.':
     'Pack tightly moves the objects, and turns them by 90° if needed, to use the shortest piece of material. Objects that overlap count as one picture and stay together.',
+  'Kalau ada objek yang disembunyikan, keduanya menghindari tempatnya. Salinannya lalu menjadi objek sendiri.':
+    'When there are hidden objects, both keep away from their places. The copies then become objects of their own.',
   'Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.':
     'Fill the sheet makes as many copies as fit on the sheet.',
   'Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.':
@@ -265,8 +267,6 @@ export const en = {
   'Cermin seluruh desain (wajib untuk polyflex)':
     'Mirror the whole design (required for heat transfer vinyl)',
   'Kotak weeding di sekeliling desain': 'Weeding box around the design',
-  'Susun otomatis belum bisa menghindari objek yang disembunyikan. Geser objek baru ke tempat kosong.':
-    'Packing cannot avoid hidden objects yet. Move the new objects to an empty place yourself.',
   'Lembar dipenuhi. Bagian yang lepas dari roller dibiarkan kosong.':
     'The sheet is full. The part that leaves the rollers was left empty.',
   'Susunan paling hemat dipakai.': 'The objects are packed as tightly as possible.',
@@ -496,8 +496,8 @@ export const en = {
   '{name} hanya dicetak, jadi tidak ikut dipotong.': 'Printed only, so not cut: {name}.',
   '{name} belum diberi warna, jadi tidak dicetak dan tidak dipotong.':
     'Without a color, so neither printed nor cut: {name}.',
-  '{name} menimpa objek yang disembunyikan. Geser kalau tempat itu sudah dipotong.':
-    'On top of a hidden object: {name}. Move it if that place was already cut.',
+  '{name} menimpa objek yang disembunyikan. Kalau tempat itu sudah dipotong, geser atau klik Susun hemat.':
+    'On top of a hidden object: {name}. If that place was already cut, move it or click Pack tightly.',
   'Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.':
     'The design has changed since the last print. Print it again, or undo the change.',
   '{name} belum ada di lembar ini. Cetak atau gambar dulu di tab Bahan, baru dipotong.':

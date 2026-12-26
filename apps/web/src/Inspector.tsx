@@ -405,6 +405,11 @@ export function Inspector({
                   )}
                 </p>
                 <p>{t('Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.')}</p>
+                <p>
+                  {t(
+                    'Kalau ada objek yang disembunyikan, keduanya menghindari tempatnya. Salinannya lalu menjadi objek sendiri.',
+                  )}
+                </p>
                 <p>{t('Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.')}</p>
                 <p>
                   {t(

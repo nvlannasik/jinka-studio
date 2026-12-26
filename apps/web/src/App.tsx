@@ -504,14 +504,6 @@ export function App() {
 
   /** `isFull` fills the sheet with copies. */
   function arrange(isFull: boolean) {
-    // ponytail: packing starts from an empty sheet. Give `pack` the used places if this is asked for.
-    if (active.length < objects.length)
-      return say(
-        t(
-          'Susun otomatis belum bisa menghindari objek yang disembunyikan. Geser objek baru ke tempat kosong.',
-        ),
-        true,
-      );
     const { length, ...room } = roomToPack(settings, machine.origin);
     if (design.pack({ ...room, ...(isFull && { fillLength: length }) }))
       say(
@@ -1141,9 +1133,12 @@ export function App() {
           )}
           {covering.length > 0 && (
             <p className="note">
-              {t('{name} menimpa objek yang disembunyikan. Geser kalau tempat itu sudah dipotong.', {
-                name: named(covering),
-              })}
+              {t(
+                '{name} menimpa objek yang disembunyikan. Kalau tempat itu sudah dipotong, geser atau klik Susun hemat.',
+                {
+                  name: named(covering),
+                },
+              )}
             </p>
           )}
           {isOutdated ? (

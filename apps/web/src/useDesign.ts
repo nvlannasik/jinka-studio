@@ -519,21 +519,26 @@ export function useDesign(onError: (e: unknown) => void) {
     /** A font with the same id is replaced. */
     addFonts: (added: FontChoice[]) =>
       setFonts((all) => [...all.filter((f) => !added.some((a) => a.id === f.id)), ...added]),
-    /** Uses less material, or fills it. False when something does not fit. */
-    pack(options: Omit<PackOptions, 'copies'>) {
-      const packed = pack(
-        objects.filter((o) => o.paths.length),
-        { ...options, copies },
-      );
+    /** Uses less material, or fills it, around what is hidden. False when something does not fit. */
+    pack(options: Omit<PackOptions, 'copies' | 'used'>) {
+      const items = shown.filter((o) => o.paths.length);
+      const used = objects.filter((o) => o.hidden && o.paths.length).map(footprint);
+      const packed = pack(items, { ...options, copies, used });
       if (!packed) return false;
-      const places = new Map(packed.items.map((o) => [o.id, o]));
+      const places = new Map(packed.items.slice(0, items.length).map((o) => [o.id, o]));
+      const added: DesignObject[] = [];
+      for (let i = items.length; i < packed.items.length; i += items.length)
+        added.push(...regroup(packed.items.slice(i, i + items.length), newId));
       step((c) => ({
         ...c,
         copies: packed.copies,
-        objects: c.objects.map((o) => {
-          const { across, along, rotate } = places.get(o.id) ?? o;
-          return { ...o, across, along, rotate };
-        }),
+        objects: [
+          ...c.objects.map((o) => {
+            const { across, along, rotate } = places.get(o.id) ?? o;
+            return { ...o, across, along, rotate };
+          }),
+          ...added,
+        ],
       }));
       return true;
     },
