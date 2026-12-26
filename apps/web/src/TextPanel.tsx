@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { canReadLocalFonts, type FontChoice, readLocalFonts, readUploadedFont } from './fonts';
 import { Info } from './Info';
+import { t } from './i18n';
 import type { LengthUnit } from './settings';
 import type { Design, TextSpec } from './useDesign';
 
@@ -49,25 +50,28 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
   return (
     <section>
       <div className="heading">
-        <h2>Teks</h2>
-        <Info topic="Teks">
-          <p>Tekan Enter untuk baris baru. Ukuran huruf diatur lewat Tinggi atau Lebar di bawah.</p>
+        <h2>{t('Teks')}</h2>
+        <Info topic={t('Teks')}>
+          <p>{t('Tekan Enter untuk baris baru. Ukuran huruf diatur lewat Tinggi atau Lebar di bawah.')}</p>
           <p>
-            Gabungkan huruf untuk font sambung, supaya pisau tidak memotong di pertemuan huruf dan nama
-            terkelupas utuh. Matikan kalau tiap huruf ingin terpisah.
+            {t(
+              'Gabungkan huruf untuk font sambung, supaya pisau tidak memotong di pertemuan huruf dan nama terkelupas utuh. Matikan kalau tiap huruf ingin terpisah.',
+            )}
           </p>
           <p>
-            Garis tepi mengelilingi seluruh teks, misalnya untuk alas stiker nama. Jaraknya ikut membesar saat
-            teksnya diperbesar.
+            {t(
+              'Garis tepi mengelilingi seluruh teks, misalnya untuk alas stiker nama. Jaraknya ikut membesar saat teksnya diperbesar.',
+            )}
           </p>
           <p>
-            Font sendiri harus berupa file TTF atau OTF. Font unggahan perlu dibuka lagi setelah halaman
-            dimuat ulang.
+            {t(
+              'Font sendiri harus berupa file TTF atau OTF. Font unggahan perlu dibuka lagi setelah halaman dimuat ulang.',
+            )}
           </p>
         </Info>
       </div>
       <div className="field">
-        <label htmlFor="text">Teks</label>
+        <label htmlFor="text">{t('Teks')}</label>
         <textarea
           id="text"
           ref={text}
@@ -83,7 +87,7 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
             const members = fonts.filter((f) => f.group === group);
             return (
               members.length > 0 && (
-                <optgroup key={group} label={group}>
+                <optgroup key={group} label={t(group)}>
                   {members.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
@@ -97,11 +101,11 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
       </div>
       <div className="pair">
         <button type="button" onClick={() => upload.current?.click()}>
-          Unggah font
+          {t('Unggah font')}
         </button>
         {canReadLocalFonts() && !hasLocal && (
           <button type="button" onClick={() => readLocalFonts().then(addFonts, onError)}>
-            Font komputer
+            {t('Font komputer')}
           </button>
         )}
         <input
@@ -117,23 +121,23 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
         />
       </div>
       <CheckField checked={spec.weld} onChange={(weld) => change({ weld })}>
-        Gabungkan huruf yang bersentuhan
+        {t('Gabungkan huruf yang bersentuhan')}
       </CheckField>
       <SelectField
-        label="Garis yang dipotong"
+        label={t('Garis yang dipotong')}
         value={spec.cut}
         onChange={(cut) => change({ cut, outline: spec.outline || OUTLINE_MM / scale })}
         options={[
-          ['text', 'Huruf saja'],
-          ['both', 'Huruf dan garis tepi'],
-          ['outline', 'Garis tepi saja'],
+          ['text', t('Huruf saja')],
+          ['both', t('Huruf dan garis tepi')],
+          ['outline', t('Garis tepi saja')],
         ]}
       />
       <div className="grid">
         {spec.cut !== 'text' && (
           <LengthField
             unit={unit}
-            label="Jarak garis tepi"
+            label={t('Jarak garis tepi')}
             value={Math.round(spec.outline * scale * 100) / 100}
             min={0.1}
             max={50}
@@ -141,7 +145,7 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
           />
         )}
         <NumberField
-          label="Jarak huruf"
+          label={t('Jarak huruf')}
           unit="%"
           value={Math.round(spec.letterSpacing * 100)}
           min={-50}
@@ -150,7 +154,7 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
         />
         {isMultiLine && (
           <NumberField
-            label="Jarak baris"
+            label={t('Jarak baris')}
             unit="%"
             value={Math.round(spec.lineHeight * 100)}
             min={20}
@@ -162,7 +166,7 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
       </div>
       {isMultiLine && (
         <fieldset>
-          <legend>Rata</legend>
+          <legend>{t('Rata')}</legend>
           <div className="segments three">
             {ALIGN.map(([align, name]) => (
               <label key={align}>
@@ -172,7 +176,7 @@ export function TextPanel({ id, spec, scale, unit, design, onError }: TextPanelP
                   checked={spec.align === align}
                   onChange={() => change({ align })}
                 />
-                <span>{name}</span>
+                <span>{t(name)}</span>
               </label>
             ))}
           </div>

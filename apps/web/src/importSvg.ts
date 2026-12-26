@@ -8,6 +8,7 @@ import {
   type SvgShape,
   shapeToPath,
 } from '@jinka/core';
+import { type Text, t } from './i18n';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -34,17 +35,17 @@ export function importSvg(text: string): ImportedSvg {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const svg = doc.documentElement;
   if (doc.querySelector('parsererror') || svg.localName !== 'svg') {
-    throw new Error('File ini bukan SVG yang valid.');
+    throw new Error(t('File ini bukan SVG yang valid.'));
   }
   const notes: string[] = [];
   if (svg.querySelector('text')) {
     notes.push(
-      'Ada teks yang belum diubah menjadi kurva, jadi tidak ikut terpotong. Ubah ke curves/path dulu.',
+      'Ada teks yang belum diubah menjadi kurva, jadi tidak ikut terpotong. Ubah ke curves/path dulu.' satisfies Text,
     );
   }
   if (svg.querySelector('image')) {
     notes.push(
-      'Ada gambar PNG atau JPG di dalam SVG ini yang tidak ikut dipotong. Untuk memotongnya, tambahkan gambarnya sebagai file sendiri.',
+      'Ada gambar PNG atau JPG di dalam SVG ini yang tidak ikut dipotong. Untuk memotongnya, tambahkan gambarnya sebagai file sendiri.' satisfies Text,
     );
   }
 

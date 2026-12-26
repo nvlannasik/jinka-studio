@@ -17,6 +17,7 @@ import { ColorPanel } from './ColorPanel';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
+import { locale, t } from './i18n';
 import {
   type Change,
   changeKind,
@@ -51,7 +52,6 @@ const hundredth = (mm: number) => Math.round(mm * 100) / 100;
 const tenth = (mm: number) => Math.round(mm * 10) / 10;
 
 const CUSTOM = 'Ukuran sendiri';
-const list = new Intl.ListFormat('id-ID');
 
 export function Inspector({
   tab,
@@ -81,54 +81,66 @@ export function Inspector({
     ([, width, length]) =>
       s.materialWidth === width && (s.isSheet ? s.materialLength === length : length === undefined),
   );
-  const kind = KINDS.find(([id]) => id === s.kind)?.[1].toLowerCase();
+  const kind = t(KINDS.find(([id]) => id === s.kind)?.[1] ?? 'Vinyl').toLowerCase();
   const size = (mm: number) => formatLength(mm, s.displayUnit);
   return (
     <>
       {tab === 'object' && !chosen.length && (
         <section className="nothing">
           <MousePointerClick size={28} strokeWidth={1.5} aria-hidden="true" />
-          <p>Tambahkan gambar atau teks, lalu atur ukuran dan posisinya di sini.</p>
+          <p>{t('Tambahkan gambar atau teks, lalu atur ukuran dan posisinya di sini.')}</p>
         </section>
       )}
       {tab === 'object' && chosen.length > 0 && (
         <section>
           <div className="heading">
-            <h2>{chosen.length > 1 ? `${chosen.length} objek dipilih` : 'Rata dan grup'}</h2>
-            <Info topic="Rata dan grup">
+            <h2>{chosen.length > 1 ? t('{n} objek dipilih', { n: chosen.length }) : t('Rata dan grup')}</h2>
+            <Info topic={t('Rata dan grup')}>
               <p>
-                Shift + klik untuk memilih beberapa objek, atau tarik kotak di area kosong. Saat tampilan
-                diperbesar, tahan Shift sambil menarik.
+                {t(
+                  'Shift + klik untuk memilih beberapa objek, atau tarik kotak di area kosong. Saat tampilan diperbesar, tahan Shift sambil menarik.',
+                )}
               </p>
               <p>
-                Satu objek atau satu grup diratakan terhadap bahan. Beberapa objek diratakan satu sama lain.
+                {t(
+                  'Satu objek atau satu grup diratakan terhadap bahan. Beberapa objek diratakan satu sama lain.',
+                )}
               </p>
               <p>
-                Grup bergerak dan disusun sebagai satu gambar. Klik dua kali, atau pilih lewat daftar, untuk
-                mengubah satu objek di dalamnya.
+                {t(
+                  'Grup bergerak dan disusun sebagai satu gambar. Klik dua kali, atau pilih lewat daftar, untuk mengubah satu objek di dalamnya.',
+                )}
               </p>
             </Info>
           </div>
           <div className="aligns">
-            <IconButton icon={AlignStartVertical} label="Rata kiri" onClick={() => align('x', 'start')} />
-            <IconButton icon={AlignCenterVertical} label="Rata tengah" onClick={() => align('x', 'center')} />
-            <IconButton icon={AlignEndVertical} label="Rata kanan" onClick={() => align('x', 'end')} />
+            <IconButton
+              icon={AlignStartVertical}
+              label={t('Rata kiri')}
+              onClick={() => align('x', 'start')}
+            />
+            <IconButton
+              icon={AlignCenterVertical}
+              label={t('Rata tengah')}
+              onClick={() => align('x', 'center')}
+            />
+            <IconButton icon={AlignEndVertical} label={t('Rata kanan')} onClick={() => align('x', 'end')} />
             <span className="divider" />
             <IconButton
               icon={AlignStartHorizontal}
-              label="Rata atas"
+              label={t('Rata atas')}
               disabled={isRoll}
               onClick={() => align('y', 'start')}
             />
             <IconButton
               icon={AlignCenterHorizontal}
-              label="Rata tengah tegak"
+              label={t('Rata tengah tegak')}
               disabled={isRoll}
               onClick={() => align('y', 'center')}
             />
             <IconButton
               icon={AlignEndHorizontal}
-              label="Rata bawah"
+              label={t('Rata bawah')}
               disabled={isRoll}
               onClick={() => align('y', 'end')}
             />
@@ -138,17 +150,17 @@ export function Inspector({
               {units > 1 ? (
                 <button type="button" title={shortcut('G')} onClick={design.group}>
                   <Group size={17} aria-hidden="true" />
-                  Jadikan grup
+                  {t('Jadikan grup')}
                 </button>
               ) : (
                 <button type="button" title={`⇧${shortcut('G')}`} onClick={design.ungroup}>
                   <Ungroup size={17} aria-hidden="true" />
-                  Pisahkan grup
+                  {t('Pisahkan grup')}
                 </button>
               )}
               <button type="button" onClick={design.turn}>
                 <RotateCw size={17} aria-hidden="true" />
-                Putar 90°
+                {t('Putar 90°')}
               </button>
             </div>
           )}
@@ -157,27 +169,29 @@ export function Inspector({
       {tab === 'object' && chosen.length > 0 && (
         <section>
           <div className="heading">
-            <h2>Ukuran dan posisi</h2>
-            <Info topic="Ukuran">
+            <h2>{t('Ukuran dan posisi')}</h2>
+            <Info topic={t('Ukuran')}>
               <p>
-                Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar.
-                Perbandingannya terkunci, kecuali untuk bentuk.
+                {t(
+                  'Berlaku untuk objek yang dipilih. Lebar dan tinggi dihitung sebelum objek diputar. Perbandingannya terkunci, kecuali untuk bentuk.',
+                )}
               </p>
               <p>
-                Untuk memutar bebas, arahkan mouse sedikit di luar sudut objek sampai penunjuknya menjadi
-                panah melengkung, lalu tarik. Tahan Shift untuk kelipatan 15°. Klik tombol panah bulat untuk
-                memutar 90°.
+                {t(
+                  'Untuk memutar bebas, arahkan mouse sedikit di luar sudut objek sampai penunjuknya menjadi panah melengkung, lalu tarik. Tahan Shift untuk kelipatan 15°. Klik tombol panah bulat untuk memutar 90°.',
+                )}
               </p>
               <p>
-                Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung
-                di pratinjau.
+                {t(
+                  'Posisi dihitung dari pojok kanan depan bahan ke tepi objek. Objek juga bisa digeser langsung di pratinjau.',
+                )}
               </p>
             </Info>
           </div>
           <div className="grid">
             <LengthField
               unit={s.displayUnit}
-              label="Lebar"
+              label={t('Lebar')}
               value={p ? p.width : tenth(all.w)}
               min={0.1}
               max={5000}
@@ -185,7 +199,7 @@ export function Inspector({
             />
             <LengthField
               unit={s.displayUnit}
-              label="Tinggi"
+              label={t('Tinggi')}
               value={p ? p.height : tenth(all.h)}
               min={0.1}
               max={5000}
@@ -198,13 +212,13 @@ export function Inspector({
                 checked={p.shape.isLocked}
                 onChange={(isLocked) => design.changeShape(id, { isLocked })}
               >
-                Kunci perbandingan lebar dan tinggi
+                {t('Kunci perbandingan lebar dan tinggi')}
               </CheckField>
               {p.shape.kind === 'box' && (
                 <div className="grid">
                   <LengthField
                     unit={s.displayUnit}
-                    label="Sudut bulat"
+                    label={t('Sudut bulat')}
                     value={p.shape.radius}
                     min={0}
                     max={5000}
@@ -216,7 +230,7 @@ export function Inspector({
           )}
           {p && (
             <fieldset>
-              <legend>Putar</legend>
+              <legend>{t('Putar')}</legend>
               <div className="segments">
                 {QUARTERS.map((rotate) => (
                   <label key={rotate}>
@@ -235,7 +249,7 @@ export function Inspector({
           {p && (
             <div className="grid">
               <NumberField
-                label="Sudut"
+                label={t('Sudut')}
                 unit="°"
                 value={hundredth(p.rotate)}
                 min={0}
@@ -247,7 +261,7 @@ export function Inspector({
           <div className="grid">
             <LengthField
               unit={s.displayUnit}
-              label="Dari tepi kanan"
+              label={t('Dari tepi kanan')}
               value={hundredth(s.margin + all.x)}
               min={s.margin}
               max={5000}
@@ -255,7 +269,7 @@ export function Inspector({
             />
             <LengthField
               unit={s.displayUnit}
-              label="Dari tepi depan"
+              label={t('Dari tepi depan')}
               value={hundredth(s.margin + all.y)}
               min={s.margin}
               max={5000}
@@ -271,34 +285,38 @@ export function Inspector({
         <>
           <section>
             <div className="heading">
-              <h2>Bahan</h2>
-              <Info topic="Bahan">
+              <h2>{t('Bahan')}</h2>
+              <Info topic={t('Bahan')}>
                 <p>
-                  Tepi kanan bahan dihitung dari awal potong. Geser pisau ke pojok kanan depan bahan, lalu
-                  klik “Mulai potong dari sini”.
+                  {t(
+                    'Tepi kanan bahan dihitung dari awal potong. Geser pisau ke pojok kanan depan bahan, lalu klik “Mulai potong dari sini”.',
+                  )}
                 </p>
                 <p>
-                  Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung
-                  kanan. Isi angka penggaris di posisi pisau itu.
+                  {t(
+                    'Origin di penggaris mesin tetap 9,5 cm, kecuali Origin ditekan saat pisau tidak di ujung kanan. Isi angka penggaris di posisi pisau itu.',
+                  )}
                 </p>
                 <p>
-                  Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya
-                  di tampilan Mesin 3D.
+                  {t(
+                    'Saran letak klip menghindari angka 37 cm, karena di sana tidak ada roller. Lihat gambarnya di tampilan Mesin 3D.',
+                  )}
                 </p>
                 <p>
-                  Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu
-                  digelapkan di gambar, jadi biarkan kosong.
+                  {t(
+                    'Untuk lembaran, sekitar 2 cm terakhir sudah lepas dari roller saat dipotong. Bagian itu digelapkan di gambar, jadi biarkan kosong.',
+                  )}
                 </p>
               </Info>
             </div>
             <SelectField
-              label="Jenis bahan"
+              label={t('Jenis bahan')}
               value={s.kind}
-              options={KINDS}
+              options={KINDS.map(([id, name]) => [id, t(name)] as const)}
               onChange={(kind) => set(changeKind(s, kind))}
             />
             <SelectField
-              label="Ukuran bahan"
+              label={t('Ukuran bahan')}
               value={known?.[0] ?? CUSTOM}
               onChange={(name) => {
                 const chosen = MATERIALS.find(([n]) => n === name);
@@ -307,22 +325,22 @@ export function Inspector({
                 set({ materialWidth, isSheet: !!materialLength, ...(materialLength && { materialLength }) });
               }}
               options={[
-                ...(known ? [] : [[CUSTOM, CUSTOM] as const]),
+                ...(known ? [] : [[CUSTOM, t(CUSTOM)] as const]),
                 ...MATERIALS.map(([name, width, length]) =>
                   length
                     ? ([
                         name,
-                        `${name} (${size(width)} x ${size(length)} ${s.displayUnit})`,
-                        'Lembaran',
+                        `${t(name)} (${size(width)} x ${size(length)} ${s.displayUnit})`,
+                        t('Lembaran'),
                       ] as const)
-                    : ([name, name, 'Gulungan'] as const),
+                    : ([name, t(name), t('Gulungan')] as const),
                 ),
               ]}
             />
             <div className="grid">
               <LengthField
                 unit={s.displayUnit}
-                label="Lebar bahan"
+                label={t('Lebar bahan')}
                 value={s.materialWidth}
                 min={10}
                 max={RULER_END_MM - RULER_ZERO_MM}
@@ -330,7 +348,7 @@ export function Inspector({
               />
               <LengthField
                 unit={s.displayUnit}
-                label="Jarak dari tepi bahan"
+                label={t('Jarak dari tepi bahan')}
                 value={s.margin}
                 min={0}
                 max={500}
@@ -339,19 +357,19 @@ export function Inspector({
             </div>
             <LengthField
               unit={s.displayUnit}
-              label="Origin di penggaris mesin"
+              label={t('Origin di penggaris mesin')}
               value={s.originRuler}
               min={RULER_ZERO_MM}
               max={RULER_END_MM - 10}
               onChange={(originRuler) => set({ originRuler })}
             />
             <CheckField checked={s.isSheet} onChange={(isSheet) => set({ isSheet })}>
-              Bahan lembaran, bukan gulungan
+              {t('Bahan lembaran, bukan gulungan')}
             </CheckField>
             {s.isSheet && (
               <LengthField
                 unit={s.displayUnit}
-                label="Panjang bahan"
+                label={t('Panjang bahan')}
                 value={s.materialLength}
                 min={10}
                 max={5000}
@@ -362,36 +380,43 @@ export function Inspector({
               <Paperclip size={16} aria-hidden="true" />
               <span>
                 {clamps.length
-                  ? `Taruh klip di angka ${list.format(clamps.map((mm) => `${format(mm / 10)} cm`))} di penggaris mesin.`
-                  : 'Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.'}
+                  ? t('Taruh klip di angka {places} di penggaris mesin.', {
+                      places: new Intl.ListFormat(locale()).format(
+                        clamps.map((mm) => `${format(mm / 10)} cm`),
+                      ),
+                    })
+                  : t('Bahan terlalu sempit untuk dijepit di sini. Geser menjauh dari angka 37 cm.')}
               </span>
             </p>
           </section>
 
           <section>
             <div className="heading">
-              <h2>Susunan</h2>
-              <Info topic="Susunan">
+              <h2>{t('Susunan')}</h2>
+              <Info topic={t('Susunan')}>
                 <p>
-                  Jumlah menyalin seluruh desain. Salinan disusun dari kanan ke kiri, lalu pindah baris kalau
-                  lebar bahan tidak cukup.
+                  {t(
+                    'Jumlah menyalin seluruh desain. Salinan disusun dari kanan ke kiri, lalu pindah baris kalau lebar bahan tidak cukup.',
+                  )}
                 </p>
                 <p>
-                  Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai
-                  paling pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.
+                  {t(
+                    'Susun hemat memindahkan objek, dan memutarnya 90° kalau perlu, supaya bahan yang terpakai paling pendek. Objek yang saling menumpuk dianggap satu gambar dan tetap bersama.',
+                  )}
                 </p>
-                <p>Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.</p>
-                <p>Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.</p>
+                <p>{t('Penuhi lembar mengisi lembaran dengan salinan sebanyak yang muat.')}</p>
+                <p>{t('Kotak weeding memudahkan mengupas sisa vinyl. Kotaknya dipotong paling akhir.')}</p>
                 <p>
-                  Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari
-                  sisi belakang.
+                  {t(
+                    'Cermin membalik seluruh desain kiri-kanan. Nyalakan untuk polyflex, karena dipotong dari sisi belakang.',
+                  )}
                 </p>
               </Info>
             </div>
             <div className="grid">
               <NumberField
-                label="Jumlah"
-                unit="buah"
+                label={t('Jumlah')}
+                unit={t('buah')}
                 value={design.copies}
                 min={1}
                 max={500}
@@ -399,7 +424,7 @@ export function Inspector({
               />
               <LengthField
                 unit={s.displayUnit}
-                label="Jarak antar-stiker"
+                label={t('Jarak antar-stiker')}
                 value={s.gap}
                 min={0}
                 max={500}
@@ -408,22 +433,22 @@ export function Inspector({
             </div>
             <div className="pair">
               <button type="button" disabled={!design.objects.length} onClick={() => onArrange(false)}>
-                Susun hemat
+                {t('Susun hemat')}
               </button>
               <button
                 type="button"
                 disabled={!design.objects.length || !s.isSheet}
-                title={s.isSheet ? undefined : 'Hanya untuk bahan lembaran'}
+                title={s.isSheet ? undefined : t('Hanya untuk bahan lembaran')}
                 onClick={() => onArrange(true)}
               >
-                Penuhi lembar
+                {t('Penuhi lembar')}
               </button>
             </div>
             <CheckField checked={design.mirror} onChange={design.toggleMirror}>
-              Cermin seluruh desain (wajib untuk polyflex)
+              {t('Cermin seluruh desain (wajib untuk polyflex)')}
             </CheckField>
             <CheckField checked={s.weedBox} onChange={(weedBox) => set({ weedBox })}>
-              Kotak weeding di sekeliling desain
+              {t('Kotak weeding di sekeliling desain')}
             </CheckField>
           </section>
         </>
@@ -433,23 +458,27 @@ export function Inspector({
         <>
           <section>
             <div className="heading">
-              <h2>Pisau</h2>
-              <Info topic="Pisau">
+              <h2>{t('Pisau')}</h2>
+              <Info topic={t('Pisau')}>
                 <p>
-                  Offset adalah jarak ujung pisau dari porosnya. Kalau sudut hasil potong membulat atau
-                  berekor, sesuaikan angka ini.
+                  {t(
+                    'Offset adalah jarak ujung pisau dari porosnya. Kalau sudut hasil potong membulat atau berekor, sesuaikan angka ini.',
+                  )}
                 </p>
-                <p>Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.</p>
-                <p>Untuk pulpen, isi keduanya 0.</p>
                 <p>
-                  Kecepatan dan tekanan panel hanya catatan, tidak dikirim ke mesin. Kecepatannya juga dipakai
-                  untuk memperkirakan waktu. Semua angka di bagian ini diingat untuk tiap jenis bahan.
+                  {t('Overcut melebihkan potongan melewati titik awal, supaya bentuk benar-benar menutup.')}
+                </p>
+                <p>{t('Untuk pulpen, isi keduanya 0.')}</p>
+                <p>
+                  {t(
+                    'Kecepatan dan tekanan panel hanya catatan, tidak dikirim ke mesin. Kecepatannya juga dipakai untuk memperkirakan waktu. Semua angka di bagian ini diingat untuk tiap jenis bahan.',
+                  )}
                 </p>
               </Info>
             </div>
             <div className="grid">
               <NumberField
-                label="Kecepatan di panel"
+                label={t('Kecepatan di panel')}
                 unit="mm/s"
                 value={s.panelSpeed}
                 min={5}
@@ -457,7 +486,7 @@ export function Inspector({
                 onChange={(panelSpeed) => set({ panelSpeed })}
               />
               <NumberField
-                label="Tekanan di panel"
+                label={t('Tekanan di panel')}
                 unit="gram"
                 value={s.panelForce}
                 min={0}
@@ -467,12 +496,12 @@ export function Inspector({
             </div>
             <p className="hint">
               {s.panelForce
-                ? `Samakan panel mesin dengan angka ini sebelum memotong ${kind}.`
-                : `Belum ada catatan tekanan untuk ${kind}. Isi setelah tes potongnya berhasil.`}
+                ? t('Samakan panel mesin dengan angka ini sebelum memotong {kind}.', { kind })
+                : t('Belum ada catatan tekanan untuk {kind}. Isi setelah tes potongnya berhasil.', { kind })}
             </p>
             <div className="grid">
               <NumberField
-                label="Offset pisau"
+                label={t('Offset pisau')}
                 unit="mm"
                 value={s.offset}
                 min={0}
@@ -481,7 +510,7 @@ export function Inspector({
                 onChange={(offset) => set({ offset })}
               />
               <NumberField
-                label="Overcut"
+                label={t('Overcut')}
                 unit="mm"
                 value={s.overcut}
                 min={0}
@@ -491,12 +520,12 @@ export function Inspector({
               />
             </div>
             <CheckField checked={s.controlOn} onChange={(controlOn) => set({ controlOn })}>
-              Atur kecepatan dan tekanan dari sini
+              {t('Atur kecepatan dan tekanan dari sini')}
             </CheckField>
             {s.controlOn && (
               <div className="grid">
                 <NumberField
-                  label="Kecepatan"
+                  label={t('Kecepatan')}
                   unit="mm/s"
                   value={s.speed}
                   min={10}
@@ -505,7 +534,7 @@ export function Inspector({
                   onChange={(speed) => set({ speed })}
                 />
                 <NumberField
-                  label="Tekanan"
+                  label={t('Tekanan')}
                   unit="gram"
                   value={s.force}
                   min={10}
@@ -514,7 +543,7 @@ export function Inspector({
                   onChange={(force) => set({ force })}
                 />
                 <SelectField
-                  label="Satuan kecepatan mesin"
+                  label={t('Satuan kecepatan mesin')}
                   value={s.speedUnit}
                   onChange={(speedUnit) => set({ speedUnit })}
                   options={[
@@ -526,10 +555,12 @@ export function Inspector({
             )}
             <p className="hint">
               {!s.controlOn
-                ? 'Kecepatan dan tekanan mengikuti panel mesin.'
+                ? t('Kecepatan dan tekanan mengikuti panel mesin.')
                 : s.language === 'dmpl'
-                  ? 'Hanya berlaku untuk HPGL. Sekarang mesin mengikuti panel.'
-                  : 'Belum terbukti didukung mesin ini. Mulai dari tekanan rendah, lalu cek dengan tes huruf F.'}
+                  ? t('Hanya berlaku untuk HPGL. Sekarang mesin mengikuti panel.')
+                  : t(
+                      'Belum terbukti didukung mesin ini. Mulai dari tekanan rendah, lalu cek dengan tes huruf F.',
+                    )}
             </p>
           </section>
 
@@ -539,26 +570,26 @@ export function Inspector({
 
           <section>
             <details>
-              <summary>Pengaturan mesin</summary>
+              <summary>{t('Pengaturan mesin')}</summary>
               <fieldset disabled={connected}>
                 <div className="grid">
                   <SelectField
-                    label="Koneksi"
+                    label={t('Koneksi')}
                     value={s.link}
                     onChange={(link) => set({ link })}
                     options={[
-                      ['usb', 'USB langsung'],
-                      ['serial', 'Port serial'],
-                      ['simulator', 'Simulasi (tanpa mesin)'],
+                      ['usb', t('USB langsung')],
+                      ['serial', t('Port serial')],
+                      ['simulator', t('Simulasi (tanpa mesin)')],
                     ]}
                   />
                   <SelectField
-                    label="Bahasa perintah"
+                    label={t('Bahasa perintah')}
                     value={s.language}
                     onChange={(language) => set({ language })}
                     options={[
                       ['hpgl', 'HPGL'],
-                      ['dmpl', 'DMPL (cadangan)'],
+                      ['dmpl', t('DMPL (cadangan)')],
                     ]}
                   />
                   <SelectField
@@ -573,20 +604,20 @@ export function Inspector({
                     onChange={(flowControl) => set({ flowControl })}
                     options={[
                       ['hardware', 'Hardware (RTS/CTS)'],
-                      ['none', 'Tidak ada'],
+                      ['none', t('Tidak ada')],
                     ]}
                   />
                   <SelectField
-                    label="Arah gulungan"
+                    label={t('Arah gulungan')}
                     value={s.feedAxis}
                     onChange={(feedAxis) => set({ feedAxis })}
                     options={[
-                      ['x', 'Sumbu X (terbukti)'],
-                      ['y', 'Sumbu Y (belum dites)'],
+                      ['x', t('Sumbu X (terbukti)')],
+                      ['y', t('Sumbu Y (belum dites)')],
                     ]}
                   />
                   <div className="field">
-                    <label htmlFor="init">Perintah awal</label>
+                    <label htmlFor="init">{t('Perintah awal')}</label>
                     <input
                       id="init"
                       type="text"
@@ -596,13 +627,15 @@ export function Inspector({
                   </div>
                 </div>
                 <CheckField checked={s.serialSignal} onChange={(serialSignal) => set({ serialSignal })}>
-                  USB: kirim sinyal aktivasi serial saat terhubung
+                  {t('USB: kirim sinyal aktivasi serial saat terhubung')}
                 </CheckField>
-                {connected && <p className="hint">Putuskan mesin untuk mengubah pengaturan di atas.</p>}
+                {connected && (
+                  <p className="hint">{t('Putuskan mesin untuk mengubah pengaturan di atas.')}</p>
+                )}
               </fieldset>
               <div className="grid">
                 <NumberField
-                  label="Batas data di mesin"
+                  label={t('Batas data di mesin')}
                   unit="byte"
                   value={s.maxAhead}
                   min={128}
@@ -611,7 +644,7 @@ export function Inspector({
                   onChange={(maxAhead) => set({ maxAhead })}
                 />
                 <NumberField
-                  label="Unit per mm, sumbu X"
+                  label={t('Unit per mm, sumbu X')}
                   value={s.unitX}
                   min={1}
                   max={1000}
@@ -619,7 +652,7 @@ export function Inspector({
                   onChange={(unitX) => set({ unitX })}
                 />
                 <NumberField
-                  label="Unit per mm, sumbu Y"
+                  label={t('Unit per mm, sumbu Y')}
                   value={s.unitY}
                   min={1}
                   max={1000}
@@ -628,13 +661,15 @@ export function Inspector({
                 />
               </div>
               <p className="hint">
-                Unit per mm menentukan ukuran hasil potong. Pakai kalibrasi di atas untuk menghitungnya.
+                {t(
+                  'Unit per mm menentukan ukuran hasil potong. Pakai kalibrasi di atas untuk menghitungnya.',
+                )}
               </p>
               <CheckField checked={s.pacing} onChange={(pacing) => set({ pacing })}>
-                Kirim bertahap mengikuti kecepatan mesin
+                {t('Kirim bertahap mengikuti kecepatan mesin')}
               </CheckField>
               <CheckField checked={s.frontView} onChange={(frontView) => set({ frontView })}>
-                Tampilkan seperti dilihat dari depan mesin
+                {t('Tampilkan seperti dilihat dari depan mesin')}
               </CheckField>
             </details>
           </section>

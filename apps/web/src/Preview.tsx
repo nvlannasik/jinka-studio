@@ -3,6 +3,7 @@ import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useState } from 'react';
 import { paint, placesOf } from './colors';
 import { IconButton } from './IconButton';
+import { t } from './i18n';
 import { pictureIn } from './pictures';
 import { type LengthUnit, ROLLER_BEHIND_MM } from './settings';
 import { formatLength } from './text';
@@ -109,11 +110,21 @@ export const Preview = memo(function Preview(props: PreviewProps) {
   });
   return (
     <>
-      <canvas {...canvas} className="preview" role="img" aria-label="Pratinjau jalur potong di bahan" />
+      <canvas {...canvas} className="preview" role="img" aria-label={t('Pratinjau jalur potong di bahan')} />
       <div className="zoom">
-        <IconButton icon={ZoomOut} label="Perkecil" disabled={!seen} onClick={() => zoomMiddle(1 / 1.5)} />
-        <IconButton icon={ZoomIn} label="Perbesar" onClick={() => zoomMiddle(1.5)} />
-        <IconButton icon={Maximize} label="Paskan ke layar" disabled={!seen} onClick={() => setSeen(null)} />
+        <IconButton
+          icon={ZoomOut}
+          label={t('Perkecil')}
+          disabled={!seen}
+          onClick={() => zoomMiddle(1 / 1.5)}
+        />
+        <IconButton icon={ZoomIn} label={t('Perbesar')} onClick={() => zoomMiddle(1.5)} />
+        <IconButton
+          icon={Maximize}
+          label={t('Paskan ke layar')}
+          disabled={!seen}
+          onClick={() => setSeen(null)}
+        />
       </div>
     </>
   );

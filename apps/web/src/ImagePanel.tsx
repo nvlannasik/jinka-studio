@@ -1,6 +1,7 @@
 import type { TraceMode } from '@jinka/core';
 import { CheckField, LengthField, NumberField, SelectField } from './fields';
 import { Info } from './Info';
+import { type Text, t } from './i18n';
 import { SENSITIVITY } from './pictures';
 import type { LengthUnit } from './settings';
 import type { Design, ImageSpec } from './useDesign';
@@ -13,7 +14,7 @@ interface ImagePanelProps {
   onSaveSvg: () => void;
 }
 
-const MODES: [TraceMode, string][] = [
+const MODES: [TraceMode, Text][] = [
   ['alpha', 'Bagian yang tidak transparan'],
   ['background', 'Selain warna latar'],
   ['dark', 'Bagian yang gelap'],
@@ -24,35 +25,42 @@ export function ImagePanel({ id, spec, design, unit, onSaveSvg }: ImagePanelProp
   return (
     <section>
       <div className="heading">
-        <h2>Gambar</h2>
-        <Info topic="Gambar">
+        <h2>{t('Gambar')}</h2>
+        <Info topic={t('Gambar')}>
           <p>
-            Garis tepi 0 memotong persis di pinggir bentuk. Untuk stiker, 2 mm memberi pinggiran di
-            sekelilingnya.
+            {t(
+              'Garis tepi 0 memotong persis di pinggir bentuk. Untuk stiker, 2 mm memberi pinggiran di sekelilingnya.',
+            )}
           </p>
           <p>
-            Jarak garis tepi tetap sama saat ukuran objek diubah. Lebar dan tinggi sudah termasuk garis tepi.
-          </p>
-          <p>Kalau ada bagian yang tidak ikut, naikkan kepekaan. Kalau latar ikut terpotong, turunkan.</p>
-          <p>
-            Gambar langsung diubah menjadi garis vektor, sama seperti SVG, jadi tidak perlu dikonversi dulu.
-            Unduh sebagai SVG kalau ingin menyuntingnya di aplikasi lain.
+            {t(
+              'Jarak garis tepi tetap sama saat ukuran objek diubah. Lebar dan tinggi sudah termasuk garis tepi.',
+            )}
           </p>
           <p>
-            Warna latar diambil dari pojok gambar. Gambar diproses di komputer ini dan tidak dikirim ke mana
-            pun.
+            {t('Kalau ada bagian yang tidak ikut, naikkan kepekaan. Kalau latar ikut terpotong, turunkan.')}
+          </p>
+          <p>
+            {t(
+              'Gambar langsung diubah menjadi garis vektor, sama seperti SVG, jadi tidak perlu dikonversi dulu. Unduh sebagai SVG kalau ingin menyuntingnya di aplikasi lain.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Warna latar diambil dari pojok gambar. Gambar diproses di komputer ini dan tidak dikirim ke mana pun.',
+            )}
           </p>
         </Info>
       </div>
       <SelectField
-        label="Yang dipotong"
+        label={t('Yang dipotong')}
         value={spec.mode}
-        options={MODES}
+        options={MODES.map(([mode, name]) => [mode, t(name)] as const)}
         onChange={(mode) => change({ mode, sensitivity: SENSITIVITY[mode] })}
       />
       <div className="grid">
         <NumberField
-          label="Kepekaan"
+          label={t('Kepekaan')}
           unit="%"
           value={Math.round(spec.sensitivity * 100)}
           min={1}
@@ -61,7 +69,7 @@ export function ImagePanel({ id, spec, design, unit, onSaveSvg }: ImagePanelProp
         />
         <LengthField
           unit={unit}
-          label="Garis tepi"
+          label={t('Garis tepi')}
           value={spec.distance}
           min={0}
           max={50}
@@ -69,7 +77,7 @@ export function ImagePanel({ id, spec, design, unit, onSaveSvg }: ImagePanelProp
         />
         <LengthField
           unit={unit}
-          label="Buang bintik di bawah"
+          label={t('Buang bintik di bawah')}
           value={spec.speck}
           min={0}
           max={50}
@@ -77,10 +85,10 @@ export function ImagePanel({ id, spec, design, unit, onSaveSvg }: ImagePanelProp
         />
       </div>
       <CheckField checked={spec.fillHoles} onChange={(fillHoles) => change({ fillHoles })}>
-        Isi lubang
+        {t('Isi lubang')}
       </CheckField>
       <button type="button" onClick={onSaveSvg}>
-        Unduh sebagai SVG
+        {t('Unduh sebagai SVG')}
       </button>
     </section>
   );

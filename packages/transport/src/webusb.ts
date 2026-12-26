@@ -13,7 +13,7 @@ const CLASS_RANK: Record<number, number> = { 7: 0, 10: 1, 255: 2 };
 export const requestUsbDevice = () => navigator.usb.requestDevice({ filters: FILTERS });
 
 export async function openUsbDevice(device: USBDevice, options: UsbOptions): Promise<MachineLink> {
-  let details = 'tanpa info antarmuka';
+  let details = '';
   try {
     await device.open();
     if (!device.configuration) await device.selectConfiguration(device.configurations[0]!.configurationValue);
@@ -23,7 +23,7 @@ export async function openUsbDevice(device: USBDevice, options: UsbOptions): Pro
     details = all
       .map(({ number, alternate: a }) => {
         const endpoints = a.endpoints.map((e) => `${e.type} ${e.direction} ${e.endpointNumber}`).join(', ');
-        return `#${number} kelas ${a.interfaceClass}/${a.interfaceSubclass}/${a.interfaceProtocol} [${endpoints}]`;
+        return `#${number} class ${a.interfaceClass}/${a.interfaceSubclass}/${a.interfaceProtocol} [${endpoints}]`;
       })
       .join('; ');
 
@@ -46,7 +46,6 @@ export async function openUsbDevice(device: USBDevice, options: UsbOptions): Pro
     }
 
     return {
-      name: device.productName || 'mesin',
       details,
       async write(data) {
         let rest = data as Uint8Array<ArrayBuffer>;
@@ -54,7 +53,7 @@ export async function openUsbDevice(device: USBDevice, options: UsbOptions): Pro
           const result = await device.transferOut(chosen.endpoint, rest);
           if (result.status !== 'ok') {
             await device.clearHalt('out', chosen.endpoint).catch(() => {});
-            throw new Error(`mesin menolak data (${result.status})`);
+            throw new Error(`mesin menolak data: ${result.status}`);
           }
           rest = rest.slice(result.bytesWritten);
         }
@@ -63,7 +62,7 @@ export async function openUsbDevice(device: USBDevice, options: UsbOptions): Pro
     };
   } catch (e) {
     await device.close().catch(() => {});
-    throw new Error(`${e instanceof Error ? e.message : e}. Info antarmuka: ${details}`);
+    throw new Error(e instanceof Error ? e.message : String(e), { cause: details });
   }
 }
 

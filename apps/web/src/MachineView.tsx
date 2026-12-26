@@ -2,6 +2,7 @@ import { bounds, type Point } from '@jinka/core';
 import { memo, useEffect, useRef, useState } from 'react';
 import { type Camera, type Point3, project, unproject, type View } from './camera';
 import { paint, placesOf } from './colors';
+import { t } from './i18n';
 import { BODY, createMachineScene, type MachineLayout, type MachineScene, PIVOT } from './machineScene';
 import { ROLLER_BEHIND_MM, ROLLER_GAP } from './settings';
 import { format } from './text';
@@ -138,19 +139,23 @@ export const MachineView = memo(function MachineView(props: MachineViewProps) {
         {...canvas}
         className="preview machine-view"
         role="img"
-        aria-label="Letak bahan, objek, dan klip di mesin"
+        aria-label={t('Letak bahan, objek, dan klip di mesin')}
       />
       <div className="camera">
         <button type="button" onClick={() => setLook(FRONT)}>
-          Dari depan
+          {t('Dari depan')}
         </button>
         <button type="button" onClick={() => setLook(ABOVE)}>
-          Dari atas
+          {t('Dari atas')}
         </button>
         <p className="hint">
           {hasWebGL
-            ? 'Tarik latar untuk memutar, gulir untuk memperbesar, tarik objek untuk menggeser. Skala sesuai penggaris; bentuk mesin hanya perkiraan.'
-            : 'Browser ini tidak bisa menampilkan mesinnya karena WebGL mati. Letak desain dan klip tetap benar.'}
+            ? t(
+                'Tarik latar untuk memutar, gulir untuk memperbesar, tarik objek untuk menggeser. Skala sesuai penggaris; bentuk mesin hanya perkiraan.',
+              )
+            : t(
+                'Browser ini tidak bisa menampilkan mesinnya karena WebGL mati. Letak desain dan klip tetap benar.',
+              )}
         </p>
       </div>
     </>
@@ -258,5 +263,5 @@ function draw(
   }
 
   for (const u of p.clamps) label(`${format(u / 10)} cm`, [u, ROLLER_BEHIND_MM, 40], '--clamp', 14, -18);
-  label('Celah roller', [ROLLER_GAP.at, ROLLER_BEHIND_MM, 0], '--bad', 12, 28);
+  label(t('Celah roller'), [ROLLER_GAP.at, ROLLER_BEHIND_MM, 0], '--bad', 12, 28);
 }

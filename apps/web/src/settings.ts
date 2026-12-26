@@ -1,5 +1,6 @@
 import { type JobOptions, type Machine, type Matrix, type Point, suggestClamps } from '@jinka/core';
 import type { Pacing } from '@jinka/transport';
+import type { Language, Text } from './i18n';
 
 export type LengthUnit = 'mm' | 'cm';
 
@@ -13,24 +14,24 @@ export const CLAMP_WIDTH_MM = 30;
 export const ROLLER_BEHIND_MM = 20;
 
 /** Name, width across the machine and length along the feed. Rolls have no length. */
-export const MATERIALS: readonly (readonly [name: string, width: number, length?: number])[] = [
+export const MATERIALS: readonly (readonly [name: Text, width: number, length?: number])[] = [
   ['Gulungan selebar mesin', RULER_END_MM - RULER_ZERO_MM],
   ['Gulungan 50 cm', 500],
   ['Gulungan 45 cm', 450],
   ['Gulungan 30 cm', 300],
   ...(
     [
-      ['A6', 105, 148],
-      ['A5', 148, 210],
-      ['A4', 210, 297],
-      ['F4', 215, 330],
-      ['A3', 297, 420],
-      ['A3+', 329, 483],
-      ['A2', 420, 594],
+      ['A6 tegak', 'A6 rebah', 105, 148],
+      ['A5 tegak', 'A5 rebah', 148, 210],
+      ['A4 tegak', 'A4 rebah', 210, 297],
+      ['F4 tegak', 'F4 rebah', 215, 330],
+      ['A3 tegak', 'A3 rebah', 297, 420],
+      ['A3+ tegak', 'A3+ rebah', 329, 483],
+      ['A2 tegak', 'A2 rebah', 420, 594],
     ] as const
-  ).flatMap(([name, short, long]) => [
-    [`${name} tegak`, short, long] as const,
-    [`${name} rebah`, long, short] as const,
+  ).flatMap(([portrait, landscape, short, long]) => [
+    [portrait, short, long] as const,
+    [landscape, long, short] as const,
   ]),
 ];
 
@@ -83,6 +84,7 @@ export const DEFAULT_SETTINGS = {
   jogStep: 10,
   /** Only for display. Every stored length is in mm. */
   displayUnit: 'cm' as LengthUnit,
+  uiLanguage: 'id' as Language,
   frontView: true,
   theme: 'auto' as 'auto' | 'light' | 'dark',
   link: 'usb' as 'usb' | 'serial' | 'simulator',

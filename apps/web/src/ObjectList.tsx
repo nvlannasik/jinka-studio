@@ -17,6 +17,7 @@ import { type MouseEvent, memo } from 'react';
 import { SelectField } from './fields';
 import { IconButton, shortcut } from './IconButton';
 import { Info } from './Info';
+import { type Language, t } from './i18n';
 import type { LengthUnit } from './settings';
 import { type Design, type DesignObject, nameOf, type Shape, unitOf } from './useDesign';
 
@@ -24,6 +25,8 @@ interface ObjectListProps {
   design: Design;
   unit: LengthUnit;
   onUnit: (unit: LengthUnit) => void;
+  language: Language;
+  onLanguage: (language: Language) => void;
   busy: boolean;
   onAddImage: () => void;
   onAddText: () => void;
@@ -50,7 +53,8 @@ const Thumbnail = memo(function Thumbnail({ paths }: Pick<DesignObject, 'paths'>
   );
 });
 
-const typeOf = (o: DesignObject) => (o.text ? 'Teks' : o.image ? 'Gambar' : o.shape ? 'Bentuk' : 'SVG');
+const typeOf = (o: DesignObject) =>
+  o.text ? t('Teks') : o.image ? t('Gambar') : o.shape ? t('Bentuk') : 'SVG';
 
 const SHAPES = [
   ['Kotak', Square, 'box', 0],
@@ -62,6 +66,8 @@ export function ObjectList({
   design,
   unit,
   onUnit,
+  language,
+  onLanguage,
   busy,
   onAddImage,
   onAddText,
@@ -95,18 +101,22 @@ export function ObjectList({
         </button>
         <IconButton
           icon={o.hidden ? EyeOff : Eye}
-          label={`${o.hidden ? 'Tampilkan' : 'Sembunyikan'} ${nameOf(o)}`}
+          label={
+            o.hidden
+              ? t('Tampilkan {name}', { name: nameOf(o) })
+              : t('Sembunyikan {name}', { name: nameOf(o) })
+          }
           onClick={() => (o.hidden ? show(o.id) : onHide(o.id))}
         />
         <IconButton
           icon={Copy}
-          label={`Duplikat ${nameOf(o)}`}
+          label={t('Duplikat {name}', { name: nameOf(o) })}
           shortcut={shortcut('D')}
           onClick={() => onDuplicate([o])}
         />
         <IconButton
           icon={Trash2}
-          label={`Hapus ${nameOf(o)}`}
+          label={t('Hapus {name}', { name: nameOf(o) })}
           shortcut="Delete"
           onClick={() => remove([o.id])}
         />
@@ -114,21 +124,21 @@ export function ObjectList({
     );
   };
   return (
-    <nav className="layers" aria-label="Isi desain" inert={busy}>
+    <nav className="layers" aria-label={t('Isi desain')} inert={busy}>
       <div className="add">
         <button type="button" disabled={busy} onClick={onAddImage}>
           <ImagePlus size={20} aria-hidden="true" />
-          Tambah gambar
+          {t('Tambah gambar')}
         </button>
         <button type="button" disabled={busy} onClick={onAddText}>
           <Type size={20} aria-hidden="true" />
-          Tambah teks
+          {t('Tambah teks')}
         </button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button type="button" disabled={busy}>
               <Shapes size={20} aria-hidden="true" />
-              Tambah bentuk
+              {t('Tambah bentuk')}
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -136,7 +146,7 @@ export function ObjectList({
               {SHAPES.map(([name, Icon, kind, radius]) => (
                 <DropdownMenu.Item key={name} onSelect={() => onAddShape(kind, radius)}>
                   <Icon size={18} aria-hidden="true" />
-                  {name}
+                  {t(name)}
                 </DropdownMenu.Item>
               ))}
             </DropdownMenu.Content>
@@ -144,42 +154,56 @@ export function ObjectList({
         </DropdownMenu.Root>
       </div>
       <div className="heading">
-        <h2 id="objects">Objek</h2>
-        <Info topic="Objek">
+        <h2 id="objects">{t('Objek')}</h2>
+        <Info topic={t('Objek')}>
           <p>
-            Semua objek dipotong sekaligus. Pilih lewat daftar ini, atau klik dan geser langsung di pratinjau.
-          </p>
-          <p>Di tampilan Bahan, tarik sudut untuk mengubah ukuran dan klik tombol bulat untuk memutar 90°.</p>
-          <p>
-            Objek menempel ke tepi dan tengah bahan atau objek lain. Tahan Alt (Option) untuk menggeser bebas.
+            {t(
+              'Semua objek dipotong sekaligus. Pilih lewat daftar ini, atau klik dan geser langsung di pratinjau.',
+            )}
           </p>
           <p>
-            Shift + klik memilih beberapa objek. {shortcut('A')} memilih semuanya, {shortcut('G')}{' '}
-            menjadikannya grup.
+            {t(
+              'Di tampilan Bahan, tarik sudut untuk mengubah ukuran dan klik tombol bulat untuk memutar 90°.',
+            )}
           </p>
           <p>
-            Ikon mata menyembunyikan objek, misalnya yang sudah dipotong dari lembar ini. Objek itu tidak
-            dicetak dan tidak dipotong. Bayangannya tetap terlihat, supaya tempatnya tidak terpakai lagi.
+            {t(
+              'Objek menempel ke tepi dan tengah bahan atau objek lain. Tahan Alt (Option) untuk menggeser bebas.',
+            )}
           </p>
           <p>
-            Tombol panah menggeser objek terpilih 1 mm, dengan Shift 10 mm. {shortcut('D')} menduplikat,
-            Delete menghapus.
+            {t('Shift + klik memilih beberapa objek. {all} memilih semuanya, {group} menjadikannya grup.', {
+              all: shortcut('A'),
+              group: shortcut('G'),
+            })}
           </p>
           <p>
-            Jangan sampai garis dua objek bersilangan. Pisau memotong keduanya, dan stiker terpotong di
-            persilangan itu.
+            {t(
+              'Ikon mata menyembunyikan objek, misalnya yang sudah dipotong dari lembar ini. Objek itu tidak dicetak dan tidak dipotong. Bayangannya tetap terlihat, supaya tempatnya tidak terpakai lagi.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Tombol panah menggeser objek terpilih 1 mm, dengan Shift 10 mm. {copy} menduplikat, Delete menghapus.',
+              { copy: shortcut('D') },
+            )}
+          </p>
+          <p>
+            {t(
+              'Jangan sampai garis dua objek bersilangan. Pisau memotong keduanya, dan stiker terpotong di persilangan itu.',
+            )}
           </p>
         </Info>
       </div>
       {!objects.length && (
-        <p className="hint">Gambar, teks, dan bentuk yang kamu tambahkan muncul di sini.</p>
+        <p className="hint">{t('Gambar, teks, dan bentuk yang kamu tambahkan muncul di sini.')}</p>
       )}
       <ul className="objects" aria-labelledby="objects">
         {unitsOf(objects).map((unit) =>
           unit.length === 1 ? (
             row(unit[0]!)
           ) : (
-            <li key={`grup ${unit[0]!.group}`} className="bundle">
+            <li key={`group ${unit[0]!.group}`} className="bundle">
               <button
                 type="button"
                 aria-pressed={unit.every((o) => chosenIds.includes(o.id))}
@@ -191,7 +215,7 @@ export function ObjectList({
                 }
               >
                 <Group size={15} aria-hidden="true" />
-                Grup {unit.length} objek
+                {t('Grup {n} objek', { n: unit.length })}
               </button>
               <ul className="objects">{unit.map(row)}</ul>
             </li>
@@ -200,12 +224,21 @@ export function ObjectList({
       </ul>
       <div className="units">
         <SelectField
-          label="Satuan"
+          label={t('Satuan')}
           value={unit}
           onChange={onUnit}
           options={[
             ['cm', 'cm'],
             ['mm', 'mm'],
+          ]}
+        />
+        <SelectField
+          label={t('Bahasa (Language)')}
+          value={language}
+          onChange={onLanguage}
+          options={[
+            ['id', 'Indonesia'],
+            ['en', 'English'],
           ]}
         />
       </div>

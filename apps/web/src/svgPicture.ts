@@ -1,4 +1,5 @@
 import type { Box } from '@jinka/core';
+import { t } from './i18n';
 import { readScale, readViewBox, SVG_NS, sanitize } from './importSvg';
 
 /** An SVG to print as it is. Only ever shown as an image: there browsers run no script and load nothing. */
@@ -21,7 +22,7 @@ const COLORFUL = 24;
 function parse(source: string): SVGSVGElement {
   // Again on every use, because a project file can come from anywhere too.
   const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-  if (svg.localName !== 'svg') throw new Error('Gambar SVG ini tidak bisa dibaca.');
+  if (svg.localName !== 'svg') throw new Error(t('Gambar SVG ini tidak bisa dibaca.'));
   sanitize(svg, true);
   return svg as unknown as SVGSVGElement;
 }

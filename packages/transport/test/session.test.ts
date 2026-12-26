@@ -15,7 +15,6 @@ const pacing = { speed: 100, maxAhead: 1024, enabled: false };
 /** A machine that records what it gets. `accept` can hold or refuse data. */
 function fakeLink() {
   const link = {
-    name: 'tiruan',
     received: '',
     chunks: [] as string[],
     closed: false,

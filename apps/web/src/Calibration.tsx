@@ -1,8 +1,9 @@
 import { calibrate, TEST_BOX_MM } from '@jinka/core';
 import { useState } from 'react';
 import { LengthField } from './fields';
+import { t } from './i18n';
 import type { Change, Settings } from './settings';
-import { format, formatLength } from './text';
+import { format } from './text';
 
 /** More than this is a wrong reading, or a machine that needs another kind of repair. */
 const MAX_ERROR_MM = 10;
@@ -32,21 +33,23 @@ export function Calibration({
     setAcross(TEST_BOX_MM);
     setAlong(TEST_BOX_MM);
     setDone(
-      `Koreksi dipakai: X ${format(unitX, 3)} dan Y ${format(unitY, 3)}. Potong kotaknya sekali lagi untuk memastikan.`,
+      t('Koreksi dipakai: X {x} dan Y {y}. Potong kotaknya sekali lagi untuk memastikan.', {
+        x: format(unitX, 3),
+        y: format(unitY, 3),
+      }),
     );
   }
 
   return (
     <div className="calibration">
-      <h2>Kalibrasi ukuran</h2>
+      <h2>{t('Kalibrasi ukuran')}</h2>
       <p className="hint">
-        Potong “Tes kotak {formatLength(TEST_BOX_MM, 'cm')} cm”, lalu ukur kotaknya. Kaki panjang huruf F di
-        dalamnya searah gulungan.
+        {t('Potong “Tes kotak 15 cm”, lalu ukur kotaknya. Kaki panjang huruf F di dalamnya searah gulungan.')}
       </p>
       <div className="grid">
         <LengthField
           unit={unit}
-          label="Terukur kiri-kanan"
+          label={t('Terukur kiri-kanan')}
           value={across}
           min={TEST_BOX_MM - MAX_ERROR_MM}
           max={TEST_BOX_MM + MAX_ERROR_MM}
@@ -54,7 +57,7 @@ export function Calibration({
         />
         <LengthField
           unit={unit}
-          label="Terukur searah gulungan"
+          label={t('Terukur searah gulungan')}
           value={along}
           min={TEST_BOX_MM - MAX_ERROR_MM}
           max={TEST_BOX_MM + MAX_ERROR_MM}
@@ -62,7 +65,7 @@ export function Calibration({
         />
       </div>
       <button type="button" disabled={isExact} onClick={apply}>
-        Pakai koreksi
+        {t('Pakai koreksi')}
       </button>
       {done && (
         <p className="hint" role="note">

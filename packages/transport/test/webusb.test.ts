@@ -54,7 +54,7 @@ test('prefers the printer interface', async () => {
   expect(log.claimed).toEqual([1]);
   expect([...log.endpoints]).toEqual([2]);
   expect(log.sent).toBe('IN;');
-  expect(link.details).toContain('#1 kelas 7/1/2 [bulk out 2]');
+  expect(link.details).toContain('#1 class 7/1/2 [bulk out 2]');
 });
 
 test('resends what a short transfer left behind', async () => {
@@ -85,6 +85,8 @@ test('sends the serial signal only when asked or for a CDC interface', async () 
 
 test('closes the device and names the interfaces when none is usable', async () => {
   const { usb, log } = device([alternate(3, 'interrupt', 1)]);
-  await expect(openUsbDevice(usb, options)).rejects.toThrow('#0 kelas 3/1/2');
+  await expect(openUsbDevice(usb, options)).rejects.toMatchObject({
+    cause: '#0 class 3/1/2 [interrupt out 1]',
+  });
   expect(log.closed).toBe(true);
 });

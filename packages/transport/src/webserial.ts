@@ -13,7 +13,6 @@ export async function openSerialPort(port: SerialPort, options: SerialOptions): 
   const writer = port.writable!.getWriter();
   let waiting = false;
   return {
-    name: 'port serial',
     async write(data) {
       waiting = true;
       await writer.write(data as Uint8Array<ArrayBuffer>);

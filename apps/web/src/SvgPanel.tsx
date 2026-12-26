@@ -1,5 +1,6 @@
 import { LengthField, SelectField } from './fields';
 import { Info } from './Info';
+import { t } from './i18n';
 import type { LengthUnit } from './settings';
 import type { Design, SvgSpec } from './useDesign';
 
@@ -21,31 +22,33 @@ export function SvgPanel({ id, spec, scale, unit, design }: SvgPanelProps) {
         <h2>SVG</h2>
         <Info topic="SVG">
           <p>
-            “Semua garis” memotong setiap garis di dalam SVG. Untuk logo berwarna yang dicetak, pilih “Tepi
-            luar saja”, supaya bagian dalamnya tidak ikut terpotong.
+            {t(
+              '“Semua garis” memotong setiap garis di dalam SVG. Untuk logo berwarna yang dicetak, pilih “Tepi luar saja”, supaya bagian dalamnya tidak ikut terpotong.',
+            )}
           </p>
           <p>
-            Jaraknya dihitung dari tengah garis di SVG, jadi tambah jaraknya kalau garis luarnya tebal. Jarak
-            itu ikut membesar saat ukuran diubah.
+            {t(
+              'Jaraknya dihitung dari tengah garis di SVG, jadi tambah jaraknya kalau garis luarnya tebal. Jarak itu ikut membesar saat ukuran diubah.',
+            )}
           </p>
         </Info>
       </div>
       <SelectField
-        label="Garis yang dipotong"
+        label={t('Garis yang dipotong')}
         value={spec.cut}
         onChange={(cut) =>
           design.changeSvg(id, { cut, ...(cut === 'outline' && { distance: OUTLINE_MM / scale }) })
         }
         options={[
-          ['all', 'Semua garis'],
-          ['outline', 'Tepi luar saja'],
+          ['all', t('Semua garis')],
+          ['outline', t('Tepi luar saja')],
         ]}
       />
       {spec.cut === 'outline' && (
         <div className="grid">
           <LengthField
             unit={unit}
-            label="Jarak garis tepi"
+            label={t('Jarak garis tepi')}
             value={Math.round(spec.distance * scale * 100) / 100}
             min={0}
             max={50}

@@ -13,6 +13,7 @@ import {
   Usb,
 } from 'lucide-react';
 import { IconButton, shortcut } from './IconButton';
+import { t } from './i18n';
 
 export type View = 'material' | 'machine';
 const VIEWS = [
@@ -53,27 +54,27 @@ export function TopBar(p: TopBarProps) {
         <div className="tools">
           <button type="button" className="quiet" disabled={p.busy || p.isEmpty} onClick={p.onNew}>
             <FilePlus2 size={17} aria-hidden="true" />
-            Baru
+            {t('Baru')}
           </button>
           <button type="button" className="quiet" disabled={p.busy} onClick={p.onOpen}>
             <FolderOpen size={17} aria-hidden="true" />
-            Buka
+            {t('Buka')}
           </button>
           <button type="button" className="quiet" disabled={p.isEmpty} onClick={p.onSave}>
             <Save size={17} aria-hidden="true" />
-            Simpan
+            {t('Simpan')}
           </button>
           <span className="divider" />
           <IconButton
             icon={Undo2}
-            label="Urungkan"
+            label={t('Urungkan')}
             shortcut={shortcut('Z')}
             disabled={!p.onUndo}
             onClick={p.onUndo ?? nothing}
           />
           <IconButton
             icon={Redo2}
-            label="Ulangi"
+            label={t('Ulangi')}
             shortcut={shortcut('Y')}
             disabled={!p.onRedo}
             onClick={p.onRedo ?? nothing}
@@ -81,30 +82,30 @@ export function TopBar(p: TopBarProps) {
         </div>
       </div>
       <fieldset className="segments views">
-        <legend className="hidden">Tampilan</legend>
+        <legend className="hidden">{t('Tampilan')}</legend>
         {VIEWS.map(([id, name, Icon]) => (
           <label key={id}>
             <input type="radio" name="view" checked={p.view === id} onChange={() => p.onView(id)} />
             <span>
               <Icon size={16} aria-hidden="true" />
-              {name}
+              {t(name)}
             </span>
           </label>
         ))}
       </fieldset>
       <div className="tools end">
-        {p.onUpdate && <IconButton icon={ArrowUpCircle} label="Versi baru siap" onClick={p.onUpdate} />}
+        {p.onUpdate && <IconButton icon={ArrowUpCircle} label={t('Versi baru siap')} onClick={p.onUpdate} />}
         <IconButton
           icon={p.isDark ? Sun : Moon}
-          label={p.isDark ? 'Tema terang' : 'Tema gelap'}
+          label={p.isDark ? t('Tema terang') : t('Tema gelap')}
           onClick={p.onTheme}
         />
         <span className="connection" data-on={p.connected}>
-          {!p.connected ? 'Belum terhubung' : p.isSimulator ? 'Simulasi' : 'Mesin terhubung'}
+          {!p.connected ? t('Belum terhubung') : p.isSimulator ? t('Simulasi') : t('Mesin terhubung')}
         </span>
         <button type="button" className={p.connected ? '' : 'strong'} disabled={p.busy} onClick={p.onConnect}>
           {p.connected ? <Unplug size={17} aria-hidden="true" /> : <Usb size={17} aria-hidden="true" />}
-          {p.connected ? 'Putuskan' : 'Hubungkan mesin'}
+          {p.connected ? t('Putuskan') : t('Hubungkan mesin')}
         </button>
       </div>
     </header>

@@ -55,6 +55,7 @@ import { loadCurrent, saveCurrent } from './autosave';
 import { isPrintable, printBoxOf } from './colors';
 import { ImagePanel } from './ImagePanel';
 import { Inspector } from './Inspector';
+import { setLanguage, t, tKnown } from './i18n';
 import { importSvg } from './importSvg';
 import { MachinePanel } from './MachinePanel';
 import { coversMark, MARK_PLACES, marksOn, REGISTER_PROBLEMS } from './marks';
@@ -65,6 +66,7 @@ import { PrintSheet } from './PrintSheet';
 import { ProcessPanel, type Run } from './ProcessPanel';
 import { artOf } from './pictures';
 import { type Project, readProject, writeProject } from './project';
+import { Rich } from './Rich';
 import { SvgPanel } from './SvgPanel';
 import {
   clampsFor,
@@ -86,7 +88,7 @@ import { steadySleep } from './steadySleep';
 import { loadArt, readArt } from './svgPicture';
 import { TextPanel } from './TextPanel';
 import { TopBar, type View } from './TopBar';
-import { explainProblem, format, formatDuration, formatLength, type Limits } from './text';
+import { explainProblem, format, formatDuration, type Limits, messageOf, withUnit } from './text';
 import { type DesignObject, nameOf, scaleOf, useDesign } from './useDesign';
 import { useUpdate } from './useUpdate';
 
@@ -98,7 +100,6 @@ const TABS = [
   ['machine', 'Mesin', SlidersHorizontal],
 ] as const;
 type Tab = (typeof TABS)[number][0];
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Whether a print of one is also right for the other. */
 const looksSame = (a: DesignObject, b: DesignObject) =>
@@ -108,8 +109,10 @@ const looksSame = (a: DesignObject, b: DesignObject) =>
 
 export function App() {
   const [settings, setSettings] = useState(loadSettings);
+  // Before anything is written below. Everything is drawn again when this setting changes.
+  setLanguage(settings.uiLanguage);
   const [status, setStatus] = useState({
-    text: 'Tambah gambar, teks, atau bentuk, atau hubungkan mesin lalu tes huruf F.',
+    text: t('Tambah gambar, teks, atau bentuk, atau hubungkan mesin lalu tes huruf F.'),
     bad: false,
   });
   const [view, setView] = useState<View>('material');
@@ -132,19 +135,26 @@ export function App() {
       changeRun({ ratio: e.ratio, left: e.left, isSent: e.isSent, isStalled: false });
     else if (e.type === 'stalled') {
       changeRun({ isStalled: true });
-      const fix =
+      const advice =
         settings.link === 'usb'
-          ? 'nyalakan sinyal aktivasi serial di Pengaturan mesin'
-          : 'ubah Flow control ke "Tidak ada"';
+          ? t(
+              'Mesin belum menerima data. Pastikan mesin online. Jika diam sejak awal, tekan Batalkan, nyalakan sinyal aktivasi serial di Pengaturan mesin, lalu hubungkan ulang.',
+            )
+          : t(
+              'Mesin belum menerima data. Pastikan mesin online. Jika diam sejak awal, tekan Batalkan, ubah Flow control ke “Tidak ada”, lalu hubungkan ulang.',
+            );
+      say(advice, true);
+    } else if (e.action === 'send')
       say(
-        `Mesin belum menerima data. Pastikan mesin online. Jika diam sejak awal, tekan Batalkan, ${fix}, lalu hubungkan ulang.`,
+        t('Pengiriman terputus: {reason}. Cek kabel, lalu hubungkan ulang.', { reason: tKnown(e.reason) }),
         true,
       );
-    } else if (e.action === 'send')
-      say(`Pengiriman terputus: ${e.reason}. Cek kabel, lalu hubungkan ulang.`, true);
     else {
-      const reason = e.reason === 'timeout' ? 'mesin tidak menerima data' : e.reason;
-      say(`Pisau tidak bisa digeser: ${reason}. Pastikan mesin online, lalu hubungkan ulang.`, true);
+      const reason = e.reason === 'timeout' ? t('mesin tidak menerima data') : tKnown(e.reason);
+      say(
+        t('Pisau tidak bisa digeser: {reason}. Pastikan mesin online, lalu hubungkan ulang.', { reason }),
+        true,
+      );
     }
   };
   const latestOnEvent = useRef(onEvent);
@@ -169,17 +179,18 @@ export function App() {
     }));
   useEffect(() => saveSettings(settings), [settings]);
 
-  const { theme } = settings;
+  const { theme, uiLanguage } = settings;
   const isDark =
     theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   // Before the pictures are drawn, which read their colors from the page.
   useLayoutEffect(() => {
+    document.documentElement.lang = uiLanguage;
     document.documentElement.dataset.theme = theme;
     // The title bar of the installed app.
     document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = isDark
       ? '#17191e'
       : '#ffffff';
-  }, [theme, isDark]);
+  }, [theme, isDark, uiLanguage]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -187,7 +198,7 @@ export function App() {
       if (!device.current || gone !== device.current) return;
       device.current = null;
       session.unplugged();
-      setStatus({ text: 'Kabel mesin terlepas. Pasang lagi, lalu hubungkan ulang.', bad: true });
+      setStatus({ text: t('Kabel mesin terlepas. Pasang lagi, lalu hubungkan ulang.'), bad: true });
     };
     navigator.usb?.addEventListener('disconnect', (e) => unplugged(e.device), { signal: controller.signal });
     navigator.serial?.addEventListener('disconnect', (e) => unplugged(e.target), {
@@ -246,7 +257,9 @@ export function App() {
       .then((project) => {
         if (!isGone) restore.current(project);
       })
-      .catch(() => setStatus({ text: 'Desain terakhir tidak bisa dipulihkan dari browser ini.', bad: true }))
+      .catch(() =>
+        setStatus({ text: t('Desain terakhir tidak bisa dipulihkan dari browser ini.'), bad: true }),
+      )
       .finally(() => {
         if (!isGone) setIsRestored(true);
       });
@@ -319,29 +332,29 @@ export function App() {
     );
   });
   const printProblem = !printed.length
-    ? 'Beri warna pada objek di tab Objek, atau tambahkan gambar.'
+    ? t('Beri warna pada objek di tab Objek, atau tambahkan gambar.')
     : isPrinted && !job
-      ? 'Semua objek hanya dicetak. Matikan pilihan di atas untuk mencetak tanpa tanda.'
+      ? t('Semua objek hanya dicetak. Matikan pilihan di atas untuk mencetak tanpa tanda.')
       : !isOnSheet || (isPrinted && job?.problem)
-        ? 'Desain belum muat di lembar ini.'
+        ? t('Desain belum muat di lembar ini.')
         : coversMark(printed, places, mirror, margin, settings.bleed, marks)
-          ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
+          ? t('Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.')
           : undefined;
 
   const penProblem = !job
-    ? 'Belum ada garis yang akan dipotong.'
+    ? t('Belum ada garis yang akan dipotong.')
     : job.problem
-      ? 'Desain belum muat di lembar ini.'
+      ? t('Desain belum muat di lembar ini.')
       : coversMark(active, places, mirror, margin, 0, marks)
-        ? 'Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.'
+        ? t('Ada objek yang menutupi tanda cetak. Geser menjauh dari pojok lembar.')
         : !machine.connected
-          ? 'Hubungkan mesin dulu.'
+          ? t('Hubungkan mesin dulu.')
           : machine.busy || machine.moving
-            ? 'Tunggu mesin selesai.'
+            ? t('Tunggu mesin selesai.')
             : hasMarks && !matrix
               ? lastMatrix
-                ? 'Catat tanda 1 dengan pulpen dulu.'
-                : 'Catat ketiga tanda dengan pulpen dulu.'
+                ? t('Catat tanda 1 dengan pulpen dulu.')
+                : t('Catat ketiga tanda dengan pulpen dulu.')
               : undefined;
 
   const clamps = useMemo(() => clampsFor(settings, machine.origin), [settings, machine.origin]);
@@ -465,24 +478,25 @@ export function App() {
         const project = readProject(await file.text());
         openProject(project);
         changeSettings(project.material);
-        return say('Proyek dibuka. Klik Urungkan untuk kembali ke desain sebelumnya.');
+        return say(t('Proyek dibuka. Klik Urungkan untuk kembali ke desain sebelumnya.'));
       }
       if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
         setTab('object');
         await design.addImage(file.name, new Uint8Array(await file.arrayBuffer()), settings.gap, room);
-        return say('Gambar ditambahkan. Periksa garis potong dan ukurannya sebelum memotong.');
+        return say(t('Gambar ditambahkan. Periksa garis potong dan ukurannya sebelum memotong.'));
       }
       const text = await file.text();
       const { paths, notes, view } = importSvg(text);
-      if (!paths.length) throw new Error(`Tidak ada garis vektor di SVG ini. ${notes.join(' ')}`);
+      if (!paths.length)
+        throw new Error([t('Tidak ada garis vektor di SVG ini.'), ...notes.map(tKnown)].join(' '));
       const box = bounds(paths);
-      if (box.w <= 0 && box.h <= 0) throw new Error('Desain kosong.');
+      if (box.w <= 0 && box.h <= 0) throw new Error(t('Desain kosong.'));
       const { art, isColorful } = await readArt(text, view);
       await loadArt(art);
       const svg = { art, lines: paths, cut: 'all' as const, distance: 0, isColored: isColorful };
       setTab('object');
       design.addSvg(file.name, { paths, notes }, svg, settings.gap, room);
-      say('SVG ditambahkan. Periksa ukurannya sebelum memotong.');
+      say(t('SVG ditambahkan. Periksa ukurannya sebelum memotong.'));
     } catch (e) {
       say(messageOf(e), true);
     }
@@ -493,17 +507,19 @@ export function App() {
     // ponytail: packing starts from an empty sheet. Give `pack` the used places if this is asked for.
     if (active.length < objects.length)
       return say(
-        'Susun otomatis belum bisa menghindari objek yang disembunyikan. Geser objek baru ke tempat kosong.',
+        t(
+          'Susun otomatis belum bisa menghindari objek yang disembunyikan. Geser objek baru ke tempat kosong.',
+        ),
         true,
       );
     const { length, ...room } = roomToPack(settings, machine.origin);
     if (design.pack({ ...room, ...(isFull && { fillLength: length }) }))
       say(
         isFull
-          ? 'Lembar dipenuhi. Bagian yang lepas dari roller dibiarkan kosong.'
-          : 'Susunan paling hemat dipakai.',
+          ? t('Lembar dipenuhi. Bagian yang lepas dari roller dibiarkan kosong.')
+          : t('Susunan paling hemat dipakai.'),
       );
-    else say('Tidak muat di bahan ini. Kecilkan objek atau jarak dari tepi bahan.', true);
+    else say(t('Tidak muat di bahan ini. Kecilkan objek atau jarak dari tepi bahan.'), true);
   }
 
   function placeSheet(found: Matrix) {
@@ -515,7 +531,12 @@ export function App() {
     const next = [...found, machine.head];
     if (next.length < 3) {
       setFound(next);
-      return say(`Tanda ${next.length} dicatat. Lanjut ke tanda ${MARK_PLACES[next.length]}.`);
+      return say(
+        t('Tanda {n} dicatat. Lanjut ke tanda {place}.', {
+          n: next.length,
+          place: t(MARK_PLACES[next.length]!),
+        }),
+      );
     }
     try {
       const { matrix, scale, degrees } = register(marks, next);
@@ -524,16 +545,23 @@ export function App() {
       // Three marks that are all off by as much fit together perfectly, so this is the only sign of it.
       const moved = lastMatrix ? dist(placeOn(lastMatrix, marks[0]!), next[0]!) : 0;
       say(
-        `Letak cetakan ditemukan: ukuran ${format(scale * 100)}%, miring ${format(Math.abs(degrees))}°. ${
+        [
+          t('Letak cetakan ditemukan: ukuran {size}%, miring {tilt}°.', {
+            size: format(scale * 100),
+            tilt: format(Math.abs(degrees)),
+          }),
           moved > MAX_TOOL_MM
-            ? `Lembarnya bergeser ${formatLength(moved, unit)} ${unit} dari tempatnya tadi. Kalau lembar itu tidak dipindah, tandanya salah catat: klik Catat ulang.`
-            : 'Cek dulu dengan Keliling desain.'
-        }`,
+            ? t(
+                'Lembarnya bergeser {length} dari tempatnya tadi. Kalau lembar itu tidak dipindah, tandanya salah catat: klik Catat ulang.',
+                { length: withUnit(moved, unit) },
+              )
+            : t('Cek dulu dengan Keliling desain.'),
+        ].join(' '),
       );
     } catch (e) {
       if (!(e instanceof RegisterError)) throw e;
       forgetMarks();
-      say(`${REGISTER_PROBLEMS[e.code]} Catat lagi dari tanda pertama.`, true);
+      say(`${t(REGISTER_PROBLEMS[e.code])} ${t('Catat lagi dari tanda pertama.')}`, true);
     }
   }
   /** The one mark that was recorded is enough, because the sheet is still where it was. */
@@ -543,13 +571,19 @@ export function App() {
       const { matrix, moved } = sameSheet(lastMatrix, marks[0]!, found[0]);
       placeSheet(matrix);
       say(
-        `Letak lembar diketahui. Ujung alat ini berbeda ${formatLength(moved, unit)} ${unit} dari yang tadi, dan itu sudah diperhitungkan. Cek dulu dengan Keliling desain.`,
+        t(
+          'Letak lembar diketahui. Ujung alat ini berbeda {length} dari yang tadi, dan itu sudah diperhitungkan. Cek dulu dengan Keliling desain.',
+          { length: withUnit(moved, unit) },
+        ),
       );
     } catch (e) {
       if (!(e instanceof RegisterError)) throw e;
       forgetMarks();
       say(
-        `Tanda 1 tercatat ${formatLength(e.mm ?? 0, unit)} ${unit} dari tempatnya. Klik Geser ke tanda 1, tepatkan ujungnya di tanda +, lalu catat lagi.`,
+        t(
+          'Tanda 1 tercatat {length} dari tempatnya. Klik Geser ke tanda 1, tepatkan ujungnya di tanda +, lalu catat lagi.',
+          { length: withUnit(e.mm ?? 0, unit) },
+        ),
         true,
       );
     }
@@ -574,11 +608,11 @@ export function App() {
       else if (link === 'usb') {
         if (!navigator.usb)
           return say(
-            'Browser ini tidak mendukung WebUSB. Pakai Chrome atau Edge di komputer, atau Unduh .plt.',
+            t('Browser ini tidak mendukung WebUSB. Pakai Chrome atau Edge di komputer, atau Unduh .plt.'),
             true,
           );
         const usb = await requestUsbDevice().catch(() => null);
-        if (!usb) return say('Tidak ada perangkat yang dipilih.');
+        if (!usb) return say(t('Tidak ada perangkat yang dipilih.'));
         const opened = await openUsbDevice(usb, { baudRate, serialSignal });
         device.current = usb;
         setDetails(opened.details);
@@ -586,23 +620,28 @@ export function App() {
       } else {
         if (!navigator.serial)
           return say(
-            'Browser ini tidak mendukung Web Serial. Pakai Chrome atau Edge di komputer, atau Unduh .plt.',
+            t('Browser ini tidak mendukung Web Serial. Pakai Chrome atau Edge di komputer, atau Unduh .plt.'),
             true,
           );
         const port = await navigator.serial.requestPort().catch(() => null);
-        if (!port) return say('Tidak ada port yang dipilih.');
+        if (!port) return say(t('Tidak ada port yang dipilih.'));
         const opened = await openSerialPort(port, { baudRate, flowControl });
         device.current = port;
         session.attach(opened);
       }
       say(
         link === 'simulator'
-          ? 'Simulasi aktif. Tidak ada yang dikirim ke mesin.'
-          : 'Mesin terhubung. Pasang bahan bekas, lalu tes huruf F.',
+          ? t('Simulasi aktif. Tidak ada yang dikirim ke mesin.')
+          : t('Mesin terhubung. Pasang bahan bekas, lalu tes huruf F.'),
       );
     } catch (e) {
+      const usb = e instanceof Error && typeof e.cause === 'string' ? e.cause : '';
       say(
-        `Mesin tidak bisa dibuka. Tutup software lain yang memakainya, lalu coba lagi. (${messageOf(e)})`,
+        t('Mesin tidak bisa dibuka. Tutup software lain yang memakainya, lalu coba lagi. ({reason})', {
+          reason: [messageOf(e), usb && t('Info USB: {details}', { details: usb })]
+            .filter(Boolean)
+            .join('. '),
+        }),
         true,
       );
     }
@@ -611,7 +650,7 @@ export function App() {
   async function disconnect() {
     device.current = null;
     await session.disconnect();
-    say('Koneksi diputus.');
+    say(t('Koneksi diputus.'));
   }
 
   async function send(title: string, commands: Command[], done: string, design: typeof cut = null) {
@@ -619,7 +658,7 @@ export function App() {
     const running = { ratio: 0, left: null, isSent: false, isStalled: false, took: 0 };
     setRun({ title, job: design && job, phase: 'running', ...running });
     setCut(null);
-    say('Mengirim ke mesin.');
+    say(t('Mengirim ke mesin.'));
     const result = await session.send(commands, pacing, liftBlade(toMachine(settings)));
     // Without its cable the machine was not stopped by the user.
     const isUnplugged = settings.link !== 'simulator' && device.current === null;
@@ -632,9 +671,9 @@ export function App() {
       setCut(design);
     }
     if (result === 'stopped' && device.current !== null)
-      say('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.');
+      say(t('Pengiriman dihentikan. Reset mesin sebelum menghubungkan lagi.'));
     if (result === 'stopped' && settings.link === 'simulator')
-      say('Simulasi dihentikan. Di mesin asli, Reset mesin sebelum menghubungkan lagi.');
+      say(t('Simulasi dihentikan. Di mesin asli, Reset mesin sebelum menghubungkan lagi.'));
     return result;
   }
   /** The sheet stays as it is, with its marks. Another tool may come next, so the marks are recorded again. */
@@ -648,17 +687,21 @@ export function App() {
     setLastMatrix(matrix);
     // Nothing that is still to come is on it. The copies are objects of their own now.
     setPrintedFrom({ sheet: String([mirror, materialWidth, materialLength, margin, [[0, 0]]]), objects: [] });
-    say('Yang sudah dipotong disembunyikan. Tambahkan objek baru di tempat yang kosong.');
+    say(t('Yang sudah dipotong disembunyikan. Tambahkan objek baru di tempat yang kosong.'));
   }
   function continueAfterCut() {
     if (!cut) return;
     const { length: cutLength } = cut;
     session.advanceOrigin(cutLength);
     setCut(null);
-    if (!isSheet) return say('Awal potong dipindah ke belakang potongan tadi.');
+    if (!isSheet) return say(t('Awal potong dipindah ke belakang potongan tadi.'));
     const left = Math.max(10, materialLength - cutLength);
     changeSettings({ materialLength: left });
-    say(`Awal potong dipindah ke belakang potongan tadi. Sisa lembaran ${formatLength(left, unit)} ${unit}.`);
+    say(
+      t('Awal potong dipindah ke belakang potongan tadi. Sisa lembaran {length}.', {
+        length: withUnit(left, unit),
+      }),
+    );
   }
   /** For shapes that are not part of the job, which the encoder may still refuse. */
   function sendShapes(title: string, shapes: Point[][], done: string, penUp = false) {
@@ -670,10 +713,10 @@ export function App() {
       say(explainProblem(e, unit, limits), true);
     }
   }
-  const sent = 'Semua data terkirim. Tunggu mesin selesai memotong.';
+  const sent = t('Semua data terkirim. Tunggu mesin selesai memotong.');
   const sendTest = (shapes: Path[]) =>
     sendShapes(
-      'Sedang memotong tes',
+      t('Sedang memotong tes'),
       shapes.map((shape) => toolpath(shape, settings.offset, settings.overcut)),
       sent,
     );
@@ -695,9 +738,11 @@ export function App() {
       setLastMatrix(matrix ?? [1, 0, 0, 1, ...machine.origin]);
       setPrintedFrom({ sheet, objects: active });
       const result = await send(
-        'Sedang menggambar dengan pulpen',
+        t('Sedang menggambar dengan pulpen'),
         commands,
-        'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu klik Geser ke tanda 1.',
+        t(
+          'Semua data terkirim. Tunggu pulpen selesai, ganti pulpen dengan pisau, lalu klik Geser ke tanda 1.',
+        ),
       );
       // Only half of it is on the sheet.
       if (result !== 'sent') setPrintedFrom(printedFrom);
@@ -709,19 +754,19 @@ export function App() {
 
   function download(content: BlobPart, type: string, extension: string, object = objects[0]) {
     const url = URL.createObjectURL(new Blob([content], { type }));
-    const name = (object ? nameOf(object) : 'desain')
+    const name = (object ? nameOf(object) : t('desain'))
       .replace(/\.(svg|png|jpe?g|webp|gif|bmp)$/i, '')
       .replace(/[^\p{L}\p{N} _-]/gu, '');
     Object.assign(document.createElement('a'), {
       href: url,
-      download: `${name || 'desain'}.${extension}`,
+      download: `${name || t('desain')}.${extension}`,
     }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
   async function save() {
     try {
       download(writeProject(await snapshot()), 'application/json', 'jinka');
-      say('Proyek disimpan ke folder unduhan.');
+      say(t('Proyek disimpan ke folder unduhan.'));
     } catch (e) {
       fail(e);
     }
@@ -738,9 +783,11 @@ export function App() {
   const notes = active.flatMap((o) =>
     o.notes.map((note) => ({
       key: `${o.id} ${note}`,
-      text: objects.length > 1 ? `${nameOf(o)}: ${note}` : note,
+      text: objects.length > 1 ? `${nameOf(o)}: ${tKnown(note)}` : tKnown(note),
     })),
   );
+  const named = (some: DesignObject[]) =>
+    some.length > 1 ? t('{n} objek', { n: some.length }) : nameOf(some[0]!);
   const printOnly = active.filter((o) => o.printOnly);
   const seconds = job ? ((job.cutLength + job.travelLength) / pacing.speed) * SLOWDOWN : 0;
 
@@ -749,7 +796,7 @@ export function App() {
       <TopBar
         onUpdate={
           hasUpdate
-            ? () => say('Versi baru siap. Tutup semua jendela Jinka Studio, lalu buka lagi.')
+            ? () => say(t('Versi baru siap. Tutup semua jendela Jinka Studio, lalu buka lagi.'))
             : undefined
         }
         view={view}
@@ -762,7 +809,7 @@ export function App() {
         onNew={() => {
           design.clear();
           changeSettings({ hasMarks: false });
-          say('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.');
+          say(t('Desain dikosongkan. Klik Urungkan untuk mengembalikannya.'));
         }}
         onOpen={() => projectInput.current?.click()}
         onSave={save}
@@ -798,6 +845,12 @@ export function App() {
         design={design}
         unit={unit}
         onUnit={(displayUnit) => changeSettings({ displayUnit })}
+        language={uiLanguage}
+        onLanguage={(uiLanguage) => {
+          changeSettings({ uiLanguage });
+          setLanguage(uiLanguage);
+          say(t('Bahasa diganti.'));
+        }}
         busy={machine.busy}
         onAddImage={() => fileInput.current?.click()}
         onAddText={addText}
@@ -836,7 +889,7 @@ export function App() {
       >
         <div className="stage" data-view={view}>
           {/* What is on the screen is what is being cut, so it must not change meanwhile. */}
-          <div className="picture" inert={machine.busy}>
+          <div key={uiLanguage} className="picture" inert={machine.busy}>
             {view === 'machine' ? (
               <Suspense fallback={null}>
                 <MachineView
@@ -863,13 +916,13 @@ export function App() {
           {!objects.length && view === 'material' && (
             <div className="empty">
               <ImageDown size={40} strokeWidth={1.5} aria-hidden="true" />
-              <p>Jatuhkan SVG, PNG, atau JPG di sini</p>
+              <p>{t('Jatuhkan SVG, PNG, atau JPG di sini')}</p>
               <div className="pair">
                 <button type="button" className="strong" onClick={() => fileInput.current?.click()}>
-                  Pilih file
+                  {t('Pilih file')}
                 </button>
                 <button type="button" onClick={addText}>
-                  Mulai dari teks
+                  {t('Mulai dari teks')}
                 </button>
               </div>
             </div>
@@ -909,13 +962,13 @@ export function App() {
             onSetOrigin={() => {
               session.setOrigin();
               setCut(null);
-              say('Awal potong diset ke posisi pisau sekarang.');
+              say(t('Awal potong diset ke posisi pisau sekarang.'));
             }}
             onResync={() => {
               session.resync();
               setCut(null);
               forgetSheet();
-              say('Posisi di app disamakan dengan Origin mesin.');
+              say(t('Posisi di app disamakan dengan Origin mesin.'));
             }}
             onTest={() => sendTest([testShape()])}
             onTestBox={() => sendTest(testBox())}
@@ -930,11 +983,11 @@ export function App() {
           value={tab}
           onValueChange={(value) => setTab(value as Tab)}
         >
-          <Tabs.List className="tablist" aria-label="Setelan">
+          <Tabs.List className="tablist" aria-label={t('Setelan')}>
             {TABS.map(([id, name, Icon]) => (
               <Tabs.Trigger key={id} value={id}>
                 <Icon size={16} aria-hidden="true" />
-                {name}
+                {t(name)}
               </Tabs.Trigger>
             ))}
           </Tabs.List>
@@ -942,8 +995,9 @@ export function App() {
             {tab === 'object' && isLocked && (
               <section>
                 <p className="hint">
-                  Objek ini disembunyikan, jadi tidak dicetak, tidak dipotong, dan tidak bisa diubah. Klik
-                  ikon mata di daftar objek untuk menampilkannya lagi.
+                  {t(
+                    'Objek ini disembunyikan, jadi tidak dicetak, tidak dipotong, dan tidak bisa diubah. Klik ikon mata di daftar objek untuk menampilkannya lagi.',
+                  )}
                 </p>
               </section>
             )}
@@ -953,14 +1007,14 @@ export function App() {
                 id={selected.id}
                 spec={selected.image}
                 onSaveSvg={() => {
-                  if (!selected.paths.length) return say('Belum ada garis potong untuk disimpan.', true);
+                  if (!selected.paths.length) return say(t('Belum ada garis potong untuk disimpan.'), true);
                   download(
                     toSvg(selected.paths, selected.width / selected.box.w),
                     'image/svg+xml',
                     'svg',
                     selected,
                   );
-                  say('Garis potong gambar ini disimpan sebagai SVG.');
+                  say(t('Garis potong gambar ini disimpan sebagai SVG.'));
                 }}
                 design={design}
                 unit={unit}
@@ -1025,25 +1079,21 @@ export function App() {
           {job && (
             <dl className="stats">
               <div>
-                <dt>Bahan terpakai</dt>
-                <dd>
-                  {formatLength(job.feedLength, unit)} {unit}
-                </dd>
+                <dt>{t('Bahan terpakai')}</dt>
+                <dd>{withUnit(job.feedLength, unit)}</dd>
               </div>
               {settings.isSheet && !job.problem && (
                 <div>
-                  <dt>Sisa yang masih terjepit</dt>
-                  <dd>
-                    {formatLength(Math.max(0, heldLength - job.feedLength), unit)} {unit}
-                  </dd>
+                  <dt>{t('Sisa yang masih terjepit')}</dt>
+                  <dd>{withUnit(Math.max(0, heldLength - job.feedLength), unit)}</dd>
                 </div>
               )}
               <div>
-                <dt>Garis potong</dt>
+                <dt>{t('Garis potong')}</dt>
                 <dd>{format(job.cutLength / 1000, 2)} m</dd>
               </div>
               <div>
-                <dt>Perkiraan waktu</dt>
+                <dt>{t('Perkiraan waktu')}</dt>
                 <dd>{formatDuration(seconds)}</dd>
               </div>
             </dl>
@@ -1051,21 +1101,22 @@ export function App() {
           {job?.problem && <p className="problem">{explainProblem(job.problem, unit, limits)}</p>}
           {settings.isSheet && job && !job.problem && job.feedLength > heldLength && (
             <p className="note">
-              Desain masuk ke {formatLength(ROLLER_BEHIND_MM, unit)} {unit} terakhir lembaran. Di sana bahan
-              sudah lepas dari roller dan bisa bergeser. Geser desain ke depan, atau tempel bahan di alas yang
-              lebih panjang.
+              {t(
+                'Desain masuk ke {length} terakhir lembaran. Di sana bahan sudah lepas dari roller dan bisa bergeser. Geser desain ke depan, atau tempel bahan di alas yang lebih panjang.',
+                { length: withUnit(ROLLER_BEHIND_MM, unit) },
+              )}
             </p>
           )}
           {settings.kind === 'polyflex' && job && !mirror && (
             <div className="problem">
-              <p>Polyflex dipotong dari sisi belakang, jadi desainnya harus dicerminkan.</p>
+              <p>{t('Polyflex dipotong dari sisi belakang, jadi desainnya harus dicerminkan.')}</p>
               <button type="button" onClick={design.toggleMirror}>
-                Cerminkan desain
+                {t('Cerminkan desain')}
               </button>
             </div>
           )}
           {settings.kind !== 'polyflex' && job && mirror && (
-            <p className="note">Desain sedang dicerminkan, padahal bahannya bukan polyflex.</p>
+            <p className="note">{t('Desain sedang dicerminkan, padahal bahannya bukan polyflex.')}</p>
           )}
           {notes.map(({ key, text }) => (
             <p key={key} className="note">
@@ -1074,80 +1125,94 @@ export function App() {
           ))}
           {(
             [
-              [printOnly.filter(isPrintable), 'hanya dicetak, jadi tidak ikut dipotong.'],
+              [printOnly.filter(isPrintable), '{name} hanya dicetak, jadi tidak ikut dipotong.'],
               [
                 printOnly.filter((o) => o.paths.length && !isPrintable(o)),
-                'belum diberi warna, jadi tidak dicetak dan tidak dipotong.',
+                '{name} belum diberi warna, jadi tidak dicetak dan tidak dipotong.',
               ],
             ] as const
           ).map(
             ([which, what]) =>
               which.length > 0 && (
                 <p key={what} className="note">
-                  {which.length > 1 ? `${which.length} objek` : nameOf(which[0]!)} {what}
+                  {t(what, { name: named(which) })}
                 </p>
               ),
           )}
           {covering.length > 0 && (
             <p className="note">
-              {covering.length > 1 ? `${covering.length} objek` : nameOf(covering[0]!)} menimpa objek yang
-              disembunyikan. Geser kalau tempat itu sudah dipotong.
+              {t('{name} menimpa objek yang disembunyikan. Geser kalau tempat itu sudah dipotong.', {
+                name: named(covering),
+              })}
             </p>
           )}
           {isOutdated ? (
             <p className="problem">
-              Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.
+              {t('Desain berubah sejak terakhir dicetak. Cetak ulang, atau urungkan perubahannya.')}
             </p>
           ) : (
             lacking.length > 0 && (
               <p className="note">
-                {lacking.length > 1 ? `${lacking.length} objek` : nameOf(lacking[0]!)} belum ada di lembar
-                ini. Cetak atau gambar dulu di tab Bahan, baru dipotong.
-                {active.length > lacking.length &&
-                  ' Kalau yang lama sudah dipotong, sembunyikan dengan ikon mata.'}
-                {penProblem && ` Sebelum bisa digambar dengan pulpen: ${penProblem}`}
+                {[
+                  t('{name} belum ada di lembar ini. Cetak atau gambar dulu di tab Bahan, baru dipotong.', {
+                    name: named(lacking),
+                  }),
+                  active.length > lacking.length &&
+                    t('Kalau yang lama sudah dipotong, sembunyikan dengan ikon mata.'),
+                  penProblem && t('Sebelum bisa digambar dengan pulpen: {problem}', { problem: penProblem }),
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               </p>
             )
           )}
           {isPrinted && machine.connected && !machine.busy && (
             <div className="note marks">
               {matrix ? (
-                <p>Letak cetakan sudah diketahui.</p>
+                <p>{t('Letak cetakan sudah diketahui.')}</p>
               ) : lastMatrix && found.length === 1 ? (
                 <p>
-                  Tanda 1 dicatat. Kalau lembarnya tidak dipindah, itu sudah cukup. Kalau sempat dilepas,
-                  lanjut ke tanda silang <strong>{MARK_PLACES[1]}</strong>.
+                  <Rich
+                    text={t(
+                      'Tanda 1 dicatat. Kalau lembarnya tidak dipindah, itu sudah cukup. Kalau sempat dilepas, lanjut ke tanda silang **{place}**.',
+                      { place: t(MARK_PLACES[1]) },
+                    )}
+                  />
                 </p>
               ) : (
                 <p>
-                  Tanda {found.length + 1} dari 3: geser pisau tepat di atas tanda silang{' '}
-                  <strong>{MARK_PLACES[found.length]}</strong>, lalu catat.
+                  <Rich
+                    text={t(
+                      'Tanda {n} dari 3: geser pisau tepat di atas tanda silang **{place}**, lalu catat.',
+                      { n: found.length + 1, place: t(MARK_PLACES[found.length] ?? MARK_PLACES[0]) },
+                    )}
+                  />
                 </p>
               )}
               <div className="pair">
                 {!matrix && lastMatrix && found.length === 1 && (
                   <button type="button" className="strong" disabled={machine.moving} onClick={keepSheet}>
-                    Lembar tidak dipindah
+                    {t('Lembar tidak dipindah')}
                   </button>
                 )}
                 {!matrix && (found.length > 0 || lastMatrix) && (
                   <button type="button" disabled={machine.moving} onClick={goToMark}>
-                    Geser ke tanda {found.length + 1}
+                    {t('Geser ke tanda {n}', { n: found.length + 1 })}
                   </button>
                 )}
                 {!matrix && (
                   <button type="button" disabled={machine.moving} onClick={recordMark}>
-                    Catat tanda {found.length + 1}
+                    {t('Catat tanda {n}', { n: found.length + 1 })}
                   </button>
                 )}
                 {found.length > 0 && (!matrix || lastMatrix) && (
                   <button type="button" onClick={forgetMarks}>
-                    Catat ulang
+                    {t('Catat ulang')}
                   </button>
                 )}
                 {(matrix || (lastMatrix && !found.length)) && (
                   <button type="button" onClick={forgetSheet}>
-                    {matrix ? 'Lembar baru' : 'Lembar dilepas'}
+                    {matrix ? t('Lembar baru') : t('Lembar dilepas')}
                   </button>
                 )}
               </div>
@@ -1159,7 +1224,7 @@ export function App() {
             disabled={!canCut}
             onClick={() =>
               canCut &&
-              send('Sedang memotong', job.commands, sent, {
+              send(t('Sedang memotong'), job.commands, sent, {
                 length: job.feedLength,
                 ids: active.map((o) => o.id),
                 places,
@@ -1167,7 +1232,7 @@ export function App() {
             }
           >
             <Scissors size={19} aria-hidden="true" />
-            Potong sekarang
+            {t('Potong sekarang')}
           </button>
           {machine.connected && cut && (
             <button
@@ -1175,7 +1240,7 @@ export function App() {
               disabled={machine.moving}
               onClick={isPrinted ? reuseSheet : continueAfterCut}
             >
-              {isPrinted ? 'Pakai sisa lembar ini' : 'Lanjut di sisa bahan'}
+              {isPrinted ? t('Pakai sisa lembar ini') : t('Lanjut di sisa bahan')}
             </button>
           )}
           <div className="pair">
@@ -1185,21 +1250,21 @@ export function App() {
               onClick={() =>
                 job &&
                 sendShapes(
-                  'Sedang mengelilingi desain',
+                  t('Sedang mengelilingi desain'),
                   [job.frame],
-                  'Pisau mengelilingi batas desain, lalu kembali ke awal potong.',
+                  t('Pisau mengelilingi batas desain, lalu kembali ke awal potong.'),
                   true,
                 )
               }
             >
-              Keliling desain
+              {t('Keliling desain')}
             </button>
             <button
               type="button"
               disabled={!ready}
               onClick={() => ready && download(toPlt(job.commands), 'application/octet-stream', 'plt')}
             >
-              Unduh .plt
+              {t('Unduh .plt')}
             </button>
           </div>
         </footer>

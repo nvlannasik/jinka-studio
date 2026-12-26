@@ -2,6 +2,7 @@ import type { Point } from '@jinka/core';
 import type { SessionState } from '@jinka/transport';
 import { SelectField } from './fields';
 import { Info } from './Info';
+import { t } from './i18n';
 import type { LengthUnit } from './settings';
 import { formatLength } from './text';
 
@@ -44,12 +45,12 @@ export function MachinePanel(props: MachinePanelProps) {
   const k = frontView ? step : -step;
   const jog = (across: number, along: number) => onJog([head[0] + across * k, head[1] + along * k]);
   return (
-    <section className="machine" aria-label="Posisi pisau">
+    <section className="machine" aria-label={t('Posisi pisau')}>
       <div className="pad">
         <button
           type="button"
           className="up"
-          aria-label="Geser ke atas"
+          aria-label={t('Geser ke atas')}
           disabled={busy}
           onClick={() => jog(0, 1)}
         >
@@ -58,19 +59,19 @@ export function MachinePanel(props: MachinePanelProps) {
         <button
           type="button"
           className="left"
-          aria-label="Geser ke kiri"
+          aria-label={t('Geser ke kiri')}
           disabled={busy}
           onClick={() => jog(1, 0)}
         >
           <Arrow turn={-90} />
         </button>
         <button type="button" className="home" disabled={busy} onClick={() => onJog([0, 0])}>
-          Ke nol
+          {t('Ke nol')}
         </button>
         <button
           type="button"
           className="right"
-          aria-label="Geser ke kanan"
+          aria-label={t('Geser ke kanan')}
           disabled={busy}
           onClick={() => jog(-1, 0)}
         >
@@ -79,7 +80,7 @@ export function MachinePanel(props: MachinePanelProps) {
         <button
           type="button"
           className="down"
-          aria-label="Geser ke bawah"
+          aria-label={t('Geser ke bawah')}
           disabled={busy}
           onClick={() => jog(0, -1)}
         >
@@ -88,17 +89,17 @@ export function MachinePanel(props: MachinePanelProps) {
       </div>
       <div className="stack">
         <dl className="position">
-          <dt>Pisau</dt>
+          <dt>{t('Pisau')}</dt>
           <dd>
             {length(head[0])} × {length(head[1])} {unit}
           </dd>
-          <dt>Awal potong</dt>
+          <dt>{t('Awal potong')}</dt>
           <dd>
             {length(origin[0])} × {length(origin[1])} {unit}
           </dd>
         </dl>
         <SelectField
-          label="Langkah geser"
+          label={t('Langkah geser')}
           value={step}
           onChange={onStep}
           options={STEPS.map((mm) => [mm, `${length(mm)} ${unit}`] as const)}
@@ -106,32 +107,34 @@ export function MachinePanel(props: MachinePanelProps) {
       </div>
       <div className="stack">
         <button type="button" disabled={busy || moving} onClick={onSetOrigin}>
-          Mulai potong dari sini
+          {t('Mulai potong dari sini')}
         </button>
         <button type="button" disabled={busy} onClick={onResync}>
-          Saya sudah tekan Origin di mesin
+          {t('Saya sudah tekan Origin di mesin')}
         </button>
         <button type="button" className="cuts" disabled={busy || moving} onClick={onTest}>
-          Tes huruf F
+          {t('Tes huruf F')}
         </button>
         <button type="button" className="cuts" disabled={busy || moving} onClick={onTestBox}>
-          Tes kotak 15 cm
+          {t('Tes kotak 15 cm')}
         </button>
       </div>
-      <Info topic="Posisi pisau">
-        <p>Pisau selalu terangkat saat digeser dari sini.</p>
-        <p>“Mulai potong dari sini” menjadikan posisi pisau sekarang pojok kanan depan bahan.</p>
+      <Info topic={t('Posisi pisau')}>
+        <p>{t('Pisau selalu terangkat saat digeser dari sini.')}</p>
+        <p>{t('“Mulai potong dari sini” menjadikan posisi pisau sekarang pojok kanan depan bahan.')}</p>
         <p>
-          “Saya sudah tekan Origin di mesin” dipakai setelah menekan tombol Origin di panel mesin, supaya
-          posisi di app ikut kembali ke nol.
+          {t(
+            '“Saya sudah tekan Origin di mesin” dipakai setelah menekan tombol Origin di panel mesin, supaya posisi di app ikut kembali ke nol.',
+          )}
         </p>
-        <p>Tes huruf F memotong huruf F berukuran 2 × 3 cm.</p>
+        <p>{t('Tes huruf F memotong huruf F berukuran 2 × 3 cm.')}</p>
         <p>
-          Tes kotak memotong kotak 15 × 15 cm untuk diukur dengan penggaris. Isi hasilnya di Pengaturan mesin,
-          bagian Kalibrasi ukuran.
+          {t(
+            'Tes kotak memotong kotak 15 × 15 cm untuk diukur dengan penggaris. Isi hasilnya di Pengaturan mesin, bagian Kalibrasi ukuran.',
+          )}
         </p>
       </Info>
-      {details && <p className="details">Info USB: {details}</p>}
+      {details && <p className="details">{t('Info USB: {details}', { details })}</p>}
     </section>
   );
 }

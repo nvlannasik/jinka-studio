@@ -30,6 +30,7 @@ import type { TextFont, TextOptions } from '@jinka/text';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BUILT_IN_FONTS, type FontChoice } from './fonts';
 import { amend, commit, redo, start, undo } from './history';
+import { type Text, t } from './i18n';
 import { outlineImage, readImage } from './pictures';
 import { type Art, loadArt } from './svgPicture';
 
@@ -93,8 +94,7 @@ export interface Content {
   copies: number;
 }
 
-const NEW_TEXT: TextSpec = {
-  text: 'Nama',
+const NEW_TEXT: Omit<TextSpec, 'text'> = {
   fontId: BUILT_IN_FONTS[0]!.id,
   letterSpacing: 0,
   lineHeight: 1.2,
@@ -157,13 +157,13 @@ function resized(
 
 export const nameOf = (o: DesignObject) =>
   o.text
-    ? o.text.spec.text.trim().split('\n')[0] || 'Teks kosong'
+    ? o.text.spec.text.trim().split('\n')[0] || t('Teks kosong')
     : o.shape
       ? o.shape.kind === 'box'
-        ? 'Kotak'
+        ? t('Kotak')
         : o.width === o.height
-          ? 'Lingkaran'
-          : 'Oval'
+          ? t('Lingkaran')
+          : t('Oval')
       : o.file;
 
 /** The ids of what moves together with this object: its group, or only itself. */
@@ -195,7 +195,7 @@ async function outline(spec: TextSpec, choice: FontChoice): Promise<Outlines> {
   return {
     paths,
     letters: around.length ? letters : [],
-    notes: missing.length ? [`Font ini tidak punya huruf: ${missing.join(' ')}`] : [],
+    notes: missing.length ? [`${'Font ini tidak punya huruf' satisfies Text}: ${missing.join(' ')}`] : [],
   };
 }
 
@@ -332,7 +332,7 @@ export function useDesign(onError: (e: unknown) => void) {
       add(await outlineImage(image), { file, image }, gap, availableWidth);
     },
     async addText(gap: number, availableWidth: number) {
-      const spec = { ...NEW_TEXT };
+      const spec = { ...NEW_TEXT, text: t('Nama') };
       outlined.current.add(spec);
       add(
         await outline(spec, BUILT_IN_FONTS[0]!),

@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
+import { t } from './i18n';
 import type { LengthUnit } from './settings';
 import { format, mmPer } from './text';
 
@@ -44,7 +45,9 @@ export function NumberField({
           min={min}
           max={max}
           step={step}
-          title={`Klik panah, atau tekan tombol ↑ ↓, untuk mengubah ${format(step, 2)} ${unit ?? ''}`.trim()}
+          title={t('Klik panah, atau tekan tombol ↑ ↓, untuk mengubah {step}', {
+            step: `${format(step, 2)} ${unit ?? ''}`.trim(),
+          })}
           disabled={disabled}
           value={draft ?? value}
           aria-invalid={draft !== null && !isValid(draft)}

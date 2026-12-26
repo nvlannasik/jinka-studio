@@ -2,6 +2,7 @@ import { MARK_ARM_MM, type Path, type Point, placePaths } from '@jinka/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { layersOf } from './colors';
+import { t } from './i18n';
 import { pictureIn } from './pictures';
 import type { DesignObject } from './useDesign';
 import { boxOf } from './useObjectCanvas';
@@ -104,7 +105,7 @@ export function PrintSheet(p: PrintSheetProps) {
       <svg
         ref={page}
         role="img"
-        aria-label="Lembar cetak"
+        aria-label={t('Lembar cetak')}
         width={`${width}mm`}
         height={`${length}mm`}
         viewBox={`0 0 ${width} ${length}`}

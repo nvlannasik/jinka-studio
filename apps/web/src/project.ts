@@ -1,5 +1,6 @@
 import type { Path, Point } from '@jinka/core';
 import { BUILT_IN_FONTS } from './fonts';
+import { t } from './i18n';
 import type { Settings } from './settings';
 import type { Content, DesignObject, ImageSpec, Shape, SvgSpec, TextSpec } from './useDesign';
 
@@ -31,9 +32,9 @@ export function readProject(text: string): Project {
   } catch {
     // Refused below, like any other file that is not a project.
   }
-  if (file.app !== 'jinka-studio') throw new Error('File ini bukan proyek Jinka Studio.');
+  if (file.app !== 'jinka-studio') throw new Error(t('File ini bukan proyek Jinka Studio.'));
   if (Number(file.version) > VERSION)
-    throw new Error('Proyek ini dibuat dengan versi app yang lebih baru. Perbarui app, lalu buka lagi.');
+    throw new Error(t('Proyek ini dibuat dengan versi app yang lebih baru. Perbarui app, lalu buka lagi.'));
   return parseProject(file);
 }
 
@@ -156,7 +157,7 @@ function parsePath(value: unknown): Path {
 }
 
 function check<T>(value: T, isValid: (value: T) => boolean): T {
-  if (!isValid(value)) throw new Error('File proyek ini rusak dan tidak bisa dibuka.');
+  if (!isValid(value)) throw new Error(t('File proyek ini rusak dan tidak bisa dibuka.'));
   return value;
 }
 const number = (value: unknown, min = -1e6, max = 1e6) =>

@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export interface FontChoice {
   id: string;
   name: string;
@@ -13,7 +15,7 @@ const builtIn = (name: string, folder: string): FontChoice => ({
   group: 'Bawaan',
   load: async () => {
     const response = await fetch(urlOf(folder));
-    if (!response.ok) throw new Error(`Font ${name} tidak bisa dimuat.`);
+    if (!response.ok) throw new Error(t('Font {name} tidak bisa dimuat.', { name }));
     return new Uint8Array(await response.arrayBuffer());
   },
 });
@@ -49,7 +51,7 @@ export const canReadLocalFonts = () => 'queryLocalFonts' in window;
 
 export async function readLocalFonts(): Promise<FontChoice[]> {
   const fonts = await (window as LocalFontAccess).queryLocalFonts!().catch(() => []);
-  if (!fonts.length) throw new Error('Browser tidak memberi izin membaca font di komputer ini.');
+  if (!fonts.length) throw new Error(t('Browser tidak memberi izin membaca font di komputer ini.'));
   return fonts.map((font) => ({
     id: `local/${font.postscriptName}`,
     name: font.fullName,

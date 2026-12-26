@@ -7,6 +7,7 @@ import {
   type TraceMode,
   traceField,
 } from '@jinka/core';
+import { type Text, t } from './i18n';
 import { loadedArt } from './svgPicture';
 import type { DesignObject, ImageSpec } from './useDesign';
 
@@ -67,7 +68,7 @@ export function pictureIn({ image, svg, box }: DesignObject) {
 function load(data: Uint8Array): Promise<Picture> {
   const read = async (): Promise<Picture> => {
     const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)])).catch(() => {
-      throw new Error('Gambar ini tidak bisa dibaca. Pakai PNG, JPG, atau WebP.');
+      throw new Error(t('Gambar ini tidak bisa dibaca. Pakai PNG, JPG, atau WebP.'));
     });
     const longest = Math.max(bitmap.width, bitmap.height);
     const counted = Math.min(SCALE_PIXELS, longest * MAX_ENLARGE);
@@ -106,13 +107,16 @@ export async function outlineImage(spec: ImageSpec): Promise<{ paths: Path[]; no
   const scale = spec.scale / picture.density;
   const paths = finishTrace(picture.traced.paths, { ...spec, scale });
   if (!paths.length)
-    return { paths, notes: ['Tidak ada bentuk yang terbaca. Ubah cara membaca atau naikkan kepekaannya.'] };
+    return {
+      paths,
+      notes: ['Tidak ada bentuk yang terbaca. Ubah cara membaca atau naikkan kepekaannya.' satisfies Text],
+    };
   const isCoarse = scale * picture.enlarged > COARSE_MM;
   return {
     paths,
     notes: isCoarse
       ? [
-          'Gambar ini terlalu kecil untuk ukuran potongnya, jadi detail dan sudutnya bisa kurang tajam. Pakai gambar yang lebih besar, atau kecilkan ukurannya.',
+          'Gambar ini terlalu kecil untuk ukuran potongnya, jadi detail dan sudutnya bisa kurang tajam. Pakai gambar yang lebih besar, atau kecilkan ukurannya.' satisfies Text,
         ]
       : [],
   };
@@ -144,7 +148,7 @@ export async function readImage(data: Uint8Array): Promise<ImageSpec> {
   const { paths } = await outlineImage(spec);
   if (!paths.length || bounds(paths).w <= 0)
     throw new Error(
-      'Tidak ada bentuk yang terbaca di gambar ini. Latarnya harus transparan atau satu warna.',
+      t('Tidak ada bentuk yang terbaca di gambar ini. Latarnya harus transparan atau satu warna.'),
     );
   return spec;
 }
