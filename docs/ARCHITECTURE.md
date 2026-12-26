@@ -42,6 +42,12 @@ v1 menaruh nol di kiri atas dokumen dan memutar pratinjaunya, jadi golden file p
 ## Satuan di layar
 Panjang ditampilkan dan diisi dalam cm atau mm sesuai dropdown Satuan (bawaan cm), kecuali offset pisau dan overcut yang tetap mm. Pengaturan, `core`, dan `transport` tetap mm. Konversinya hanya di `LengthField` dan `formatLength`.
 
+## Bahasa (Fase 6)
+- Teks Indonesia ditulis langsung di kode, di dalam `t('...')` (`i18n.ts`). `en.ts` berisi bahasa Inggrisnya, dengan teks Indonesia sebagai kunci. Teks tanpa terjemahan, atau nilai `{nama}` yang lupa diisi, gagal di `pnpm typecheck`.
+- Yang disimpan di proyek (catatan objek) dan pesan dari paket lain tetap Indonesia, dan baru diterjemahkan saat ditampilkan (`tKnown`).
+- `i18n.test.ts` mencari teks Indonesia yang tidak ada di kamus. `english.spec.ts` menjalankan app dalam bahasa Inggris dan mencari kata Indonesia yang tersisa di layar.
+- Kolom isian angka digambar browser, jadi tanda desimalnya mengikuti bahasa browser, bukan bahasa app. Nama app terpasang di `manifest.webmanifest` tetap berbahasa Indonesia.
+
 ## Import SVG
 `apps/web/src/importSvg.ts` memakai mesin SVG browser untuk transform dan CSS, jadi tidak bisa masuk `core`. Hasilnya `Path[]` dalam mm. Titiknya harus sama persis dengan v1, karena `simplify()` peka terhadap selisih pembulatan.
 

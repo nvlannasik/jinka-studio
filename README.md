@@ -7,7 +7,7 @@ Design stickers and cut them on a **Jinka Pro 721** vinyl cutter, straight from 
 > [!WARNING]
 > This app moves a real motor and a real blade. It is made for one machine and tested on that one only. Keep your hand near the **Offline/Pause** button, start with scrap material, and read [Safety](docs/USER_GUIDE.md#safety) first.
 
-The interface is in Indonesian. The [user guide](docs/USER_GUIDE.md) gives every button with its English meaning.
+The interface comes in Indonesian and English. It starts in Indonesian: choose **English** at the bottom left, under **Bahasa (Language)**. How to use it is in the [user guide](docs/USER_GUIDE.md).
 
 ## What it does
 
@@ -30,7 +30,7 @@ pnpm install
 pnpm dev              # then open http://localhost:5173 in Chrome or Edge
 ```
 
-No machine at hand? Open the **Mesin** (Machine) tab, then **Pengaturan mesin** (Machine settings), and set **Koneksi** (Connection) to **Simulasi (tanpa mesin)**.
+No machine at hand? Open the **Machine** tab, then **Machine settings**, and set **Connection** to **Simulation (no machine)**.
 
 ### Install it as an app
 
@@ -42,7 +42,7 @@ pnpm app              # builds, then opens http://localhost:4721
 2. Click the install icon at the right end of the address bar.
 3. Stop `pnpm app` with Ctrl+C. The installed app keeps working, also without internet.
 
-After the code changes, run `pnpm app` again and open the app. When the icon **Versi baru siap** (New version ready) appears, close all its windows and open it again.
+After the code changes, run `pnpm app` again and open the app. When the icon **New version ready** appears, close all its windows and open it again.
 
 Designs and settings belong to one address, so those from port 5173 do not show up in the installed app. Save the design as a `.jinka` file and open it there.
 

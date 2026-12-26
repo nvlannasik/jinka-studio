@@ -30,8 +30,8 @@ Mulai dengan systemd atau Docker di satu Pi. Di k3s, pod harus dikunci ke node y
 Mulai potong tetap butuh konfirmasi bahwa bahan sudah terpasang.
 
 ## Fase 6: bahasa Inggris di app
-Diminta 26 Des 2026. Dikerjakan sebelum Fase 5. Pilihan bahasa di app, bawaannya tetap Bahasa Indonesia. Semua tombol, petunjuk, dan pesan kesalahan ikut berganti, juga format angka (0,1 atau 0.1).
-Selesai jika: seluruh alur bisa dijalankan dalam bahasa Inggris tanpa sisa teks Indonesia, HPGL-nya sama di kedua bahasa, dan USER_GUIDE.md memakai label Inggris.
+Selesai 26 Des 2026. Pilihan bahasa ada di kiri bawah, bawaannya tetap Bahasa Indonesia. Semua tombol, petunjuk, dan pesan kesalahan ikut berganti, juga angka yang ditampilkan (0,1 atau 0.1). HPGL-nya sama di kedua bahasa, dan USER_GUIDE.md memakai label Inggris.
+Yang tidak ikut: tanda desimal di kolom isian, karena browser yang menentukannya.
 
 ## Utang (ditunda, bukan dibatalkan)
 - **Tes dengan printer asli (Fase 4).** Mencatat tanda dan memotong mengikutinya sudah terbukti di mesin pada 25 Des 2026, dengan lembar yang digambar pulpen (lihat HARDWARE.md). Yang belum: lembar dari printer, karena printer Noval bermasalah. Sampai dites, jangan sebut Fase 4 selesai. Yang dibutuhkan: selisih garis potong terhadap cetakan di sisi kiri, kanan, atas, dan bawah dalam mm.
