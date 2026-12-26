@@ -218,15 +218,21 @@ function place(
   const [limit, end] = [width + gap + EPSILON, length + gap + EPSILON];
   const taken = used.map((b) => ({ ...b, w: b.w + gap, h: b.h + gap })).sort((a, b) => a.y - b.y);
   const starts = new Set([0, ...taken.map((b) => b.x + b.w).filter((x) => x > 0)]);
+  /** The lowest place found before, for each size and start. Room only gets less, so it is never lower later on. */
+  const known = new Map<string, Map<number, number>>();
   const places: Spot[] = [];
   for (const box of boxes) {
     let best: (Box & Spot) | null = null;
     for (const isTurned of turns) {
       const w = (isTurned ? box.h : box.w) + gap;
       const h = (isTurned ? box.w : box.h) + gap;
+      const size = `${w} ${h}`;
+      const lowest = known.get(size) ?? new Map<number, number>();
+      known.set(size, lowest);
       for (const x of starts) {
         if (x + w > limit) continue;
-        let y = 0;
+        let y = lowest.get(x) ?? 0;
+        if (best && y + h > best.y + best.h + EPSILON) continue;
         for (const b of taken) {
           if (b.x >= x + w - EPSILON || b.x + b.w <= x + EPSILON) continue;
           if (y + h <= b.y + EPSILON) break;
@@ -234,6 +240,7 @@ function place(
           // Already worse than another place.
           if (best && y + h > best.y + best.h + EPSILON) break;
         }
+        lowest.set(x, y);
         if (y + h > end) continue;
         const lower = best ? best.y + best.h - y - h : Infinity;
         if (lower > EPSILON || (lower > -EPSILON && best!.isTurned === isTurned && x < best!.x))
